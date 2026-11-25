@@ -1,0 +1,1 @@
+Private project scaffold prepared for the user. Review third-party dependency licenses before redistribution.
