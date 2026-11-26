@@ -1,5 +1,6 @@
 
 import os, secrets, hashlib, hmac, csv, io
+from urllib.parse import urlparse
 from datetime import datetime, date
 from functools import wraps
 from decimal import Decimal, InvalidOperation
@@ -37,6 +38,8 @@ class User(UserMixin, db.Model):
     role = db.Column(db.String(20), nullable=False, default="staff")
     active = db.Column(db.Boolean, default=True, nullable=False)
     created_at = db.Column(db.DateTime, default=utcnow)
+    @property
+    def is_active(self): return self.active
     def set_password(self, password): self.password_hash = generate_password_hash(password)
     def check_password(self, password): return check_password_hash(self.password_hash, password)
 
@@ -180,7 +183,11 @@ def login():
         if user and user.active and user.check_password(request.form.get("password","")):
             login_user(user); session.permanent = True
             audit("Signed in", user.username)
-            return redirect(request.args.get("next") or url_for("dashboard"))
+            next_url = request.args.get("next", "")
+            parsed_next = urlparse(next_url)
+            if next_url.startswith("/") and not next_url.startswith("//") and not parsed_next.netloc:
+                return redirect(next_url)
+            return redirect(url_for("dashboard"))
         flash("Invalid username or password.", "error")
     return render_template("login.html")
 
@@ -235,6 +242,9 @@ def orders():
 @admin_required
 def verify_order(item_id):
     item = db.get_or_404(Order, item_id)
+    if item.payment_status != "PENDING":
+        flash("Only pending orders can be verified. Review the current payment status.", "error")
+        return redirect(url_for("orders"))
     item.payment_status = "VERIFIED"; db.session.commit()
     audit("Payment marked verified", f"Order #{item.id}; manual admin confirmation")
     flash("Payment marked verified. Confirm the funds in your payment provider before doing this.", "success")
