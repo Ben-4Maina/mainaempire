@@ -430,7 +430,11 @@ def current_customer():
     customer_id = session.get("customer_account_id")
     if not customer_id:
         return None
-    return db.session.get(CustomerAccount, customer_id)
+    account = db.session.get(CustomerAccount, customer_id)
+    if not account or not account.active:
+        session.pop("customer_account_id", None)
+        return None
+    return account
 
 
 @app.route("/portal/register", methods=["GET", "POST"])
@@ -514,6 +518,25 @@ def customer_portal():
             flash(str(exc), "error")
     requests = ServiceRequest.query.filter_by(customer_id=account.id).order_by(ServiceRequest.created_at.desc()).all()
     return render_template("customer_portal.html", customer=account, requests=requests, divisions=divisions)
+
+
+@app.route("/service-requests", methods=["GET", "POST"])
+@admin_required
+def service_requests():
+    allowed_statuses = ("RECEIVED", "IN_REVIEW", "ACCEPTED", "IN_PROGRESS", "COMPLETED", "DECLINED")
+    if request.method == "POST":
+        item = db.get_or_404(ServiceRequest, request.form.get("request_id", type=int))
+        new_status = request.form.get("status", "").strip()
+        if new_status not in allowed_statuses:
+            flash("Choose a valid service-request status.", "error")
+        else:
+            item.status = new_status
+            db.session.commit()
+            audit("Customer service request updated", f"Request #{item.id}: {new_status}")
+            flash("Service request status updated.", "success")
+        return redirect(url_for("service_requests"))
+    items = ServiceRequest.query.order_by(ServiceRequest.created_at.desc()).limit(300).all()
+    return render_template("service_requests.html", items=items, statuses=allowed_statuses)
 
 
 with app.app_context():
