@@ -75,6 +75,30 @@ class Outreach(db.Model):
     notes = db.Column(db.String(240), default="")
     logged_at = db.Column(db.DateTime, default=utcnow)
 
+class SalesProspect(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    division = db.Column(db.String(100), nullable=False, index=True)
+    organization = db.Column(db.String(180), nullable=False)
+    contact_name = db.Column(db.String(160), default="")
+    email = db.Column(db.String(180), default="", index=True)
+    website = db.Column(db.String(500), default="")
+    location = db.Column(db.String(160), default="")
+    source_url = db.Column(db.String(500), nullable=False)
+    research_notes = db.Column(db.Text, default="")
+    consent_status = db.Column(db.String(20), nullable=False, default="UNKNOWN")
+    consent_evidence = db.Column(db.String(500), default="")
+    consent_recorded_at = db.Column(db.DateTime)
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+
+class SalesEmailDraft(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    prospect_id = db.Column(db.Integer, db.ForeignKey("sales_prospect.id"), nullable=False, index=True)
+    subject = db.Column(db.String(240), nullable=False)
+    body = db.Column(db.Text, nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="DRAFT")
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+    prospect = db.relationship("SalesProspect", backref=db.backref("email_drafts", lazy=True))
+
 class Subsidiary(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     code = db.Column(db.String(60), unique=True, nullable=False)
