@@ -92,6 +92,30 @@ class Customer(db.Model):
     notes = db.Column(db.Text, default="")
     created_at = db.Column(db.DateTime, default=utcnow)
 
+class CustomerAccount(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(160), nullable=False)
+    email = db.Column(db.String(180), unique=True, nullable=False, index=True)
+    phone = db.Column(db.String(50), default="")
+    organization = db.Column(db.String(160), default="")
+    password_hash = db.Column(db.String(255), nullable=False)
+    active = db.Column(db.Boolean, default=True, nullable=False)
+    created_at = db.Column(db.DateTime, default=utcnow)
+    def set_password(self, password): self.password_hash = generate_password_hash(password)
+    def check_password(self, password): return check_password_hash(self.password_hash, password)
+
+class ServiceRequest(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    customer_id = db.Column(db.Integer, db.ForeignKey("customer_account.id"), nullable=False, index=True)
+    division = db.Column(db.String(100), nullable=False)
+    service = db.Column(db.String(160), nullable=False)
+    description = db.Column(db.Text, nullable=False)
+    budget_kes = db.Column(db.Numeric(14,2), nullable=False, default=0)
+    status = db.Column(db.String(30), nullable=False, default="RECEIVED")
+    staff_notes = db.Column(db.Text, default="")
+    created_at = db.Column(db.DateTime, default=utcnow)
+    customer = db.relationship("CustomerAccount", backref=db.backref("requests", lazy=True))
+
 class ApiCredential(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     label = db.Column(db.String(120), nullable=False)
@@ -201,6 +225,104 @@ def logout():
 @app.route("/")
 def public_home():
     return render_template("landing.html")
+
+@app.route("/portal/register", methods=["GET", "POST"])
+def portal_register():
+    if session.get("customer_account_id"):
+        return redirect(url_for("customer_portal"))
+    if request.method == "POST":
+        name = request.form.get("name", "").strip()
+        email = request.form.get("email", "").strip().lower()
+        phone = request.form.get("phone", "").strip()
+        organization = request.form.get("organization", "").strip()
+        password = request.form.get("password", "")
+        confirm = request.form.get("confirm", "")
+        if len(name) < 2 or "@" not in email or "." not in email.split("@")[-1]:
+            flash("Enter your name and a valid email address.", "error")
+        elif len(password) < 12:
+            flash("Choose a password with at least 12 characters.", "error")
+        elif password != confirm:
+            flash("Passwords do not match.", "error")
+        elif CustomerAccount.query.filter_by(email=email).first():
+            flash("An account with that email already exists. Please sign in.", "error")
+        else:
+            account = CustomerAccount(name=name, email=email, phone=phone, organization=organization)
+            account.set_password(password)
+            db.session.add(account); db.session.commit()
+            session["customer_account_id"] = account.id; session.permanent = True
+            flash("Your customer account has been created.", "success")
+            return redirect(url_for("customer_portal"))
+    return render_template("portal_register.html")
+
+@app.route("/portal/login", methods=["GET", "POST"])
+def portal_login():
+    if session.get("customer_account_id"):
+        return redirect(url_for("customer_portal"))
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        account = CustomerAccount.query.filter_by(email=email).first()
+        if account and account.active and account.check_password(request.form.get("password", "")):
+            session["customer_account_id"] = account.id; session.permanent = True
+            return redirect(url_for("customer_portal"))
+        flash("Email or password is incorrect, or the account is inactive.", "error")
+    return render_template("portal_login.html")
+
+def current_customer():
+    account_id = session.get("customer_account_id")
+    return db.session.get(CustomerAccount, account_id) if account_id else None
+
+@app.route("/portal/logout", methods=["POST"])
+def portal_logout():
+    session.pop("customer_account_id", None)
+    flash("You have signed out of the customer portal.", "success")
+    return redirect(url_for("public_home"))
+
+@app.route("/portal", methods=["GET", "POST"])
+def customer_portal():
+    account = current_customer()
+    if not account or not account.active:
+        session.pop("customer_account_id", None)
+        return redirect(url_for("portal_login"))
+    if request.method == "POST":
+        division = request.form.get("division", "").strip()
+        service = request.form.get("service", "").strip()
+        description = request.form.get("description", "").strip()
+        try:
+            budget = money(request.form.get("budget_kes") or "0")
+            if division not in ("Maina-AI", "Vanguard Logistics", "Marketing", "Subsidiary Portfolio"):
+                raise ValueError("Choose one of the listed business divisions.")
+            if not service or len(description) < 10:
+                raise ValueError("Enter a service name and at least 10 characters describing your request.")
+            item = ServiceRequest(customer_id=account.id, division=division, service=service,
+                                  description=description, budget_kes=budget)
+            db.session.add(item); db.session.commit()
+            flash("Your request has been received. Our team will review it and contact you.", "success")
+            return redirect(url_for("customer_portal"))
+        except ValueError as exc:
+            flash(str(exc), "error")
+    requests = ServiceRequest.query.filter_by(customer_id=account.id).order_by(ServiceRequest.created_at.desc()).all()
+    return render_template("customer_portal.html", account=account, requests=requests)
+
+@app.route("/service-requests")
+@login_required
+def service_requests():
+    items = ServiceRequest.query.order_by(ServiceRequest.created_at.desc()).limit(300).all()
+    return render_template("service_requests.html", items=items)
+
+@app.route("/service-requests/<int:request_id>/status", methods=["POST"])
+@admin_required
+def update_service_request(request_id):
+    item = db.get_or_404(ServiceRequest, request_id)
+    status = request.form.get("status", "")
+    if status not in ("RECEIVED", "IN_REVIEW", "QUOTED", "ACCEPTED", "DECLINED", "COMPLETED"):
+        flash("Invalid request status.", "error")
+    else:
+        item.status = status
+        item.staff_notes = request.form.get("staff_notes", "").strip()[:2000]
+        db.session.commit()
+        audit("Customer service request updated", f"Request #{item.id}: {status}")
+        flash("Customer request updated.", "success")
+    return redirect(url_for("service_requests"))
 
 @app.route("/dashboard")
 @login_required
