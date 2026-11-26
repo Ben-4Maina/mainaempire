@@ -184,7 +184,7 @@ def gmail_connect():
             "https://www.googleapis.com/auth/gmail.compose",
             "https://www.googleapis.com/auth/gmail.send",
         ])
-        flow.redirect_uri = url_for("sales_suite.gmail_callback", _external=True)
+        flow.redirect_uri = os.environ.get("GMAIL_OAUTH_REDIRECT_URI") or url_for("sales_suite.gmail_callback", _external=True)
         auth_url, state = flow.authorization_url(access_type="offline", include_granted_scopes="true", prompt="consent")
         session["gmail_oauth_state"] = state
         return redirect(auth_url)
