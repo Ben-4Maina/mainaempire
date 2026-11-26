@@ -3,7 +3,7 @@
 {% block content %}
 <header class="publicnav">
   <a class="brand" href="{{ url_for('public_home') }}"><span class="brandmark">M</span><span>MAINA EMPIRE<small>BUILDING OPPORTUNITY. DELIVERING EXCELLENCE.</small></span></a>
-  <a class="btn secondary" href="{{ url_for('login') }}">Team sign in</a>
+  <div class="heroactions"><a class="btn secondary" href="{{ url_for('portal_login') }}">Customer sign in</a><a class="btn primary" href="{{ url_for('portal_register') }}">Create account</a><a class="btn secondary" href="{{ url_for('login') }}">Team sign in</a></div>
 </header>
 <main class="publicmain">
   <section class="hero">
@@ -13,7 +13,7 @@
     <div class="heroactions"><a class="btn primary" href="#divisions">Explore our divisions</a><a class="btn secondary" href="{{ url_for('login') }}">Partner & team access</a></div>
     <div class="herofoot">Technology · Logistics · Marketing · Enterprise</div>
   </section>
-  <section id="divisions" class="publicsection">
+  <section id="divisions" class="publicsection"><p><a href="{{ url_for('ai_plans_public') }}">Explore Maina-AI annual plans</a> · <a href="{{ url_for('public_track') }}">Track a Vanguard shipment</a></p>
     <div class="eyebrow">OUR BUSINESS DIVISIONS</div><h2>Connected services. Clear delivery.</h2>
     <div class="publiccards">
       <article class="publiccard"><div class="divisionicon">AI</div><h3>Maina-AI</h3><p>Artificial intelligence products, digital tools and planned institutional and enterprise solutions.</p><span class="tag">TECHNOLOGY</span></article>
@@ -22,7 +22,7 @@
       <article class="publiccard"><div class="divisionicon">GP</div><h3>Subsidiary Portfolio</h3><p>A coordinated portfolio for developing and managing group ventures.</p><span class="tag">ENTERPRISE</span></article>
     </div>
   </section>
-  <section class="publiccta"><div><div class="eyebrow">MAINa EMPIRE OPERATIONS</div><h2>One coordinated workspace.</h2><p>Authorized team members can sign in to manage customers, orders, expenses and operational records.</p></div><a class="btn primary" href="{{ url_for('login') }}">Open team workspace</a></section>
+  <section class="publiccta"><div><div class="eyebrow">MAINa EMPIRE OPERATIONS</div><h2>One coordinated workspace.</h2><p>Authorized team members can sign in to manage customers, orders, expenses and operational records.</p></div><div class="heroactions"><a class="btn primary" href="{{ url_for('portal_register') }}">Get started</a><a class="btn secondary" href="{{ url_for('login') }}">Team workspace</a></div></section>
 </main>
 <footer class="publicfooter">MAINA EMPIRE · BUILDING OPPORTUNITY. DELIVERING EXCELLENCE.<span>© {{ now().year }} Maina Empire</span></footer>
 {% endblock %}
