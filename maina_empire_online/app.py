@@ -302,6 +302,21 @@ def current_customer():
     account_id = session.get("customer_account_id")
     return db.session.get(CustomerAccount, account_id) if account_id else None
 
+@app.route("/portal/payments")
+def customer_payments():
+    account = current_customer()
+    if not account or not account.active:
+        session.pop("customer_account_id", None)
+        return redirect(url_for("portal_login"))
+    return render_template("customer_payments.html", account=account)
+
+@app.route("/payments/webhook", methods=["POST"])
+def payment_webhook():
+    # Placeholder endpoint: no payment is accepted until a provider-specific,
+    # authenticated callback implementation is configured and tested.
+    app.logger.warning("Unconfigured payment webhook received; request rejected.")
+    return jsonify({"error": "Payment provider integration is not configured."}), 501
+
 @app.route("/portal/logout", methods=["POST"])
 def portal_logout():
     session.pop("customer_account_id", None)
