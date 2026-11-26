@@ -2,6 +2,7 @@
 import os, secrets, hashlib, hmac, csv, io
 from datetime import datetime, date
 from functools import wraps
+from urllib.parse import urlsplit
 from decimal import Decimal, InvalidOperation
 from flask import Flask, request, redirect, url_for, render_template, flash, session, jsonify, make_response
 from flask_sqlalchemy import SQLAlchemy
@@ -578,8 +579,13 @@ def sales_intelligence():
         source_url = request.form.get("source_url", "").strip()
         email = request.form.get("email", "").strip().lower()
         permission = request.form.get("consent_status", "UNKNOWN").strip().upper()
-        if not organization or division not in divisions or not source_url:
-            flash("Business name, valid division and research source are required.", "error")
+        source_parts = urlsplit(source_url)
+        website_value = request.form.get("website", "").strip()
+        website_parts = urlsplit(website_value) if website_value else None
+        if not organization or division not in divisions or source_parts.scheme not in ("http", "https") or not source_parts.netloc:
+            flash("Business name, valid division and an http/https research source are required.", "error")
+        elif website_value and (website_parts.scheme not in ("http", "https") or not website_parts.netloc):
+            flash("Website must be a valid http/https address.", "error")
         elif email and ("@" not in email or "." not in email.rsplit("@", 1)[-1]):
             flash("Enter a valid email address or leave it blank.", "error")
         elif permission not in ("UNKNOWN", "OPTED_IN", "OPTED_OUT"):
@@ -591,7 +597,7 @@ def sales_intelligence():
                 division=division, organization=organization,
                 contact_name=request.form.get("contact_name", "").strip(),
                 email=email,
-                website=request.form.get("website", "").strip(),
+                website=website_value,
                 location=request.form.get("location", "").strip(),
                 source_url=source_url,
                 research_notes=request.form.get("research_notes", "").strip(),
@@ -611,8 +617,8 @@ def sales_intelligence():
 @admin_required
 def create_sales_email_draft(prospect_id):
     prospect = db.get_or_404(SalesProspect, prospect_id)
-    if prospect.consent_status == "OPTED_OUT":
-        flash("This contact opted out. Do not create marketing outreach for them.", "error")
+    if prospect.consent_status != "OPTED_IN":
+        flash("Record explicit permission for marketing email, with evidence, before preparing a draft.", "error")
         return redirect(url_for("sales_intelligence"))
     if not prospect.email:
         flash("Add a verified business email address before preparing a draft.", "error")
@@ -629,7 +635,7 @@ def create_sales_email_draft(prospect_id):
     body = (
         greeting + "\n\n"
         + "I am contacting you on behalf of Maina Empire regarding " + offer + ". "
-        + "We are learning about organisations needs before suggesting any service.\n\n"
+        + "We are learning about your organisation needs before suggesting any service.\n\n"
         + "Would you be open to a short conversation about whether this could be relevant to "
         + prospect.organization + "? I can share a brief overview if you are interested.\n\n"
         + "Regards,\nMaina Empire\nBUILDING OPPORTUNITY. DELIVERING EXCELLENCE.\n\n"
