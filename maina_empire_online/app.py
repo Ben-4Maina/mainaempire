@@ -205,8 +205,9 @@ def orders():
         try:
             amount = money(request.form.get("amount"))
             expense = money(request.form.get("expense") or "0")
-            status = request.form.get("payment_status","PENDING")
-            if status not in ("PENDING","VERIFIED","CANCELLED"): raise ValueError("Invalid payment status.")
+            # New orders always begin as pending. Only the admin-only verification route
+            # may mark a payment as verified after funds are independently confirmed.
+            status = "PENDING"
             pillar = request.form.get("pillar","").strip()
             tonnes = money(request.form.get("cargo_tonnes") or "0")
             routing = request.form.get("routing_tier","").strip()
