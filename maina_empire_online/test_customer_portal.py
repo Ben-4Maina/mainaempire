@@ -2,6 +2,7 @@ from io import BytesIO
 import pytest
 
 from app import app, db, limiter, User, CustomerAccount, ServiceRequest, SalesProspect, SalesEmailDraft
+from sales_suite import SalesActivity, EmailSuppression
 
 
 @pytest.fixture()
@@ -284,3 +285,51 @@ def test_csv_import_rejects_missing_required_columns(client):
     assert b"must include organization, division and source_url" in response.data
     with app.app_context():
         assert SalesProspect.query.count() == 0
+
+
+def test_sales_pipeline_records_reply_and_meeting(client):
+    admin_login(client)
+    with app.app_context():
+        prospect = SalesProspect(
+            division="Maina-AI", organization="Pipeline SME",
+            source_url="https://example.com", consent_status="UNKNOWN",
+        )
+        db.session.add(prospect)
+        db.session.commit()
+        prospect_id = prospect.id
+
+    response = client.post(f"/sales-intelligence/{prospect_id}/activity", data={
+        "activity_type": "MEETING", "stage": "MEETING",
+        "notes": "Discovery meeting scheduled",
+    }, follow_redirects=True)
+    assert response.status_code == 200
+    with app.app_context():
+        prospect = db.session.get(SalesProspect, prospect_id)
+        assert prospect.sales_stage == "MEETING"
+        activity = SalesActivity.query.filter_by(prospect_id=prospect_id).one()
+        assert activity.activity_type == "MEETING"
+
+
+def test_admin_opt_out_adds_address_to_suppression_list(client):
+    admin_login(client)
+    with app.app_context():
+        prospect = SalesProspect(
+            division="Maina-AI", organization="Opt-out SME",
+            email="stop@example.com", source_url="https://example.com",
+            consent_status="OPTED_IN", consent_evidence="Test opt-in",
+        )
+        db.session.add(prospect)
+        db.session.commit()
+        prospect_id = prospect.id
+
+    response = client.post(f"/sales-intelligence/{prospect_id}/permission", data={
+        "consent_status": "OPTED_OUT", "consent_evidence": "Asked to stop",
+    }, follow_redirects=True)
+    assert response.status_code == 200
+    with app.app_context():
+        assert EmailSuppression.query.filter_by(email="stop@example.com").one()
+
+
+def test_invalid_unsubscribe_token_is_rejected(client):
+    response = client.get("/sales-intelligence/unsubscribe?email=person%40example.com&token=invalid")
+    assert response.status_code == 400

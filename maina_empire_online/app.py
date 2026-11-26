@@ -11,6 +11,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from flask_wtf.csrf import CSRFProtect, generate_csrf
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
+from sqlalchemy import inspect, text
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-only-change-this-before-deploy")
@@ -89,6 +90,7 @@ class SalesProspect(db.Model):
     consent_status = db.Column(db.String(20), nullable=False, default="UNKNOWN")
     consent_evidence = db.Column(db.String(500), default="")
     consent_recorded_at = db.Column(db.DateTime)
+    sales_stage = db.Column(db.String(30), nullable=False, default="NEW", index=True)
     created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
 
 class SalesEmailDraft(db.Model):
@@ -726,14 +728,27 @@ def update_prospect_permission(prospect_id):
     else:
         prospect.consent_status = permission
         prospect.consent_evidence = evidence
+        if permission == "OPTED_OUT":
+            from sales_suite import EmailSuppression
+            normalized_email = (prospect.email or "").strip().lower()
+            if normalized_email and not EmailSuppression.query.filter_by(email=normalized_email).first():
+                db.session.add(EmailSuppression(email=normalized_email, reason="Marked opted out by administrator"))
         prospect.consent_recorded_at = utcnow() if permission == "OPTED_IN" else None
         db.session.commit()
         audit("Prospect permission updated", f"Prospect #{prospect.id}: {permission}")
         flash("Contact permission record updated.", "success")
     return redirect(url_for("sales_intelligence"))
 
+from sales_suite import sales_suite
+app.register_blueprint(sales_suite)
+
 with app.app_context():
     db.create_all()
+    # Additive schema migration: create_all does not add columns to existing tables.
+    prospect_columns = {column["name"] for column in inspect(db.engine).get_columns("sales_prospect")}
+    if "sales_stage" not in prospect_columns:
+        db.session.execute(text("ALTER TABLE sales_prospect ADD COLUMN sales_stage VARCHAR(30) NOT NULL DEFAULT 'NEW'"))
+        db.session.commit()
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=False)
