@@ -117,6 +117,66 @@ class ServiceRequest(db.Model):
     created_at = db.Column(db.DateTime, default=utcnow)
     customer = db.relationship("CustomerAccount", backref=db.backref("requests", lazy=True))
 
+class Invoice(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    customer_id = db.Column(db.Integer, db.ForeignKey("customer_account.id"), nullable=True, index=True)
+    customer_name = db.Column(db.String(160), nullable=False)
+    customer_email = db.Column(db.String(180), default="")
+    description = db.Column(db.String(240), nullable=False)
+    amount_kes = db.Column(db.Numeric(14,2), nullable=False)
+    status = db.Column(db.String(24), nullable=False, default="DRAFT")
+    due_date = db.Column(db.Date, nullable=True)
+    created_at = db.Column(db.DateTime, default=utcnow)
+    customer = db.relationship("CustomerAccount")
+
+class PaymentRecord(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    invoice_id = db.Column(db.Integer, db.ForeignKey("invoice.id"), nullable=False, index=True)
+    amount_kes = db.Column(db.Numeric(14,2), nullable=False)
+    method = db.Column(db.String(40), nullable=False, default="MANUAL")
+    reference = db.Column(db.String(120), default="")
+    status = db.Column(db.String(24), nullable=False, default="PENDING")
+    received_at = db.Column(db.DateTime, default=utcnow)
+    invoice = db.relationship("Invoice", backref=db.backref("payments", lazy=True))
+
+class Shipment(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    reference = db.Column(db.String(40), unique=True, nullable=False, index=True)
+    customer_name = db.Column(db.String(160), nullable=False)
+    customer_email = db.Column(db.String(180), default="")
+    origin = db.Column(db.String(180), nullable=False)
+    destination = db.Column(db.String(180), nullable=False)
+    cargo_description = db.Column(db.String(240), default="")
+    cargo_tonnes = db.Column(db.Numeric(10,2), default=0)
+    status = db.Column(db.String(30), nullable=False, default="BOOKED")
+    tracking_note = db.Column(db.String(500), default="")
+    created_at = db.Column(db.DateTime, default=utcnow)
+    updated_at = db.Column(db.DateTime, default=utcnow)
+
+class AiPlan(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(100), unique=True, nullable=False)
+    annual_price_kes = db.Column(db.Numeric(14,2), nullable=False, default=0)
+    included_units = db.Column(db.Integer, nullable=False, default=0)
+    active = db.Column(db.Boolean, default=True, nullable=False)
+
+class AiSubscription(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    customer_id = db.Column(db.Integer, db.ForeignKey("customer_account.id"), nullable=False, index=True)
+    plan_id = db.Column(db.Integer, db.ForeignKey("ai_plan.id"), nullable=False)
+    status = db.Column(db.String(24), nullable=False, default="PENDING")
+    starts_on = db.Column(db.Date, nullable=True)
+    ends_on = db.Column(db.Date, nullable=True)
+    customer = db.relationship("CustomerAccount")
+    plan = db.relationship("AiPlan")
+
+class ApiUsage(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    credential_id = db.Column(db.Integer, db.ForeignKey("api_credential.id"), nullable=False, index=True)
+    endpoint = db.Column(db.String(180), nullable=False)
+    units = db.Column(db.Integer, nullable=False, default=1)
+    created_at = db.Column(db.DateTime, default=utcnow)
+
 class ApiCredential(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     label = db.Column(db.String(120), nullable=False)
@@ -564,6 +624,143 @@ def export_csv():
     response.headers["Content-Type"] = "text/csv"
     response.headers["Content-Disposition"] = "attachment; filename=maina-empire-orders.csv"
     return response
+
+@app.route("/invoices", methods=["GET","POST"])
+@admin_required
+def invoices():
+    if request.method == "POST":
+        try:
+            name=request.form.get("customer_name","").strip()
+            email=request.form.get("customer_email","").strip()
+            desc=request.form.get("description","").strip()
+            amount=money(request.form.get("amount_kes"))
+            if not name or not desc or amount <= 0: raise ValueError("Enter customer, description and an amount greater than zero.")
+            due=None
+            if request.form.get("due_date"):
+                due=date.fromisoformat(request.form["due_date"])
+            item=Invoice(customer_name=name,customer_email=email,description=desc,amount_kes=amount,due_date=due,status="ISSUED")
+            db.session.add(item); db.session.commit()
+            send_notification(email,"Maina Empire invoice #"+str(item.id),"Invoice amount: KES "+str(amount)+". Description: "+desc+". Please request verified payment instructions from our team.")
+            audit("Invoice issued", "Invoice #"+str(item.id))
+            flash("Invoice issued. Payment instructions must be shared securely by your team.", "success")
+            return redirect(url_for("invoices"))
+        except ValueError as exc: flash(str(exc),"error")
+    return render_template("invoices.html", items=Invoice.query.order_by(Invoice.created_at.desc()).all())
+
+@app.route("/invoices/<int:invoice_id>/payments", methods=["POST"])
+@admin_required
+def record_payment(invoice_id):
+    item=db.get_or_404(Invoice,invoice_id)
+    try:
+        amount=money(request.form.get("amount_kes"))
+        method=request.form.get("method","MANUAL")
+        if amount <= 0 or method not in ("MPESA","BANK","CASH","MANUAL"): raise ValueError("Enter a positive amount and valid payment method.")
+        payment=PaymentRecord(invoice_id=item.id,amount_kes=amount,method=method,reference=request.form.get("reference","").strip(),status="PENDING")
+        db.session.add(payment); db.session.commit()
+        audit("Payment recorded pending verification","Invoice #"+str(item.id)+" payment #"+str(payment.id))
+        flash("Payment recorded as pending. An administrator must confirm funds independently.", "success")
+    except ValueError as exc: flash(str(exc),"error")
+    return redirect(url_for("invoices"))
+
+@app.route("/payments/<int:payment_id>/verify", methods=["POST"])
+@admin_required
+def verify_payment_record(payment_id):
+    payment=db.get_or_404(PaymentRecord,payment_id)
+    if payment.status != "PENDING":
+        flash("Only pending payment records can be verified.","error")
+    else:
+        payment.status="VERIFIED"
+        paid=sum((p.amount_kes for p in payment.invoice.payments if p.status=="VERIFIED"),Decimal("0"))
+        if paid >= payment.invoice.amount_kes: payment.invoice.status="PAID"
+        else: payment.invoice.status="PARTIALLY_PAID"
+        db.session.commit()
+        audit("Invoice payment verified", "Payment #"+str(payment.id))
+        flash("Payment verified and invoice balance updated.","success")
+    return redirect(url_for("invoices"))
+
+@app.route("/shipments", methods=["GET","POST"])
+@login_required
+def shipments():
+    if request.method=="POST":
+        name=request.form.get("customer_name","").strip()
+        origin=request.form.get("origin","").strip()
+        destination=request.form.get("destination","").strip()
+        if not name or not origin or not destination:
+            flash("Customer, origin and destination are required.","error")
+        else:
+            ref="VG-"+secrets.token_hex(4).upper()
+            item=Shipment(reference=ref,customer_name=name,customer_email=request.form.get("customer_email","").strip(),origin=origin,destination=destination,cargo_description=request.form.get("cargo_description","").strip(),cargo_tonnes=money(request.form.get("cargo_tonnes") or "0"))
+            db.session.add(item);db.session.commit();audit("Shipment created",ref)
+            flash("Shipment created. Tracking reference: "+ref,"success")
+            return redirect(url_for("shipments"))
+    items=Shipment.query.order_by(Shipment.created_at.desc()).limit(300).all()
+    return render_template("shipments.html",items=items)
+
+@app.route("/shipments/<int:shipment_id>/update", methods=["POST"])
+@admin_required
+def update_shipment(shipment_id):
+    item=db.get_or_404(Shipment,shipment_id)
+    status=request.form.get("status","")
+    if status not in ("BOOKED","PICKED_UP","IN_TRANSIT","AT_DESTINATION","DELIVERED","ON_HOLD","CANCELLED"):
+        flash("Invalid shipment status.","error")
+    else:
+        item.status=status
+        item.tracking_note=request.form.get("tracking_note","").strip()[:500]
+        item.updated_at=utcnow()
+        db.session.commit()
+        send_notification(item.customer_email,"Vanguard shipment "+item.reference+" update","Status: "+status+". "+item.tracking_note)
+        audit("Shipment tracking updated",item.reference+" "+status)
+        flash("Shipment tracking updated.","success")
+    return redirect(url_for("shipments"))
+
+@app.route("/track")
+def public_track():
+    ref=request.args.get("reference","").strip().upper()
+    item=Shipment.query.filter_by(reference=ref).first() if ref else None
+    return render_template("track.html",item=item,reference=ref)
+
+@app.route("/ai-plans", methods=["GET","POST"])
+@admin_required
+def ai_plans():
+    if request.method=="POST":
+        name=request.form.get("name","").strip()
+        try:
+            price=money(request.form.get("annual_price_kes"))
+            units=int(request.form.get("included_units") or 0)
+            if not name or units<0: raise ValueError("Enter a plan name and non-negative annual units.")
+            if AiPlan.query.filter_by(name=name).first(): raise ValueError("That plan name already exists.")
+            db.session.add(AiPlan(name=name,annual_price_kes=price,included_units=units))
+            db.session.commit();audit("AI plan created",name)
+            flash("AI plan created. No customer is charged automatically.","success")
+            return redirect(url_for("ai_plans"))
+        except ValueError as exc: flash(str(exc),"error")
+    return render_template("ai_plans.html",plans=AiPlan.query.order_by(AiPlan.name).all(),subs=AiSubscription.query.order_by(AiSubscription.id.desc()).limit(200).all())
+
+@app.route("/ai-plans/<int:plan_id>/subscribe", methods=["POST"])
+def subscribe_ai(plan_id):
+    account=current_customer()
+    if not account or not account.active: return redirect(url_for("portal_login"))
+    plan=db.get_or_404(AiPlan,plan_id)
+    if not plan.active:
+        flash("This plan is not currently available.","error")
+    elif AiSubscription.query.filter_by(customer_id=account.id,plan_id=plan.id,status="ACTIVE").first():
+        flash("You already have an active subscription to this plan.","error")
+    else:
+        sub=AiSubscription(customer_id=account.id,plan_id=plan.id,status="PENDING")
+        db.session.add(sub);db.session.commit()
+        send_notification(os.environ.get("ADMIN_NOTIFICATION_EMAIL",""),"New Maina-AI subscription request","Customer "+account.email+" requested plan "+plan.name+".")
+        flash("Subscription request submitted. Our team will contact you with an annual invoice.","success")
+    return redirect(url_for("ai_plans_public"))
+
+@app.route("/ai", methods=["GET"])
+def ai_plans_public():
+    return render_template("ai_public.html",plans=AiPlan.query.filter_by(active=True).order_by(AiPlan.annual_price_kes).all())
+
+@app.route("/ai-usage")
+@admin_required
+def ai_usage():
+    rows=db.session.query(ApiCredential,db.func.count(ApiUsage.id)).outerjoin(ApiUsage,ApiUsage.credential_id==ApiCredential.id).group_by(ApiCredential.id).all()
+    return render_template("ai_usage.html",rows=rows)
 
 @app.route("/health")
 def health(): return jsonify({"status":"ok","service":"Maina Empire Unified Control Center"})
