@@ -124,3 +124,39 @@ def test_admin_can_review_and_update_customer_request(client):
     assert response.status_code == 200
     with app.app_context():
         assert db.session.get(ServiceRequest, request_id).status == "IN_REVIEW"
+
+
+def test_customer_registration_preserves_admin_session(client):
+    with app.app_context():
+        admin = User(username="admin", role="admin")
+        admin.set_password("AnotherStrongPassword123!")
+        db.session.add(admin)
+        db.session.commit()
+
+    response = client.post("/login", data={
+        "username": "admin",
+        "password": "AnotherStrongPassword123!",
+    }, follow_redirects=True)
+    assert response.status_code == 200
+
+    response = register(client, email="second@example.com")
+    assert response.status_code == 200
+    assert b"Welcome, Test Customer" in response.data
+
+    # The customer session and Flask-Login admin session coexist in one browser.
+    assert client.get("/", follow_redirects=False).status_code == 200
+    assert client.get("/portal", follow_redirects=False).status_code == 200
+
+
+def test_customer_login_is_rate_limited(client):
+    for attempt in range(5):
+        response = client.post("/portal/login", data={
+            "email": "missing@example.com",
+            "password": "wrong-password",
+        })
+        assert response.status_code == 200
+    blocked = client.post("/portal/login", data={
+        "email": "missing@example.com",
+        "password": "wrong-password",
+    })
+    assert blocked.status_code == 429
