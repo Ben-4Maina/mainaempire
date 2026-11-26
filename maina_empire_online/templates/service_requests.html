@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Customer service requests | Maina Empire{% endblock %}
+{% block heading %}Customer service requests{% endblock %}
+{% block content %}
+<div class="pagehead"><div><h1>Customer service requests</h1><p>Review requests submitted through the customer portal and update their progress.</p></div></div>
+{% if items %}
+<div class="tablewrap"><table><thead><tr><th>Reference</th><th>Customer</th><th>Division / service</th><th>Description</th><th>Budget (KES)</th><th>Submitted</th><th>Status</th><th>Update</th></tr></thead><tbody>
+{% for item in items %}
+<tr>
+<td>#{{ item.id }}</td>
+<td>{{ item.customer.name }}<small>{{ item.customer.email }}</small></td>
+<td>{{ item.division }}<small>{{ item.service }}</small></td>
+<td>{{ item.description }}</td>
+<td>{{ "{:,.2f}".format(item.budget_kes) }}</td>
+<td>{{ item.created_at.strftime('%d %b %Y %H:%M') }}</td>
+<td>{{ item.status }}</td>
+<td><form method="post" class="inlineform"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="request_id" value="{{ item.id }}"><select name="status" required>{% for status in statuses %}<option value="{{ status }}" {% if item.status == status %}selected{% endif %}>{{ status.replace('_', ' ') }}</option>{% endfor %}</select><button type="submit">Save</button></form></td>
+</tr>
+{% endfor %}
+</tbody></table></div>
+{% else %}
+<div class="empty"><h2>No customer requests yet</h2><p>Requests submitted by customers will appear here.</p></div>
+{% endif %}
+{% endblock %}
