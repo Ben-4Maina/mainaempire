@@ -2,6 +2,7 @@
 import os, secrets, hashlib, hmac, csv, io
 from datetime import datetime, date
 from functools import wraps
+from urllib.parse import urlsplit
 from decimal import Decimal, InvalidOperation
 from flask import Flask, request, redirect, url_for, render_template, flash, session, jsonify, make_response
 from flask_sqlalchemy import SQLAlchemy
@@ -74,6 +75,30 @@ class Outreach(db.Model):
     ad_spend_kes = db.Column(db.Numeric(14,2), default=0)
     notes = db.Column(db.String(240), default="")
     logged_at = db.Column(db.DateTime, default=utcnow)
+
+class SalesProspect(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    division = db.Column(db.String(100), nullable=False, index=True)
+    organization = db.Column(db.String(180), nullable=False)
+    contact_name = db.Column(db.String(160), default="")
+    email = db.Column(db.String(180), default="", index=True)
+    website = db.Column(db.String(500), default="")
+    location = db.Column(db.String(160), default="")
+    source_url = db.Column(db.String(500), nullable=False)
+    research_notes = db.Column(db.Text, default="")
+    consent_status = db.Column(db.String(20), nullable=False, default="UNKNOWN")
+    consent_evidence = db.Column(db.String(500), default="")
+    consent_recorded_at = db.Column(db.DateTime)
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+
+class SalesEmailDraft(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    prospect_id = db.Column(db.Integer, db.ForeignKey("sales_prospect.id"), nullable=False, index=True)
+    subject = db.Column(db.String(240), nullable=False)
+    body = db.Column(db.Text, nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="DRAFT")
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+    prospect = db.relationship("SalesProspect", backref=db.backref("email_drafts", lazy=True))
 
 class Subsidiary(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -543,6 +568,169 @@ def service_requests():
     items = ServiceRequest.query.order_by(ServiceRequest.created_at.desc()).limit(300).all()
     return render_template("service_requests.html", items=items, statuses=allowed_statuses)
 
+
+@app.route("/sales-intelligence", methods=["GET", "POST"])
+@admin_required
+def sales_intelligence():
+    divisions = ["Maina-AI", "Vanguard Logistics", "Marketing", "Subsidiary Portfolio"]
+    if request.method == "POST":
+        organization = request.form.get("organization", "").strip()
+        division = request.form.get("division", "").strip()
+        source_url = request.form.get("source_url", "").strip()
+        email = request.form.get("email", "").strip().lower()
+        permission = request.form.get("consent_status", "UNKNOWN").strip().upper()
+        source_parts = urlsplit(source_url)
+        website_value = request.form.get("website", "").strip()
+        website_parts = urlsplit(website_value) if website_value else None
+        if not organization or division not in divisions or source_parts.scheme not in ("http", "https") or not source_parts.netloc:
+            flash("Business name, valid division and an http/https research source are required.", "error")
+        elif website_value and (website_parts.scheme not in ("http", "https") or not website_parts.netloc):
+            flash("Website must be a valid http/https address.", "error")
+        elif email and ("@" not in email or "." not in email.rsplit("@", 1)[-1]):
+            flash("Enter a valid email address or leave it blank.", "error")
+        elif permission not in ("UNKNOWN", "OPTED_IN", "OPTED_OUT"):
+            flash("Invalid contact permission status.", "error")
+        elif permission == "OPTED_IN" and not request.form.get("consent_evidence", "").strip():
+            flash("Permission evidence is required before marking OPTED_IN.", "error")
+        else:
+            prospect = SalesProspect(
+                division=division, organization=organization,
+                contact_name=request.form.get("contact_name", "").strip(),
+                email=email,
+                website=website_value,
+                location=request.form.get("location", "").strip(),
+                source_url=source_url,
+                research_notes=request.form.get("research_notes", "").strip(),
+                consent_status=permission,
+                consent_evidence=request.form.get("consent_evidence", "").strip(),
+                consent_recorded_at=utcnow() if permission == "OPTED_IN" else None
+            )
+            db.session.add(prospect)
+            db.session.commit()
+            audit("Sales prospect added", f"{division}: {organization}; permission={permission}")
+            flash("Prospect saved. No email has been sent.", "success")
+            return redirect(url_for("sales_intelligence"))
+    prospects = SalesProspect.query.order_by(SalesProspect.created_at.desc()).limit(500).all()
+    return render_template("sales_intelligence.html", prospects=prospects, divisions=divisions)
+
+@app.route("/sales-intelligence/import", methods=["POST"])
+@admin_required
+def import_sales_prospects():
+    upload = request.files.get("prospects_csv")
+    if not upload or not upload.filename.lower().endswith(".csv"):
+        flash("Choose a CSV file to import.", "error")
+        return redirect(url_for("sales_intelligence"))
+    raw = upload.stream.read(1000001)
+    if len(raw) > 1000000:
+        flash("CSV file is too large. Keep it under 1 MB.", "error")
+        return redirect(url_for("sales_intelligence"))
+    try:
+        reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig")))
+        required = {"organization", "division", "source_url"}
+        if not reader.fieldnames or not required.issubset(set(reader.fieldnames)):
+            raise ValueError("CSV must include organization, division and source_url columns.")
+        added = 0
+        skipped = 0
+        divisions = {"Maina-AI", "Vanguard Logistics", "Marketing", "Subsidiary Portfolio"}
+        for row in reader:
+            if added + skipped >= 500:
+                break
+            organization = (row.get("organization") or "").strip()
+            division = (row.get("division") or "").strip()
+            source_url = (row.get("source_url") or "").strip()
+            parts = urlsplit(source_url)
+            if not organization or division not in divisions or parts.scheme not in ("http", "https") or not parts.netloc:
+                skipped += 1
+                continue
+            email = (row.get("email") or "").strip().lower()
+            if email and ("@" not in email or "." not in email.rsplit("@", 1)[-1]):
+                skipped += 1
+                continue
+            duplicate = False
+            if email and SalesProspect.query.filter(db.func.lower(SalesProspect.email) == email).first():
+                duplicate = True
+            if not duplicate and SalesProspect.query.filter(
+                db.func.lower(SalesProspect.organization) == organization.lower(),
+                SalesProspect.division == division
+            ).first():
+                duplicate = True
+            if duplicate:
+                skipped += 1
+                continue
+            db.session.add(SalesProspect(
+                division=division,
+                organization=organization,
+                contact_name=(row.get("contact_name") or "").strip(),
+                email=email,
+                website=(row.get("website") or "").strip(),
+                location=(row.get("location") or "").strip(),
+                source_url=source_url,
+                research_notes=(row.get("research_notes") or "").strip(),
+                consent_status="UNKNOWN",
+                consent_evidence="",
+            ))
+            added += 1
+        db.session.commit()
+        audit("Sales prospects imported", f"{added} added; {skipped} skipped; permission defaulted to UNKNOWN")
+        flash(f"Imported {added} prospects. Skipped {skipped} invalid or duplicate rows. All imported contacts are UNKNOWN permission; no email was sent.", "success")
+    except (UnicodeDecodeError, csv.Error, ValueError) as exc:
+        db.session.rollback()
+        flash(f"Could not import CSV: {exc}", "error")
+    return redirect(url_for("sales_intelligence"))
+
+
+@app.route("/sales-intelligence/<int:prospect_id>/draft", methods=["POST"])
+@admin_required
+def create_sales_email_draft(prospect_id):
+    prospect = db.get_or_404(SalesProspect, prospect_id)
+    if prospect.consent_status != "OPTED_IN":
+        flash("Record explicit permission for marketing email, with evidence, before preparing a draft.", "error")
+        return redirect(url_for("sales_intelligence"))
+    if not prospect.email:
+        flash("Add a verified business email address before preparing a draft.", "error")
+        return redirect(url_for("sales_intelligence"))
+    offers = {
+        "Maina-AI": "a practical business workflow and automation assessment",
+        "Vanguard Logistics": "a delivery and transport requirements assessment",
+        "Marketing": "a digital marketing needs assessment",
+        "Subsidiary Portfolio": "a discussion about potential business partnerships"
+    }
+    offer = offers.get(prospect.division, "a business needs discussion")
+    greeting = ("Hello " + prospect.contact_name + ",") if prospect.contact_name else "Hello,"
+    subject = prospect.organization + " - " + prospect.division + " enquiry"
+    body = (
+        greeting + "\n\n"
+        + "I am contacting you on behalf of Maina Empire regarding " + offer + ". "
+        + "We are learning about your organisation needs before suggesting any service.\n\n"
+        + "Would you be open to a short conversation about whether this could be relevant to "
+        + prospect.organization + "? I can share a brief overview if you are interested.\n\n"
+        + "Regards,\nMaina Empire\nBUILDING OPPORTUNITY. DELIVERING EXCELLENCE.\n\n"
+        + "If you do not wish to receive further marketing messages, reply STOP."
+    )
+    db.session.add(SalesEmailDraft(prospect_id=prospect.id, subject=subject, body=body))
+    db.session.commit()
+    audit("Sales email draft prepared", f"Prospect #{prospect.id}; not sent")
+    flash("Email draft prepared for review. It has NOT been sent.", "success")
+    return redirect(url_for("sales_intelligence"))
+
+@app.route("/sales-intelligence/<int:prospect_id>/permission", methods=["POST"])
+@admin_required
+def update_prospect_permission(prospect_id):
+    prospect = db.get_or_404(SalesProspect, prospect_id)
+    permission = request.form.get("consent_status", "").strip().upper()
+    evidence = request.form.get("consent_evidence", "").strip()
+    if permission not in ("UNKNOWN", "OPTED_IN", "OPTED_OUT"):
+        flash("Invalid permission status.", "error")
+    elif permission == "OPTED_IN" and not evidence:
+        flash("Permission evidence is required before marking OPTED_IN.", "error")
+    else:
+        prospect.consent_status = permission
+        prospect.consent_evidence = evidence
+        prospect.consent_recorded_at = utcnow() if permission == "OPTED_IN" else None
+        db.session.commit()
+        audit("Prospect permission updated", f"Prospect #{prospect.id}: {permission}")
+        flash("Contact permission record updated.", "success")
+    return redirect(url_for("sales_intelligence"))
 
 with app.app_context():
     db.create_all()

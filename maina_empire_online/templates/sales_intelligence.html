@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}AI Sales Research | Maina Empire{% endblock %}
+{% block heading %}AI sales research{% endblock %}
+{% block content %}
+<div class="pageintro"><div><div class="eyebrow">MAINA-AI / SALES INTELLIGENCE</div><h1>Prospect research centre</h1><p>Research businesses, record contact permissions and prepare personalised email drafts.</p></div><span class="tag">{{ prospects|length }} / 500 research records</span></div>
+<div class="warningbox"><strong>Research and draft mode only.</strong><p>This screen does not send email. A public email address is not proof of permission to receive direct marketing. Keep permission as UNKNOWN unless you have recorded valid permission and its evidence. Honour every STOP or opt-out request.</p></div>
+<section class="panel formpanel"><div class="panelhead"><h2>Add a researched business</h2><span class="tag">All four divisions</span></div>
+<form method="post" class="formgrid"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Business / organisation name<input name="organization" required maxlength="180"></label>
+<label>Division<select name="division" required>{% for division in divisions %}<option value="{{ division }}">{{ division }}</option>{% endfor %}</select></label>
+<label>Contact person (if publicly listed)<input name="contact_name" maxlength="160"></label>
+<label>Business email (optional)<input name="email" type="email" maxlength="180"></label>
+<label>Website<input name="website" type="url" placeholder="https://"></label>
+<label>Location<input name="location" placeholder="Town / County"></label>
+<label class="span2">Research source URL<input name="source_url" type="url" required placeholder="Public website or business listing URL"></label>
+<label class="span2">Research notes<textarea name="research_notes" rows="3" placeholder="What need might this business have? Record only relevant business information."></textarea></label>
+<label>Marketing permission<select name="consent_status"><option value="UNKNOWN" selected>Unknown - do not send</option><option value="OPTED_IN">Explicit permission recorded</option><option value="OPTED_OUT">Opted out - suppress</option></select></label>
+<label>Permission evidence (required for opted-in)<input name="consent_evidence" maxlength="500" placeholder="When, how and what they agreed to"></label>
+<div class="span2"><button class="btn primary" type="submit">Save prospect</button></div></form></section>
+<section class="panel"><div class="panelhead"><h2>Import researched businesses</h2><span class="tag">CSV · max 500 rows / 1 MB</span></div>
+<p>Prepare a spreadsheet with these exact column headings: <code>organization,division,source_url,email,contact_name,website,location,research_notes</code>. Accepted divisions: Maina-AI, Vanguard Logistics, Marketing, Subsidiary Portfolio.</p>
+<form method="post" action="{{ url_for('import_sales_prospects') }}" enctype="multipart/form-data"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Choose CSV file<input type="file" name="prospects_csv" accept=".csv,text/csv" required></label><button class="btn" type="submit">Import prospects</button></form>
+<p class="footnote">Duplicate businesses and invalid rows are skipped. Every imported contact is marked UNKNOWN permission, regardless of whether an email address is present.</p></section>
+<section class="panel"><div class="panelhead"><h2>Prospect pipeline</h2><span class="tag">Newest first · up to 500</span></div>
+{% if prospects %}<div class="tablewrap"><table><thead><tr><th>Business / division</th><th>Contact</th><th>Permission</th><th>Research source</th><th>Email drafts</th><th>Actions</th></tr></thead><tbody>
+{% for p in prospects %}<tr><td><strong>{{ p.organization }}</strong><small>{{ p.division }} · {{ p.location or "Location not entered" }}</small></td><td>{{ p.contact_name or "—" }}<small>{{ p.email or "No email" }}</small></td><td><span class="pill {% if p.consent_status == 'OPTED_IN' %}verified{% elif p.consent_status != 'OPTED_IN' %}cancelled{% else %}pending{% endif %}">{{ p.consent_status }}</span><small>{{ p.consent_evidence or "No permission evidence" }}</small></td><td><a class="textlink" href="{{ p.source_url }}" target="_blank" rel="noopener">Open source</a></td><td>{{ p.email_drafts|length }}<small>{% for d in p.email_drafts %}{{ d.status }}{% if not loop.last %}, {% endif %}{% endfor %}</small></td><td>
+<form method="post" action="{{ url_for('create_sales_email_draft', prospect_id=p.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="mini" type="submit" {% if not p.email or p.consent_status != 'OPTED_IN' %}disabled{% endif %}>Prepare draft</button></form>
+<form method="post" action="{{ url_for('update_prospect_permission', prospect_id=p.id) }}" style="margin-top:7px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><select name="consent_status" aria-label="Permission status"><option value="UNKNOWN" {% if p.consent_status == 'UNKNOWN' %}selected{% endif %}>Unknown</option><option value="OPTED_IN" {% if p.consent_status == 'OPTED_IN' %}selected{% endif %}>Opted in</option><option value="OPTED_OUT" {% if p.consent_status == 'OPTED_OUT' %}selected{% endif %}>Opted out</option></select><input name="consent_evidence" placeholder="Evidence / STOP reason" style="width:150px;margin-top:5px"><button class="mini" type="submit">Update</button></form>
+</td></tr>{% for d in p.email_drafts %}<tr><td colspan="6"><div class="warningbox"><strong>Draft #{{ d.id }} · {{ d.subject }}</strong><p style="white-space:pre-wrap">{{ d.body }}</p><small>Draft only. Not sent.</small></div></td></tr>{% endfor %}{% endfor %}</tbody></table></div>{% else %}<div class="empty">No prospects yet. Add your first researched business above.</div>{% endif %}</section>
+<p class="footnote">Research target: 500 businesses across Maina-AI, Vanguard Logistics, Marketing and Subsidiary Portfolio. This counter records saved prospects, not verified email addresses, valid consent, messages sent or customers won.</p>
+{% endblock %}
