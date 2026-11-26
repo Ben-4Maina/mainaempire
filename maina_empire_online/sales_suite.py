@@ -32,6 +32,7 @@ class EmailEvent(db.Model):
     status = db.Column(db.String(30), nullable=False, default="QUEUED")
     detail = db.Column(db.String(500), default="")
     created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+    prospect = db.relationship("SalesProspect", backref=db.backref("email_events", lazy=True, cascade="all, delete-orphan"))
 
 class EmailSuppression(db.Model):
     id = db.Column(db.Integer, primary_key=True)
