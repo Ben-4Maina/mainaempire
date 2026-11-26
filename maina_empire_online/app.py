@@ -1,5 +1,6 @@
 
-import os, secrets, hashlib, hmac, csv, io
+import os, secrets, hashlib, hmac, csv, io, smtplib
+from email.message import EmailMessage
 from urllib.parse import urlparse
 from datetime import datetime, date
 from functools import wraps
@@ -148,6 +149,35 @@ def audit(action, details=""):
                             action=action, details=details[:500]))
     db.session.commit()
 
+def send_notification(recipient, subject, body):
+    """Send an email only when SMTP is explicitly configured; never block saved business records."""
+    host = os.environ.get("SMTP_HOST")
+    sender = os.environ.get("SMTP_FROM")
+    if not host or not sender or not recipient:
+        app.logger.info("Email notification skipped: SMTP settings or recipient missing.")
+        return False
+    message = EmailMessage()
+    message["Subject"] = subject
+    message["From"] = sender
+    message["To"] = recipient
+    message.set_content(body)
+    try:
+        port = int(os.environ.get("SMTP_PORT", "587"))
+        username = os.environ.get("SMTP_USERNAME", "")
+        password = os.environ.get("SMTP_PASSWORD", "")
+        with smtplib.SMTP(host, port, timeout=12) as smtp:
+            smtp.ehlo()
+            if os.environ.get("SMTP_STARTTLS", "1") == "1":
+                smtp.starttls()
+                smtp.ehlo()
+            if username:
+                smtp.login(username, password)
+            smtp.send_message(message)
+        return True
+    except Exception:
+        app.logger.exception("Email notification delivery failed.")
+        return False
+
 def money(value):
     try:
         amount = Decimal(str(value or "0"))
@@ -249,6 +279,7 @@ def portal_register():
             account = CustomerAccount(name=name, email=email, phone=phone, organization=organization)
             account.set_password(password)
             db.session.add(account); db.session.commit()
+            send_notification(account.email, 'Welcome to Maina Empire', 'Hello '+account.name+', your Maina Empire customer account is ready. Sign in to submit and track service requests.')
             session["customer_account_id"] = account.id; session.permanent = True
             flash("Your customer account has been created.", "success")
             return redirect(url_for("customer_portal"))
@@ -296,6 +327,7 @@ def customer_portal():
             item = ServiceRequest(customer_id=account.id, division=division, service=service,
                                   description=description, budget_kes=budget)
             db.session.add(item); db.session.commit()
+            send_notification(account.email, 'Maina Empire request received', 'Hello '+account.name+', we received your request #'+str(item.id)+' for '+item.service+'. Current status: RECEIVED.')
             flash("Your request has been received. Our team will review it and contact you.", "success")
             return redirect(url_for("customer_portal"))
         except ValueError as exc:
@@ -320,6 +352,7 @@ def update_service_request(request_id):
         item.status = status
         item.staff_notes = request.form.get("staff_notes", "").strip()[:2000]
         db.session.commit()
+        send_notification(item.customer.email, 'Maina Empire request update', 'Hello '+item.customer.name+', your request #'+str(item.id)+' is now '+status+'. Update: '+(item.staff_notes or 'Please contact our team if you need more information.'))
         audit("Customer service request updated", f"Request #{item.id}: {status}")
         flash("Customer request updated.", "success")
     return redirect(url_for("service_requests"))
