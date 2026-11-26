@@ -89,6 +89,7 @@ class SalesProspect(db.Model):
     consent_status = db.Column(db.String(20), nullable=False, default="UNKNOWN")
     consent_evidence = db.Column(db.String(500), default="")
     consent_recorded_at = db.Column(db.DateTime)
+    sales_stage = db.Column(db.String(30), nullable=False, default="NEW", index=True)
     created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
 
 class SalesEmailDraft(db.Model):
@@ -731,6 +732,9 @@ def update_prospect_permission(prospect_id):
         audit("Prospect permission updated", f"Prospect #{prospect.id}: {permission}")
         flash("Contact permission record updated.", "success")
     return redirect(url_for("sales_intelligence"))
+
+from sales_suite import sales_suite
+app.register_blueprint(sales_suite)
 
 with app.app_context():
     db.create_all()
