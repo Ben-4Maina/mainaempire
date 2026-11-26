@@ -8,6 +8,8 @@ from flask_sqlalchemy import SQLAlchemy
 from flask_login import LoginManager, UserMixin, login_user, logout_user, login_required, current_user
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask_wtf.csrf import CSRFProtect, generate_csrf
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-only-change-this-before-deploy")
@@ -26,6 +28,7 @@ csrf = CSRFProtect(app)
 login_manager = LoginManager(app)
 login_manager.login_view = "login"
 login_manager.login_message = "Please sign in to access the control center."
+limiter = Limiter(get_remote_address, app=app, default_limits=[], storage_uri=os.environ.get("RATELIMIT_STORAGE_URI", "memory://"))
 
 def utcnow():
     return datetime.utcnow()
@@ -438,6 +441,7 @@ def current_customer():
 
 
 @app.route("/portal/register", methods=["GET", "POST"])
+@limiter.limit("5 per hour", methods=["POST"])
 def portal_register():
     if current_customer():
         return redirect(url_for("customer_portal"))
@@ -461,7 +465,7 @@ def portal_register():
             account.set_password(password)
             db.session.add(account)
             db.session.commit()
-            session.clear()
+            session.pop("customer_account_id", None)
             session["customer_account_id"] = account.id
             session.permanent = True
             flash("Your customer account has been created.", "success")
@@ -470,6 +474,7 @@ def portal_register():
 
 
 @app.route("/portal/login", methods=["GET", "POST"])
+@limiter.limit("5 per minute", methods=["POST"])
 def portal_login():
     if current_customer():
         return redirect(url_for("customer_portal"))
@@ -477,7 +482,7 @@ def portal_login():
         email = request.form.get("email", "").strip().lower()
         account = CustomerAccount.query.filter_by(email=email).first()
         if account and account.active and account.check_password(request.form.get("password", "")):
-            session.clear()
+            session.pop("customer_account_id", None)
             session["customer_account_id"] = account.id
             session.permanent = True
             return redirect(url_for("customer_portal"))
