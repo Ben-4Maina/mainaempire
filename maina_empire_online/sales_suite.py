@@ -206,7 +206,7 @@ def gmail_callback():
             "https://www.googleapis.com/auth/gmail.compose",
             "https://www.googleapis.com/auth/gmail.send",
         ], state=state)
-        flow.redirect_uri = url_for("sales_suite.gmail_callback", _external=True)
+        flow.redirect_uri = os.environ.get("GMAIL_OAUTH_REDIRECT_URI") or url_for("sales_suite.gmail_callback", _external=True)
         flow.fetch_token(authorization_response=request.url)
         creds = flow.credentials
         token_data = json.dumps({"token": creds.token, "refresh_token": creds.refresh_token,
