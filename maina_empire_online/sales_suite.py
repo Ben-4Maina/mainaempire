@@ -245,6 +245,9 @@ def send_approved_email(draft_id):
         flash("This draft has already been sent.", "error")
         return redirect(url_for("sales_intelligence"))
     try:
+        # Claim the draft before contacting Gmail to prevent concurrent double sends.
+        draft.status = "SENDING"
+        db.session.commit()
         from email.mime.text import MIMEText
         service = _gmail_service()
         body = draft.body + "\n\nUnsubscribe: " + _unsubscribe_url(recipient)
@@ -264,6 +267,10 @@ def send_approved_email(draft_id):
         flash("Gmail accepted the message. This confirms API submission, not inbox delivery.", "success")
     except Exception:
         db.session.rollback()
+        draft = db.session.get(SalesEmailDraft, draft_id)
+        if draft and draft.status == "SENDING":
+            draft.status = "DRAFT"
+            db.session.commit()
         current_app.logger.exception("Gmail send failed")
         db.session.add(EmailEvent(prospect_id=prospect.id, draft_id=draft.id,
             recipient=recipient, status="FAILED", detail="Gmail API submission failed; see server logs."))
