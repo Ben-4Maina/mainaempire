@@ -192,6 +192,10 @@ def logout():
     return redirect(url_for("login"))
 
 @app.route("/")
+def public_home():
+    return render_template("landing.html")
+
+@app.route("/dashboard")
 @login_required
 def dashboard():
     s = summary()
