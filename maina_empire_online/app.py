@@ -568,6 +568,98 @@ def service_requests():
     return render_template("service_requests.html", items=items, statuses=allowed_statuses)
 
 
+@app.route("/sales-intelligence", methods=["GET", "POST"])
+@admin_required
+def sales_intelligence():
+    divisions = ["Maina-AI", "Vanguard Logistics", "Marketing", "Subsidiary Portfolio"]
+    if request.method == "POST":
+        organization = request.form.get("organization", "").strip()
+        division = request.form.get("division", "").strip()
+        source_url = request.form.get("source_url", "").strip()
+        email = request.form.get("email", "").strip().lower()
+        permission = request.form.get("consent_status", "UNKNOWN").strip().upper()
+        if not organization or division not in divisions or not source_url:
+            flash("Business name, valid division and research source are required.", "error")
+        elif email and ("@" not in email or "." not in email.rsplit("@", 1)[-1]):
+            flash("Enter a valid email address or leave it blank.", "error")
+        elif permission not in ("UNKNOWN", "OPTED_IN", "OPTED_OUT"):
+            flash("Invalid contact permission status.", "error")
+        elif permission == "OPTED_IN" and not request.form.get("consent_evidence", "").strip():
+            flash("Permission evidence is required before marking OPTED_IN.", "error")
+        else:
+            prospect = SalesProspect(
+                division=division, organization=organization,
+                contact_name=request.form.get("contact_name", "").strip(),
+                email=email,
+                website=request.form.get("website", "").strip(),
+                location=request.form.get("location", "").strip(),
+                source_url=source_url,
+                research_notes=request.form.get("research_notes", "").strip(),
+                consent_status=permission,
+                consent_evidence=request.form.get("consent_evidence", "").strip(),
+                consent_recorded_at=utcnow() if permission == "OPTED_IN" else None
+            )
+            db.session.add(prospect)
+            db.session.commit()
+            audit("Sales prospect added", f"{division}: {organization}; permission={permission}")
+            flash("Prospect saved. No email has been sent.", "success")
+            return redirect(url_for("sales_intelligence"))
+    prospects = SalesProspect.query.order_by(SalesProspect.created_at.desc()).limit(500).all()
+    return render_template("sales_intelligence.html", prospects=prospects, divisions=divisions)
+
+@app.route("/sales-intelligence/<int:prospect_id>/draft", methods=["POST"])
+@admin_required
+def create_sales_email_draft(prospect_id):
+    prospect = db.get_or_404(SalesProspect, prospect_id)
+    if prospect.consent_status == "OPTED_OUT":
+        flash("This contact opted out. Do not create marketing outreach for them.", "error")
+        return redirect(url_for("sales_intelligence"))
+    if not prospect.email:
+        flash("Add a verified business email address before preparing a draft.", "error")
+        return redirect(url_for("sales_intelligence"))
+    offers = {
+        "Maina-AI": "a practical business workflow and automation assessment",
+        "Vanguard Logistics": "a delivery and transport requirements assessment",
+        "Marketing": "a digital marketing needs assessment",
+        "Subsidiary Portfolio": "a discussion about potential business partnerships"
+    }
+    offer = offers.get(prospect.division, "a business needs discussion")
+    greeting = ("Hello " + prospect.contact_name + ",") if prospect.contact_name else "Hello,"
+    subject = prospect.organization + " - " + prospect.division + " enquiry"
+    body = (
+        greeting + "\n\n"
+        + "I am contacting you on behalf of Maina Empire regarding " + offer + ". "
+        + "We are learning about organisations needs before suggesting any service.\n\n"
+        + "Would you be open to a short conversation about whether this could be relevant to "
+        + prospect.organization + "? I can share a brief overview if you are interested.\n\n"
+        + "Regards,\nMaina Empire\nBUILDING OPPORTUNITY. DELIVERING EXCELLENCE.\n\n"
+        + "If you do not wish to receive further marketing messages, reply STOP."
+    )
+    db.session.add(SalesEmailDraft(prospect_id=prospect.id, subject=subject, body=body))
+    db.session.commit()
+    audit("Sales email draft prepared", f"Prospect #{prospect.id}; not sent")
+    flash("Email draft prepared for review. It has NOT been sent.", "success")
+    return redirect(url_for("sales_intelligence"))
+
+@app.route("/sales-intelligence/<int:prospect_id>/permission", methods=["POST"])
+@admin_required
+def update_prospect_permission(prospect_id):
+    prospect = db.get_or_404(SalesProspect, prospect_id)
+    permission = request.form.get("consent_status", "").strip().upper()
+    evidence = request.form.get("consent_evidence", "").strip()
+    if permission not in ("UNKNOWN", "OPTED_IN", "OPTED_OUT"):
+        flash("Invalid permission status.", "error")
+    elif permission == "OPTED_IN" and not evidence:
+        flash("Permission evidence is required before marking OPTED_IN.", "error")
+    else:
+        prospect.consent_status = permission
+        prospect.consent_evidence = evidence
+        prospect.consent_recorded_at = utcnow() if permission == "OPTED_IN" else None
+        db.session.commit()
+        audit("Prospect permission updated", f"Prospect #{prospect.id}: {permission}")
+        flash("Contact permission record updated.", "success")
+    return redirect(url_for("sales_intelligence"))
+
 with app.app_context():
     db.create_all()
 
