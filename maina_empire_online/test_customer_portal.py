@@ -1,6 +1,6 @@
 import pytest
 
-from app import app, db, limiter, User, CustomerAccount, ServiceRequest
+from app import app, db, limiter, User, CustomerAccount, ServiceRequest, SalesProspect, SalesEmailDraft
 
 
 @pytest.fixture()
@@ -162,3 +162,87 @@ def test_customer_login_is_rate_limited(client):
         "password": "wrong-password",
     })
     assert blocked.status_code == 429
+
+
+def admin_login(client):
+    with app.app_context():
+        admin = User(username="salesadmin", role="admin")
+        admin.set_password("AnotherStrongPassword123!")
+        db.session.add(admin)
+        db.session.commit()
+    return client.post("/login", data={
+        "username": "salesadmin",
+        "password": "AnotherStrongPassword123!",
+    }, follow_redirects=True)
+
+
+def test_sales_research_page_is_admin_only(client):
+    response = client.get("/sales-intelligence", follow_redirects=False)
+    assert response.status_code == 302
+    assert "/login" in response.headers["Location"]
+
+
+def test_prospect_requires_source_and_records_unknown_permission(client):
+    admin_login(client)
+    response = client.post("/sales-intelligence", data={
+        "organization": "Example SME",
+        "division": "Maina-AI",
+        "email": "owner@example.com",
+        "source_url": "https://example.com/about",
+        "consent_status": "UNKNOWN",
+    }, follow_redirects=True)
+    assert response.status_code == 200
+    assert b"Prospect saved" in response.data
+    with app.app_context():
+        prospect = SalesProspect.query.filter_by(organization="Example SME").one()
+        assert prospect.consent_status == "UNKNOWN"
+        assert prospect.email_drafts == []
+
+
+def test_email_draft_requires_recorded_opt_in(client):
+    admin_login(client)
+    with app.app_context():
+        prospect = SalesProspect(
+            division="Maina-AI",
+            organization="Example SME",
+            email="owner@example.com",
+            source_url="https://example.com",
+            consent_status="UNKNOWN",
+        )
+        db.session.add(prospect)
+        db.session.commit()
+        prospect_id = prospect.id
+
+    response = client.post(
+        f"/sales-intelligence/{prospect_id}/draft",
+        follow_redirects=True,
+    )
+    assert b"Record explicit permission" in response.data
+    with app.app_context():
+        assert SalesEmailDraft.query.count() == 0
+
+
+def test_opted_in_prospect_can_have_internal_draft_but_nothing_is_sent(client):
+    admin_login(client)
+    with app.app_context():
+        prospect = SalesProspect(
+            division="Marketing",
+            organization="Example Restaurant",
+            email="owner@example.com",
+            source_url="https://example.com",
+            consent_status="OPTED_IN",
+            consent_evidence="Customer ticked email marketing consent on 2026-11-27.",
+        )
+        db.session.add(prospect)
+        db.session.commit()
+        prospect_id = prospect.id
+
+    response = client.post(
+        f"/sales-intelligence/{prospect_id}/draft",
+        follow_redirects=True,
+    )
+    assert b"NOT been sent" in response.data
+    with app.app_context():
+        draft = SalesEmailDraft.query.one()
+        assert draft.status == "DRAFT"
+        assert "Example Restaurant" in draft.body
