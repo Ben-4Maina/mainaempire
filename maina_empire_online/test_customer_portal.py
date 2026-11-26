@@ -1,3 +1,4 @@
+from io import BytesIO
 import pytest
 
 from app import app, db, limiter, User, CustomerAccount, ServiceRequest, SalesProspect, SalesEmailDraft
@@ -246,3 +247,40 @@ def test_opted_in_prospect_can_have_internal_draft_but_nothing_is_sent(client):
         draft = SalesEmailDraft.query.one()
         assert draft.status == "DRAFT"
         assert "Example Restaurant" in draft.body
+
+
+def test_csv_import_defaults_permission_to_unknown_and_skips_duplicates(client):
+    admin_login(client)
+    payload = (
+        "organization,division,source_url,email,contact_name,website,location,research_notes\n"
+        "Sample SME,Maina-AI,https://example.com,owner@example.com,Owner,https://example.com,Nakuru,Needs workflow support\n"
+        "Sample SME,Maina-AI,https://example.com,owner@example.com,Owner,https://example.com,Nakuru,Duplicate row\n"
+    )
+    response = client.post(
+        "/sales-intelligence/import",
+        data={"prospects_csv": (BytesIO(payload.encode("utf-8")), "prospects.csv")},
+        content_type="multipart/form-data",
+        follow_redirects=True,
+    )
+    assert response.status_code == 200
+    assert b"Imported 1 prospects" in response.data
+    with app.app_context():
+        assert SalesProspect.query.count() == 1
+        prospect = SalesProspect.query.one()
+        assert prospect.consent_status == "UNKNOWN"
+        assert prospect.email == "owner@example.com"
+
+
+def test_csv_import_rejects_missing_required_columns(client):
+    admin_login(client)
+    payload = "organization,email\nSample SME,owner@example.com\n"
+    response = client.post(
+        "/sales-intelligence/import",
+        data={"prospects_csv": (BytesIO(payload.encode("utf-8")), "bad.csv")},
+        content_type="multipart/form-data",
+        follow_redirects=True,
+    )
+    assert response.status_code == 200
+    assert b"must include organization, division and source_url" in response.data
+    with app.app_context():
+        assert SalesProspect.query.count() == 0
