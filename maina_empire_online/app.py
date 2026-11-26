@@ -773,8 +773,10 @@ def api_usage():
     digest = hashlib.sha256(raw.encode()).hexdigest()
     credential = ApiCredential.query.filter_by(key_hash=digest, active=True).first()
     if not credential: return jsonify({"error":"Invalid or inactive API key"}), 401
-    credential.last_used_at = utcnow(); db.session.commit()
-    return jsonify({"status":"authenticated","tier":credential.tier,"label":credential.label})
+    credential.last_used_at = utcnow()
+    db.session.add(ApiUsage(credential_id=credential.id, endpoint="/api/v1/usage", units=1))
+    db.session.commit()
+    return jsonify({"status":"authenticated","tier":credential.tier,"label":credential.label,"recorded_units":1})
 
 with app.app_context():
     db.create_all()
