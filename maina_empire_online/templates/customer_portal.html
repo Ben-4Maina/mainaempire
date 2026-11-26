@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Customer dashboard | Maina Empire</title><link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head>
+<body><main class="authcard" style="max-width:850px"><h1>MAINA EMPIRE</h1><h2>Welcome, {{ customer.name }}</h2><p>{{ customer.email }}</p>
+{% for category, message in get_flashed_messages(with_categories=true) %}<p class="{{ category }}">{{ message }}</p>{% endfor %}
+<h3>Request a service</h3><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Division</label><select name="division" required>{% for division in divisions %}<option value="{{ division }}">{{ division }}</option>{% endfor %}</select>
+<label>Service required</label><input name="service" required maxlength="160" placeholder="What service do you need?">
+<label>Describe what you need (at least 10 characters)</label><textarea name="description" required minlength="10" rows="4"></textarea>
+<label>Estimated budget in KSh (optional)</label><input type="number" name="budget_kes" min="0" step="0.01" value="0">
+<button type="submit">Submit service request</button></form>
+<h3>Your requests</h3>{% if requests %}<table><thead><tr><th>Reference</th><th>Division</th><th>Service</th><th>Status</th><th>Date</th></tr></thead><tbody>{% for item in requests %}<tr><td>#{{ item.id }}</td><td>{{ item.division }}</td><td>{{ item.service }}</td><td>{{ item.status }}</td><td>{{ item.created_at.strftime('%d %b %Y') }}</td></tr>{% endfor %}</tbody></table>{% else %}<p>You have not submitted any service requests yet.</p>{% endif %}
+<form method="post" action="{{ url_for('portal_logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit">Sign out</button></form>
+<p><a href="{{ url_for('portal_login') }}">Customer sign in</a></p></main></body></html>
