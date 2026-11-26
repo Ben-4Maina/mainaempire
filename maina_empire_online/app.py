@@ -613,6 +613,72 @@ def sales_intelligence():
     prospects = SalesProspect.query.order_by(SalesProspect.created_at.desc()).limit(500).all()
     return render_template("sales_intelligence.html", prospects=prospects, divisions=divisions)
 
+@app.route("/sales-intelligence/import", methods=["POST"])
+@admin_required
+def import_sales_prospects():
+    upload = request.files.get("prospects_csv")
+    if not upload or not upload.filename.lower().endswith(".csv"):
+        flash("Choose a CSV file to import.", "error")
+        return redirect(url_for("sales_intelligence"))
+    raw = upload.stream.read(1000001)
+    if len(raw) > 1000000:
+        flash("CSV file is too large. Keep it under 1 MB.", "error")
+        return redirect(url_for("sales_intelligence"))
+    try:
+        reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig")))
+        required = {"organization", "division", "source_url"}
+        if not reader.fieldnames or not required.issubset(set(reader.fieldnames)):
+            raise ValueError("CSV must include organization, division and source_url columns.")
+        added = 0
+        skipped = 0
+        divisions = {"Maina-AI", "Vanguard Logistics", "Marketing", "Subsidiary Portfolio"}
+        for row in reader:
+            if added + skipped >= 500:
+                break
+            organization = (row.get("organization") or "").strip()
+            division = (row.get("division") or "").strip()
+            source_url = (row.get("source_url") or "").strip()
+            parts = urlsplit(source_url)
+            if not organization or division not in divisions or parts.scheme not in ("http", "https") or not parts.netloc:
+                skipped += 1
+                continue
+            email = (row.get("email") or "").strip().lower()
+            if email and ("@" not in email or "." not in email.rsplit("@", 1)[-1]):
+                skipped += 1
+                continue
+            duplicate = False
+            if email and SalesProspect.query.filter(db.func.lower(SalesProspect.email) == email).first():
+                duplicate = True
+            if not duplicate and SalesProspect.query.filter(
+                db.func.lower(SalesProspect.organization) == organization.lower(),
+                SalesProspect.division == division
+            ).first():
+                duplicate = True
+            if duplicate:
+                skipped += 1
+                continue
+            db.session.add(SalesProspect(
+                division=division,
+                organization=organization,
+                contact_name=(row.get("contact_name") or "").strip(),
+                email=email,
+                website=(row.get("website") or "").strip(),
+                location=(row.get("location") or "").strip(),
+                source_url=source_url,
+                research_notes=(row.get("research_notes") or "").strip(),
+                consent_status="UNKNOWN",
+                consent_evidence="",
+            ))
+            added += 1
+        db.session.commit()
+        audit("Sales prospects imported", f"{added} added; {skipped} skipped; permission defaulted to UNKNOWN")
+        flash(f"Imported {added} prospects. Skipped {skipped} invalid or duplicate rows. All imported contacts are UNKNOWN permission; no email was sent.", "success")
+    except (UnicodeDecodeError, csv.Error, ValueError) as exc:
+        db.session.rollback()
+        flash(f"Could not import CSV: {exc}", "error")
+    return redirect(url_for("sales_intelligence"))
+
+
 @app.route("/sales-intelligence/<int:prospect_id>/draft", methods=["POST"])
 @admin_required
 def create_sales_email_draft(prospect_id):
