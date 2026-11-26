@@ -1,10 +1,12 @@
 import pytest
 
-from app import app, db, User, CustomerAccount, ServiceRequest
+from app import app, db, limiter, User, CustomerAccount, ServiceRequest
 
 
 @pytest.fixture()
 def client():
+    # Each test gets a clean rate-limit store; tests share one in-memory limiter.
+    limiter._storage.reset()
     app.config.update(
         TESTING=True,
         WTF_CSRF_ENABLED=False,
