@@ -1,0 +1,28 @@
+{% extends "base_public.html" %}
+{% block title %}Maina Empire | Building Opportunity{% endblock %}
+{% block content %}
+<header class="publicnav">
+  <a class="brand" href="{{ url_for('public_home') }}"><span class="brandmark">M</span><span>MAINA EMPIRE<small>BUILDING OPPORTUNITY. DELIVERING EXCELLENCE.</small></span></a>
+  <a class="btn secondary" href="{{ url_for('login') }}">Team sign in</a>
+</header>
+<main class="publicmain">
+  <section class="hero">
+    <div class="eyebrow">A CONNECTED BUSINESS GROUP</div>
+    <h1>Building opportunity.<br><span>Delivering excellence.</span></h1>
+    <p>Maina Empire brings technology, logistics and business growth services together through one coordinated group.</p>
+    <div class="heroactions"><a class="btn primary" href="#divisions">Explore our divisions</a><a class="btn secondary" href="{{ url_for('login') }}">Partner & team access</a></div>
+    <div class="herofoot">Technology · Logistics · Marketing · Enterprise</div>
+  </section>
+  <section id="divisions" class="publicsection">
+    <div class="eyebrow">OUR BUSINESS DIVISIONS</div><h2>Connected services. Clear delivery.</h2>
+    <div class="publiccards">
+      <article class="publiccard"><div class="divisionicon">AI</div><h3>Maina-AI</h3><p>Artificial intelligence products, digital tools and planned institutional and enterprise solutions.</p><span class="tag">TECHNOLOGY</span></article>
+      <article class="publiccard"><div class="divisionicon">VG</div><h3>Vanguard Logistics</h3><p>Logistics coordination, shipment records and delivery support for commercial customers.</p><span class="tag">LOGISTICS</span></article>
+      <article class="publiccard"><div class="divisionicon">MK</div><h3>Marketing</h3><p>Campaign planning, customer outreach and business growth support.</p><span class="tag">GROWTH</span></article>
+      <article class="publiccard"><div class="divisionicon">GP</div><h3>Subsidiary Portfolio</h3><p>A coordinated portfolio for developing and managing group ventures.</p><span class="tag">ENTERPRISE</span></article>
+    </div>
+  </section>
+  <section class="publiccta"><div><div class="eyebrow">MAINa EMPIRE OPERATIONS</div><h2>One coordinated workspace.</h2><p>Authorized team members can sign in to manage customers, orders, expenses and operational records.</p></div><a class="btn primary" href="{{ url_for('login') }}">Open team workspace</a></section>
+</main>
+<footer class="publicfooter">MAINA EMPIRE · BUILDING OPPORTUNITY. DELIVERING EXCELLENCE.<span>© {{ now().year }} Maina Empire</span></footer>
+{% endblock %}
