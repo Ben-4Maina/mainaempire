@@ -8,7 +8,7 @@ import os, json, secrets, hashlib, hmac, urllib.parse, urllib.request, urllib.er
 from datetime import datetime
 from flask import Blueprint, request, redirect, url_for, flash, session, current_app, render_template
 from flask_login import current_user
-from sqlalchemy import func
+from sqlalchemy import func, update
 
 from app import db, app, admin_required, audit, utcnow, SalesProspect, SalesEmailDraft
 
@@ -246,8 +246,16 @@ def send_approved_email(draft_id):
         flash("This draft has already been sent.", "error")
         return redirect(url_for("sales_intelligence"))
     try:
-        # Claim the draft before contacting Gmail to prevent concurrent double sends.
-        draft.status = "SENDING"
+        # Atomic claim prevents two simultaneous admin requests from sending one draft twice.
+        claim = db.session.execute(
+            update(SalesEmailDraft)
+            .where(SalesEmailDraft.id == draft.id, SalesEmailDraft.status == "DRAFT")
+            .values(status="SENDING")
+        )
+        if claim.rowcount != 1:
+            db.session.rollback()
+            flash("This draft is already being sent or is no longer pending.", "error")
+            return redirect(url_for("sales_intelligence"))
         db.session.commit()
         from email.mime.text import MIMEText
         service = _gmail_service()
@@ -270,7 +278,8 @@ def send_approved_email(draft_id):
         db.session.rollback()
         draft = db.session.get(SalesEmailDraft, draft_id)
         if draft and draft.status == "SENDING":
-            draft.status = "DRAFT"
+            # Do not automatically retry: a network timeout may occur after Gmail accepted it.
+            draft.status = "FAILED"
             db.session.commit()
         current_app.logger.exception("Gmail send failed")
         db.session.add(EmailEvent(prospect_id=prospect.id, draft_id=draft.id,
