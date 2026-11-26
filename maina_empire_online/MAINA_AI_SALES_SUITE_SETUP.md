@@ -29,6 +29,7 @@ Create a Google Cloud OAuth client of type Web application. Add this exact autho
 Enable the Gmail API and configure the OAuth consent screen. Add the following Render environment variables:
 
 - `GMAIL_OAUTH_CLIENT_JSON`: the complete OAuth client JSON, stored as a secret environment variable.
+- `GMAIL_OAUTH_REDIRECT_URI`: `https://mainaempire.onrender.com/sales-intelligence/gmail/callback`.
 - `GMAIL_TOKEN_ENCRYPTION_KEY`: a Fernet key generated with Python: `from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())`.
 
 The application requests Gmail `gmail.compose` and `gmail.send` scopes. Tokens are encrypted at rest. Keep the encryption key stable and backed up securely; losing it requires reconnecting Gmail. OAuth verification/testing-mode restrictions are controlled by Google.
