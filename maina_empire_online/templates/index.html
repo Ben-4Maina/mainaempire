@@ -3,9 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Maina Empire brings together business automation, logistics, marketing and business ventures. Explore our services and submit an enquiry.">
+  <meta name="description" content="Explore Maina Empire services across AI and business automation, logistics, marketing, and business development.">
   <title>Maina Empire | Building Opportunity. Delivering Excellence.</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <style>
+    .service-catalogue { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:1.25rem; margin-top:1.5rem; }
+    .service-group { background:var(--card-bg, #fff); border:1px solid var(--border, #dce3ea); border-radius:16px; padding:1.25rem; min-width:0; }
+    .service-group h3 { margin-top:0; }
+    .service-group ul { padding-left:1.2rem; margin-bottom:0; }
+    .service-group li { margin:.45rem 0; line-height:1.45; }
+    .catalogue-note { margin-top:1rem; font-size:.92rem; opacity:.82; }
+  </style>
 </head>
 <body>
 <div class="public-shell">
@@ -16,6 +24,7 @@
     </a>
     <nav class="public-navlinks" aria-label="Main navigation">
       <a href="#divisions">Our divisions</a>
+      <a href="#services">All services</a>
       <a href="{{ url_for('portal_login') }}">Customer login</a>
       <a class="btn secondary" href="{{ url_for('login') }}">Staff / Admin</a>
       <a class="btn primary" href="{{ url_for('portal_register') }}">Create a customer account</a>
@@ -30,7 +39,7 @@
         <p>Maina Empire brings together practical business services across automation, logistics, marketing and a growing portfolio of ventures. Explore our divisions and tell us what your organisation needs.</p>
         <div class="public-actions">
           <a class="btn primary" href="{{ url_for('portal_register') }}">Create a customer account</a>
-          <a class="btn secondary" href="#divisions">Explore our divisions</a>
+          <a class="btn secondary" href="#services">Explore all services</a>
         </div>
       </div>
       <aside class="public-card">
@@ -53,23 +62,107 @@
         <article class="public-division">
           <div class="divisionicon">AI</div>
           <h3>Maina-AI</h3>
-          <p>Business research, lead-generation support and workflow automation enquiries.</p>
+          <p>Artificial intelligence, business research, lead-generation support and workflow automation.</p>
         </article>
         <article class="public-division">
           <div class="divisionicon">VG</div>
           <h3>Vanguard Logistics</h3>
-          <p>Logistics and delivery enquiries, with requirements reviewed before a quotation.</p>
+          <p>Logistics planning, cargo movement and delivery coordination enquiries.</p>
         </article>
         <article class="public-division">
           <div class="divisionicon">MK</div>
           <h3>Marketing</h3>
-          <p>Marketing support and campaign-service enquiries for businesses.</p>
+          <p>Digital marketing, brand development, advertising and customer-growth support.</p>
         </article>
         <article class="public-division">
           <div class="divisionicon">SP</div>
           <h3>Subsidiary Portfolio</h3>
-          <p>Information about the Empire's business ventures and partnership enquiries.</p>
+          <p>Business development, subsidiary administration and partnership enquiries.</p>
         </article>
+      </div>
+    </section>
+
+    <section class="public-section" id="services">
+      <div class="eyebrow">OUR SERVICE CATALOGUE</div>
+      <h2>All Maina Empire services</h2>
+      <p>Explore the services offered across our four divisions. Submit an enquiry to discuss your requirements, availability, scope and quotation.</p>
+      <div class="service-catalogue">
+        <article class="service-group">
+          <h3>Maina-AI — AI &amp; Business Automation</h3>
+          <ul>
+            <li>AI business automation</li>
+            <li>Business process automation</li>
+            <li>AI-powered business research</li>
+            <li>AI sales intelligence</li>
+            <li>Lead generation</li>
+            <li>Prospect research</li>
+            <li>Customer and lead qualification</li>
+            <li>Sales pipeline management</li>
+            <li>Automated business reporting</li>
+            <li>AI-powered business analysis</li>
+            <li>Workflow automation</li>
+            <li>Business automation assessments</li>
+            <li>AI implementation consulting</li>
+            <li>Business productivity solutions</li>
+            <li>Enterprise AI solutions</li>
+          </ul>
+        </article>
+        <article class="service-group">
+          <h3>Vanguard Logistics — Logistics &amp; Transportation</h3>
+          <ul>
+            <li>Logistics coordination</li>
+            <li>Transportation coordination</li>
+            <li>Cargo movement management</li>
+            <li>Delivery coordination</li>
+            <li>Freight management support</li>
+            <li>Shipment tracking coordination</li>
+            <li>Logistics planning</li>
+            <li>Route planning</li>
+            <li>Cargo handling coordination</li>
+            <li>Supply-chain support</li>
+            <li>Transport service requests</li>
+            <li>Delivery management</li>
+          </ul>
+        </article>
+        <article class="service-group">
+          <h3>Marketing — Brand &amp; Customer Growth</h3>
+          <ul>
+            <li>Digital marketing</li>
+            <li>Social media marketing</li>
+            <li>Social media campaign management</li>
+            <li>Business advertising</li>
+            <li>Lead generation campaigns</li>
+            <li>Customer acquisition</li>
+            <li>Brand development</li>
+            <li>Brand awareness campaigns</li>
+            <li>Marketing strategy</li>
+            <li>Marketing research</li>
+            <li>Content creation</li>
+            <li>Advertising campaign planning</li>
+            <li>Customer engagement strategies</li>
+            <li>Marketing performance reporting</li>
+            <li>Business growth consulting</li>
+          </ul>
+        </article>
+        <article class="service-group">
+          <h3>Subsidiary Portfolio — Business Development</h3>
+          <ul>
+            <li>Subsidiary management</li>
+            <li>Business development</li>
+            <li>Investment portfolio administration</li>
+            <li>Business performance monitoring</li>
+            <li>Corporate strategy</li>
+            <li>Venture development</li>
+            <li>Business expansion planning</li>
+            <li>Subsidiary performance reporting</li>
+            <li>Strategic partnership development</li>
+            <li>Portfolio performance analysis</li>
+          </ul>
+        </article>
+      </div>
+      <p class="catalogue-note">Service descriptions are an overview of Maina Empire's intended offering. Specific availability, deliverables, pricing, timelines, licences and service-provider arrangements are confirmed individually before a customer engagement is accepted.</p>
+      <div class="public-actions">
+        <a class="btn primary" href="{{ url_for('portal_register') }}">Submit a service enquiry</a>
       </div>
     </section>
 
