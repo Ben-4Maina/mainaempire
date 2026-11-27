@@ -1,7 +1,7 @@
 from io import BytesIO
 import pytest
 
-from app import app, db, limiter, User, CustomerAccount, ServiceRequest, SalesProspect, SalesEmailDraft, Order
+from app import app, db, limiter, User, CustomerAccount, ServiceRequest, ServiceQuote, SalesProspect, SalesEmailDraft, Order
 from sales_suite import SalesActivity, EmailSuppression
 
 
@@ -399,3 +399,45 @@ def test_internal_dashboard_remains_login_protected(client):
     response = client.get("/dashboard", follow_redirects=False)
     assert response.status_code == 302
     assert "/login" in response.headers["Location"]
+
+def test_admin_must_set_final_price_before_accepting_request(client):
+    admin_login(client)
+    with app.app_context():
+        customer = CustomerAccount(name='Quoted Customer', email='quote@example.com', password_hash='unused')
+        db.session.add(customer)
+        db.session.flush()
+        item = ServiceRequest(customer_id=customer.id, division='Maina-AI', service='Automation',
+            description='Please automate customer enquiries.', budget_kes=5000)
+        db.session.add(item)
+        db.session.commit()
+        request_id = item.id
+    response = client.post('/service-requests', data={'request_id': str(request_id), 'status': 'ACCEPTED'}, follow_redirects=True)
+    assert response.status_code == 200
+    with app.app_context():
+        item = db.session.get(ServiceRequest, request_id)
+        assert item.status == 'RECEIVED'
+        assert ServiceQuote.query.count() == 0
+    response = client.post('/service-requests', data={'request_id': str(request_id), 'status': 'ACCEPTED', 'approved_amount_kes': '12500'}, follow_redirects=True)
+    assert response.status_code == 200
+    with app.app_context():
+        item = db.session.get(ServiceRequest, request_id)
+        quote = ServiceQuote.query.filter_by(request_id=request_id).one()
+        assert item.status == 'ACCEPTED'
+        assert float(quote.amount_kes) == 12500
+
+def test_customer_cannot_pay_another_customers_service_request(client, monkeypatch):
+    register(client)
+    with app.app_context():
+        other = CustomerAccount(name='Other', email='other-pay@example.com', password_hash='unused')
+        db.session.add(other)
+        db.session.flush()
+        item = ServiceRequest(customer_id=other.id, division='Maina-AI', service='Private',
+            description='Private customer request.', budget_kes=0, status='ACCEPTED')
+        db.session.add(item)
+        db.session.flush()
+        quote = ServiceQuote(request_id=item.id, amount_kes=1000)
+        db.session.add(quote)
+        db.session.commit()
+        request_id = item.id
+    response = client.post('/portal/service-requests/%s/pay' % request_id, data={'phone_number': '0712345678'})
+    assert response.status_code == 404
