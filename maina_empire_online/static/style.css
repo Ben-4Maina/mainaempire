@@ -24,3 +24,9 @@
 .public-footer{border-top:1px solid var(--line);padding:25px;text-align:center;color:#8294ac;font-size:11px}
 @media(max-width:760px){.public-hero{grid-template-columns:1fr;padding-top:35px}.public-divisions{grid-template-columns:repeat(2,minmax(0,1fr))}.public-nav{align-items:flex-start;flex-direction:column}}
 @media(max-width:460px){.public-divisions{grid-template-columns:1fr}}
+
+
+/* Maina Empire brand logo */
+.public-nav .brand{display:flex;align-items:center;gap:12px}
+.public-nav .brand-logo{display:block;width:62px;height:62px;object-fit:contain;flex:0 0 auto;filter:drop-shadow(0 0 10px #12c9ff55)}
+@media(max-width:600px){.public-nav .brand-logo{width:48px;height:48px}}
