@@ -739,6 +739,28 @@ def update_prospect_permission(prospect_id):
         flash("Contact permission record updated.", "success")
     return redirect(url_for("sales_intelligence"))
 
+
+@app.route("/admin/system-check")
+@admin_required
+def system_check():
+    groups = [
+        ("Maina-AI", ["AI_API_BASE_URL", "AI_API_KEY", "AI_MODEL"]),
+        ("Gmail", ["GMAIL_OAUTH_CLIENT_JSON", "GMAIL_OAUTH_REDIRECT_URI", "GMAIL_TOKEN_ENCRYPTION_KEY"]),
+        ("M-Pesa", ["MPESA_CONSUMER_KEY", "MPESA_CONSUMER_SECRET", "MPESA_SHORTCODE", "MPESA_PASSKEY", "MPESA_ENV"]),
+        ("Security", ["SECRET_KEY", "SALES_UNSUBSCRIBE_SECRET"]),
+    ]
+    checks = []
+    for group, names in groups:
+        items = [{"name": name, "configured": bool(os.environ.get(name, "").strip())} for name in names]
+        checks.append({"group": group, "items": items, "ready": all(item["configured"] for item in items)})
+    try:
+        db.session.execute(text("SELECT 1"))
+        database_ok = True
+    except Exception:
+        db.session.rollback()
+        database_ok = False
+    return render_template("system_check.html", checks=checks, database_ok=database_ok)
+
 from sales_suite import sales_suite
 app.register_blueprint(sales_suite)
 

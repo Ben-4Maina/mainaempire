@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}System readiness · Maina Empire{% endblock %}
+{% block heading %}System readiness{% endblock %}
+{% block content %}
+<div class="pageintro"><div><div class="eyebrow">ADMINISTRATION</div><h1>System readiness</h1><p>Check whether provider settings are present without displaying or exposing secret values.</p></div></div>
+<div class="panel"><h2>Database</h2><p>{% if database_ok %}<span class="pill verified">Connected</span>{% else %}<span class="pill pending">Connection check failed</span>{% endif %}</p></div>
+{% for group in checks %}
+<div class="panel"><div class="panelhead"><h2>{{ group.group }}</h2>{% if group.ready %}<span class="pill verified">All settings present</span>{% else %}<span class="pill pending">Setup incomplete</span>{% endif %}</div>
+<div class="tablewrap"><table><thead><tr><th>Environment variable</th><th>Status</th></tr></thead><tbody>
+{% for item in group['items'] %}<tr><td><code>{{ item.name }}</code></td><td>{% if item.configured %}<span class="pill verified">Present</span>{% else %}<span class="pill pending">Missing or empty</span>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endfor %}
+<p class="tiny">This page checks only whether values exist in the running application. It does not validate provider credentials, test outbound network access, or prove that a service is operational. Never share secret values in chat or screenshots.</p>
+{% endblock %}
