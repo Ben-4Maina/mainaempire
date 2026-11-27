@@ -235,8 +235,8 @@ def orders():
         try:
             amount = money(request.form.get("amount"))
             expense = money(request.form.get("expense") or "0")
-            status = request.form.get("payment_status","PENDING")
-            if status not in ("PENDING","VERIFIED","CANCELLED"): raise ValueError("Invalid payment status.")
+            # Orders must never become paid based on a browser-submitted form value.
+            # Only the separate administrator verification action may mark receipt.
             pillar = request.form.get("pillar","").strip()
             tonnes = money(request.form.get("cargo_tonnes") or "0")
             routing = request.form.get("routing_tier","").strip()
@@ -246,7 +246,7 @@ def orders():
                 routing = "PRIORITY-EXPRESS" if (amount >= Decimal("1000000") or tonnes >= Decimal("80")) else "STANDARD-CORRIDOR"
             item = Order(pillar=pillar, subsidiary=request.form.get("subsidiary","").strip(),
                 customer=request.form.get("customer","").strip(), email=request.form.get("email","").strip(),
-                amount_kes=amount, expense_kes=expense, payment_status=status,
+                amount_kes=amount, expense_kes=expense, payment_status="PENDING",
                 delivery_ref=delivery_ref, cargo_tonnes=tonnes,
                 routing_tier=routing, notes=request.form.get("notes","").strip())
             if not item.pillar or not item.customer: raise ValueError("Division and customer are required.")
