@@ -385,3 +385,17 @@ def test_configured_owner_can_open_owner_control_centre(client, monkeypatch):
     assert page.status_code == 200
     assert b"Owner Control Centre" in page.data
     assert b"System connections" in page.data
+
+
+def test_public_homepage_is_accessible_without_login(client):
+    response = client.get("/")
+    assert response.status_code == 200
+    assert b"MAINA EMPIRE" in response.data
+    assert b"Vanguard Logistics" in response.data
+    assert b"Create a customer account" in response.data
+
+
+def test_internal_dashboard_remains_login_protected(client):
+    response = client.get("/dashboard", follow_redirects=False)
+    assert response.status_code == 302
+    assert "/login" in response.headers["Location"]
