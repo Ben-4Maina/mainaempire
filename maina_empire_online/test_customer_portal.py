@@ -348,3 +348,15 @@ def test_new_orders_always_start_pending_even_if_client_submits_verified(client)
     with app.app_context():
         order = Order.query.filter_by(customer="Payment Safety Test").one()
         assert order.payment_status == "PENDING"
+
+
+def test_system_check_is_admin_only_and_does_not_expose_secret_values(client, monkeypatch):
+    response = client.get("/admin/system-check", follow_redirects=False)
+    assert response.status_code == 302
+    admin_login(client)
+    monkeypatch.setenv("AI_API_KEY", "never-render-this-secret")
+    response = client.get("/admin/system-check")
+    assert response.status_code == 200
+    assert b"AI_API_KEY" in response.data
+    assert b"never-render-this-secret" not in response.data
+    assert b"System readiness" in response.data
