@@ -24,3 +24,11 @@
 .public-footer{border-top:1px solid var(--line);padding:25px;text-align:center;color:#8294ac;font-size:11px}
 @media(max-width:760px){.public-hero{grid-template-columns:1fr;padding-top:35px}.public-divisions{grid-template-columns:repeat(2,minmax(0,1fr))}.public-nav{align-items:flex-start;flex-direction:column}}
 @media(max-width:460px){.public-divisions{grid-template-columns:1fr}}
+
+
+/* Maina Empire homepage visual banner */
+.public-hero{display:block;padding:18px 24px 35px;margin-top:10px}
+.public-hero-image{display:block;width:100%;height:clamp(230px,43vw,510px);object-fit:cover;object-position:center;border-radius:22px;border:1px solid #315274;box-shadow:0 24px 70px #0008;margin:0 auto 32px}
+.public-hero-content{display:grid;grid-template-columns:1.3fr .7fr;gap:40px;align-items:center;max-width:1112px;margin:0 auto}
+.public-hero-content>div:first-child{padding:12px 0}
+@media(max-width:760px){.public-hero{padding:12px 15px 28px}.public-hero-image{height:240px;border-radius:14px;margin-bottom:24px}.public-hero-content{grid-template-columns:1fr;gap:22px}}
