@@ -4,7 +4,7 @@ from datetime import datetime, date
 from functools import wraps
 from urllib.parse import urlsplit
 from decimal import Decimal, InvalidOperation
-from flask import Flask, request, redirect, url_for, render_template, flash, session, jsonify, make_response
+from flask import Flask, request, redirect, url_for, render_template, flash, session, jsonify, make_response, abort
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import LoginManager, UserMixin, login_user, logout_user, login_required, current_user
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -180,7 +180,10 @@ def summary():
 def load_user(user_id): return db.session.get(User, int(user_id))
 
 @app.context_processor
-def inject_globals(): return {"csrf_token": generate_csrf, "now": utcnow}
+def inject_globals():
+    owner_name = os.environ.get("OWNER_USERNAME", "").strip().casefold()
+    is_owner = bool(owner_name and current_user.is_authenticated and current_user.username.casefold() == owner_name and current_user.role == "admin")
+    return {"csrf_token": generate_csrf, "now": utcnow, "is_owner": is_owner}
 
 @app.route("/setup", methods=["GET", "POST"])
 def setup():
@@ -742,12 +745,57 @@ def update_prospect_permission(prospect_id):
 
 @app.route("/admin/system-check")
 @admin_required
+@app.route("/owner")
+@login_required
+def owner_control_centre():
+    owner_name = os.environ.get("OWNER_USERNAME", "").strip().casefold()
+    if not owner_name or current_user.role != "admin" or current_user.username.casefold() != owner_name:
+        abort(404)
+    from sales_suite import SalesActivity, EmailEvent, EmailSuppression, GmailConnection
+    s = summary()
+    divisions_list = ["Maina-AI", "Vanguard Logistics", "Marketing", "Subsidiary Portfolio"]
+    pipeline = {stage: SalesProspect.query.filter_by(sales_stage=stage).count()
+                for stage in ("NEW", "RESEARCHED", "QUALIFIED", "CONTACTED", "REPLIED", "MEETING", "PROPOSAL", "WON", "LOST")}
+    division_stats = [{
+        "name": division,
+        "prospects": SalesProspect.query.filter_by(division=division).count(),
+        "orders": Order.query.filter_by(pillar=division).count(),
+        "requests": ServiceRequest.query.filter_by(division=division).count(),
+        "verified_orders": Order.query.filter_by(pillar=division, payment_status="VERIFIED").count(),
+    } for division in divisions_list]
+    provider_names = ["AI_API_BASE_URL", "AI_API_KEY", "AI_MODEL", "GMAIL_OAUTH_CLIENT_JSON",
+                      "GMAIL_OAUTH_REDIRECT_URI", "GMAIL_TOKEN_ENCRYPTION_KEY", "MPESA_CONSUMER_KEY",
+                      "MPESA_CONSUMER_SECRET", "MPESA_SHORTCODE", "MPESA_PASSKEY", "MPESA_ENV"]
+    provider_checks = [{"name": name, "configured": bool(os.environ.get(name, "").strip())} for name in provider_names]
+    try:
+        db.session.execute(text("SELECT 1"))
+        database_ok = True
+    except Exception:
+        db.session.rollback()
+        database_ok = False
+    return render_template(
+        "owner_control_centre.html", s=s, divisions=division_stats, pipeline=pipeline,
+        recent_orders=Order.query.order_by(Order.created_at.desc()).limit(10).all(),
+        recent_requests=ServiceRequest.query.order_by(ServiceRequest.created_at.desc()).limit(10).all(),
+        recent_prospects=SalesProspect.query.order_by(SalesProspect.created_at.desc()).limit(10).all(),
+        recent_expenses=Expense.query.order_by(Expense.created_at.desc()).limit(10).all(),
+        recent_activity=AuditLog.query.order_by(AuditLog.created_at.desc()).limit(20).all(),
+        sales_activity=SalesActivity.query.order_by(SalesActivity.created_at.desc()).limit(10).all(),
+        users=User.query.order_by(User.created_at.desc()).all(), provider_checks=provider_checks,
+        database_ok=database_ok, total_requests=ServiceRequest.query.count(),
+        total_prospects=SalesProspect.query.count(), total_drafts=SalesEmailDraft.query.count(),
+        total_email_events=EmailEvent.query.count(), total_suppressions=EmailSuppression.query.count(),
+        gmail_connections=GmailConnection.query.count(), active_users=User.query.filter_by(active=True).count(),
+    )
+
+
 def system_check():
     groups = [
         ("Maina-AI", ["AI_API_BASE_URL", "AI_API_KEY", "AI_MODEL"]),
         ("Gmail", ["GMAIL_OAUTH_CLIENT_JSON", "GMAIL_OAUTH_REDIRECT_URI", "GMAIL_TOKEN_ENCRYPTION_KEY"]),
         ("M-Pesa", ["MPESA_CONSUMER_KEY", "MPESA_CONSUMER_SECRET", "MPESA_SHORTCODE", "MPESA_PASSKEY", "MPESA_ENV"]),
         ("Security", ["SECRET_KEY", "SALES_UNSUBSCRIBE_SECRET"]),
+        ("Owner access", ["OWNER_USERNAME"]),
     ]
     checks = []
     for group, names in groups:
