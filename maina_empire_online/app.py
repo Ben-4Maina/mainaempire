@@ -743,8 +743,6 @@ def update_prospect_permission(prospect_id):
     return redirect(url_for("sales_intelligence"))
 
 
-@app.route("/admin/system-check")
-@admin_required
 @app.route("/owner")
 @login_required
 def owner_control_centre():
@@ -789,6 +787,8 @@ def owner_control_centre():
     )
 
 
+@app.route("/admin/system-check")
+@admin_required
 def system_check():
     groups = [
         ("Maina-AI", ["AI_API_BASE_URL", "AI_API_KEY", "AI_MODEL"]),
