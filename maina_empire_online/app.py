@@ -465,6 +465,30 @@ class ServiceRequest(db.Model):
     customer = db.relationship("CustomerAccount", backref=db.backref("service_requests", lazy=True))
 
 
+class ServiceQuote(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    request_id = db.Column(db.Integer, db.ForeignKey('service_request.id'), nullable=False, unique=True, index=True)
+    amount_kes = db.Column(db.Numeric(14, 2), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default='UNPAID')
+    created_by = db.Column(db.Integer, db.ForeignKey('user.id'))
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+    updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+    service_request = db.relationship('ServiceRequest', backref=db.backref('quote', uselist=False))
+
+class MpesaPaymentAttempt(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    quote_id = db.Column(db.Integer, db.ForeignKey('service_quote.id'), nullable=False, index=True)
+    phone_number = db.Column(db.String(12), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default='INITIATING')
+    merchant_request_id = db.Column(db.String(100))
+    checkout_request_id = db.Column(db.String(100), unique=True, index=True)
+    receipt_number = db.Column(db.String(40), unique=True, index=True)
+    result_code = db.Column(db.String(20))
+    result_description = db.Column(db.String(240), default='')
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+    updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+    quote = db.relationship('ServiceQuote', backref=db.backref('payment_attempts', lazy=True))
+
 def current_customer():
     customer_id = session.get("customer_account_id")
     if not customer_id:
@@ -570,10 +594,29 @@ def service_requests():
         new_status = request.form.get("status", "").strip()
         if new_status not in allowed_statuses:
             flash("Choose a valid service-request status.", "error")
+        elif new_status == "ACCEPTED":
+            try:
+                approved = money(request.form.get("approved_amount_kes"))
+                if approved <= 0 or approved != approved.quantize(Decimal("1")):
+                    raise ValueError("Enter a positive whole-KSh agreed price before accepting.")
+                quote = ServiceQuote.query.filter_by(request_id=item.id).first()
+                if quote and (quote.status == "PAID" or any(a.status in ("PENDING", "SUCCESS") for a in quote.payment_attempts)) and quote.amount_kes != approved:
+                    raise ValueError("A payment has already started; the agreed price cannot be changed.")
+                if not quote:
+                    db.session.add(ServiceQuote(request_id=item.id, amount_kes=approved, created_by=current_user.id))
+                else:
+                    quote.amount_kes = approved
+                item.status = new_status
+                db.session.commit()
+                audit("Customer service request accepted", "Request #%s; agreed price KES %s" % (item.id, approved))
+                flash("Request accepted and final price saved.", "success")
+            except ValueError as exc:
+                db.session.rollback()
+                flash(str(exc), "error")
         else:
             item.status = new_status
             db.session.commit()
-            audit("Customer service request updated", f"Request #{item.id}: {new_status}")
+            audit("Customer service request updated", "Request #%s: %s" % (item.id, new_status))
             flash("Service request status updated.", "success")
         return redirect(url_for("service_requests"))
     items = ServiceRequest.query.order_by(ServiceRequest.created_at.desc()).limit(300).all()
