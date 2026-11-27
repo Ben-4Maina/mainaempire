@@ -16,7 +16,10 @@ from flask_limiter.util import get_remote_address
 from sqlalchemy import inspect, text
 
 app = Flask(__name__)
-app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-only-change-this-before-deploy")
+_secret_key = os.environ.get("SECRET_KEY", "").strip()
+if os.environ.get("RENDER", "").lower() == "true" and not _secret_key:
+    raise RuntimeError("SECRET_KEY must be configured in the production environment.")
+app.config["SECRET_KEY"] = _secret_key or "local-development-only-change-before-deploy"
 database_url = os.environ.get("DATABASE_URL", "sqlite:///" + os.path.join(os.path.dirname(__file__), "empire_ledger.db"))
 if database_url.startswith("postgres://"):
     database_url = database_url.replace("postgres://", "postgresql://", 1)
@@ -24,7 +27,11 @@ app.config["SQLALCHEMY_DATABASE_URI"] = database_url
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
-app.config["SESSION_COOKIE_SECURE"] = os.environ.get("COOKIE_SECURE", "0") == "1"
+# Secure cookies are the default; on Render they are always HTTPS-only.
+app.config["SESSION_COOKIE_SECURE"] = (
+    os.environ.get("COOKIE_SECURE", "1") == "1"
+    or os.environ.get("RENDER", "").lower() == "true"
+)
 app.config["PERMANENT_SESSION_LIFETIME"] = 60 * 60 * 8
 
 db = SQLAlchemy(app)
@@ -230,6 +237,12 @@ def logout():
 def public_home():
     """Public-facing landing page for visitors and prospective customers."""
     return render_template("index.html")
+
+
+@app.route("/privacy")
+def privacy_notice():
+    """Public summary of customer information handling and privacy rights."""
+    return render_template("privacy.html")
 
 
 @app.route("/dashboard")
