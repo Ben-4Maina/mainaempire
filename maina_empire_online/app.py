@@ -1,5 +1,7 @@
 
-import os, secrets, hashlib, hmac, csv, io
+import os, secrets, hashlib, hmac, csv, io, base64, json, re
+import urllib.request, urllib.error
+from zoneinfo import ZoneInfo
 from datetime import datetime, date
 from functools import wraps
 from urllib.parse import urlsplit
@@ -651,10 +653,10 @@ def _mpesa_token(base, config):
     return result['access_token']
 
 def _kenyan_phone(value):
-    digits = re.sub(r'\\D', '', value or '')
+    digits = re.sub(r'\D', '', value or '')
     if len(digits) == 10 and digits.startswith('0'): digits = '254' + digits[1:]
     elif len(digits) == 9 and digits[0] in ('7', '1'): digits = '254' + digits
-    if not re.fullmatch(r'254[17]\\d{8}', digits): raise ValueError('Enter a valid Kenyan mobile number, for example 0712345678.')
+    if not re.fullmatch(r'254[17]\d{8}', digits): raise ValueError('Enter a valid Kenyan mobile number, for example 0712345678.')
     return digits
 
 def _mpesa_timestamp(): return datetime.now(ZoneInfo('Africa/Nairobi')).strftime('%Y%m%d%H%M%S')
