@@ -225,6 +225,12 @@ def logout():
     return redirect(url_for("login"))
 
 @app.route("/")
+def public_home():
+    """Public-facing landing page for visitors and prospective customers."""
+    return render_template("index.html")
+
+
+@app.route("/dashboard")
 @login_required
 def dashboard():
     s = summary()
