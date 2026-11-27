@@ -1,7 +1,7 @@
 from io import BytesIO
 import pytest
 
-from app import app, db, limiter, User, CustomerAccount, ServiceRequest, SalesProspect, SalesEmailDraft
+from app import app, db, limiter, User, CustomerAccount, ServiceRequest, SalesProspect, SalesEmailDraft, Order
 from sales_suite import SalesActivity, EmailSuppression
 
 
@@ -333,3 +333,18 @@ def test_admin_opt_out_adds_address_to_suppression_list(client):
 def test_invalid_unsubscribe_token_is_rejected(client):
     response = client.get("/sales-intelligence/unsubscribe?email=person%40example.com&token=invalid")
     assert response.status_code == 400
+
+
+def test_new_orders_always_start_pending_even_if_client_submits_verified(client):
+    admin_login(client)
+    response = client.post("/orders", data={
+        "pillar": "Maina-AI",
+        "customer": "Payment Safety Test",
+        "amount": "2500",
+        "expense": "0",
+        "payment_status": "VERIFIED",
+    }, follow_redirects=True)
+    assert response.status_code == 200
+    with app.app_context():
+        order = Order.query.filter_by(customer="Payment Safety Test").one()
+        assert order.payment_status == "PENDING"
