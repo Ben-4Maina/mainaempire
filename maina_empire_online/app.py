@@ -1,5 +1,7 @@
 
-import os, secrets, hashlib, hmac, csv, io
+import os, secrets, hashlib, hmac, csv, io, base64, json, re
+import urllib.request, urllib.error
+from zoneinfo import ZoneInfo
 from datetime import datetime, date
 from functools import wraps
 from urllib.parse import urlsplit
@@ -465,6 +467,30 @@ class ServiceRequest(db.Model):
     customer = db.relationship("CustomerAccount", backref=db.backref("service_requests", lazy=True))
 
 
+class ServiceQuote(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    request_id = db.Column(db.Integer, db.ForeignKey('service_request.id'), nullable=False, unique=True, index=True)
+    amount_kes = db.Column(db.Numeric(14, 2), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default='UNPAID')
+    created_by = db.Column(db.Integer, db.ForeignKey('user.id'))
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+    updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+    service_request = db.relationship('ServiceRequest', backref=db.backref('quote', uselist=False))
+
+class MpesaPaymentAttempt(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    quote_id = db.Column(db.Integer, db.ForeignKey('service_quote.id'), nullable=False, index=True)
+    phone_number = db.Column(db.String(12), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default='INITIATING')
+    merchant_request_id = db.Column(db.String(100))
+    checkout_request_id = db.Column(db.String(100), unique=True, index=True)
+    receipt_number = db.Column(db.String(40), unique=True, index=True)
+    result_code = db.Column(db.String(20))
+    result_description = db.Column(db.String(240), default='')
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+    updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+    quote = db.relationship('ServiceQuote', backref=db.backref('payment_attempts', lazy=True))
+
 def current_customer():
     customer_id = session.get("customer_account_id")
     if not customer_id:
@@ -570,15 +596,130 @@ def service_requests():
         new_status = request.form.get("status", "").strip()
         if new_status not in allowed_statuses:
             flash("Choose a valid service-request status.", "error")
+        elif new_status == "ACCEPTED":
+            try:
+                approved = money(request.form.get("approved_amount_kes"))
+                if approved <= 0 or approved != approved.quantize(Decimal("1")):
+                    raise ValueError("Enter a positive whole-KSh agreed price before accepting.")
+                quote = ServiceQuote.query.filter_by(request_id=item.id).first()
+                if quote and (quote.status == "PAID" or any(a.status in ("PENDING", "SUCCESS") for a in quote.payment_attempts)) and quote.amount_kes != approved:
+                    raise ValueError("A payment has already started; the agreed price cannot be changed.")
+                if not quote:
+                    db.session.add(ServiceQuote(request_id=item.id, amount_kes=approved, created_by=current_user.id))
+                else:
+                    quote.amount_kes = approved
+                item.status = new_status
+                db.session.commit()
+                audit("Customer service request accepted", "Request #%s; agreed price KES %s" % (item.id, approved))
+                flash("Request accepted and final price saved.", "success")
+            except ValueError as exc:
+                db.session.rollback()
+                flash(str(exc), "error")
         else:
             item.status = new_status
             db.session.commit()
-            audit("Customer service request updated", f"Request #{item.id}: {new_status}")
+            audit("Customer service request updated", "Request #%s: %s" % (item.id, new_status))
             flash("Service request status updated.", "success")
         return redirect(url_for("service_requests"))
     items = ServiceRequest.query.order_by(ServiceRequest.created_at.desc()).limit(300).all()
     return render_template("service_requests.html", items=items, statuses=allowed_statuses)
 
+
+def _mpesa_config():
+    env = os.environ.get('MPESA_ENV', 'sandbox').strip().lower()
+    if env not in ('sandbox', 'production'): raise ValueError('MPESA_ENV must be sandbox or production.')
+    base = 'https://sandbox.safaricom.co.ke' if env == 'sandbox' else 'https://api.safaricom.co.ke'
+    keys = ('MPESA_CONSUMER_KEY', 'MPESA_CONSUMER_SECRET', 'MPESA_SHORTCODE', 'MPESA_PASSKEY')
+    config = {key: os.environ.get(key, '').strip() for key in keys}
+    if not all(config.values()): raise ValueError('M-Pesa configuration is incomplete. Check the required Render environment variables.')
+    return base, config
+
+def _mpesa_call(url, payload=None, token=None, basic=None):
+    headers = {'Accept': 'application/json'}
+    data = None
+    if payload is not None: headers['Content-Type'] = 'application/json'; data = json.dumps(payload).encode('utf-8')
+    if token: headers['Authorization'] = 'Bearer ' + token
+    if basic: headers['Authorization'] = 'Basic ' + basic
+    req = urllib.request.Request(url, data=data, headers=headers, method='POST' if data is not None else 'GET')
+    try:
+        with urllib.request.urlopen(req, timeout=20) as response: return json.loads(response.read().decode('utf-8'))
+    except (urllib.error.URLError, TimeoutError, ValueError) as exc: raise RuntimeError('Safaricom could not be reached. Please retry later.') from exc
+
+def _mpesa_token(base, config):
+    raw = (config['MPESA_CONSUMER_KEY'] + ':' + config['MPESA_CONSUMER_SECRET']).encode()
+    basic = base64.b64encode(raw).decode()
+    result = _mpesa_call(base + '/oauth/v1/generate?grant_type=client_credentials', basic=basic)
+    if not result.get('access_token'): raise RuntimeError('Safaricom did not issue an access token.')
+    return result['access_token']
+
+def _kenyan_phone(value):
+    digits = re.sub(r'\D', '', value or '')
+    if len(digits) == 10 and digits.startswith('0'): digits = '254' + digits[1:]
+    elif len(digits) == 9 and digits[0] in ('7', '1'): digits = '254' + digits
+    if not re.fullmatch(r'254[17]\d{8}', digits): raise ValueError('Enter a valid Kenyan mobile number, for example 0712345678.')
+    return digits
+
+def _mpesa_timestamp(): return datetime.now(ZoneInfo('Africa/Nairobi')).strftime('%Y%m%d%H%M%S')
+
+@app.route('/portal/service-requests/<int:request_id>/pay', methods=['POST'])
+def pay_service_request(request_id):
+    account = current_customer()
+    if not account: return redirect(url_for('portal_login'))
+    item = ServiceRequest.query.filter_by(id=request_id, customer_id=account.id).first_or_404()
+    quote = ServiceQuote.query.filter_by(request_id=item.id).first()
+    if item.status != 'ACCEPTED' or not quote or quote.status != 'UNPAID':
+        flash('This request is not currently ready for payment.', 'error'); return redirect(url_for('customer_portal'))
+    try:
+        phone = _kenyan_phone(request.form.get('phone_number') or account.phone)
+        if quote.amount_kes != quote.amount_kes.quantize(Decimal('1')): raise ValueError('The agreed amount must be a whole number of KSh for M-Pesa.')
+        base, config = _mpesa_config(); token = _mpesa_token(base, config); stamp = _mpesa_timestamp()
+        shortcode = config['MPESA_SHORTCODE']
+        password = base64.b64encode((shortcode + config['MPESA_PASSKEY'] + stamp).encode()).decode()
+        attempt = MpesaPaymentAttempt(quote_id=quote.id, phone_number=phone, status='INITIATING')
+        db.session.add(attempt); db.session.commit()
+        payload = {'BusinessShortCode': shortcode, 'Password': password, 'Timestamp': stamp, 'TransactionType': 'CustomerPayBillOnline',
+            'Amount': int(quote.amount_kes), 'PartyA': phone, 'PartyB': shortcode, 'PhoneNumber': phone,
+            'CallBackURL': url_for('mpesa_callback', _external=True), 'AccountReference': 'ME-SR-' + str(item.id),
+            'TransactionDesc': 'Maina Empire service request ' + str(item.id)}
+        result = _mpesa_call(base + '/mpesa/stkpush/v1/processrequest', payload, token=token)
+        checkout_id = result.get('CheckoutRequestID')
+        if result.get('ResponseCode') != '0' or not checkout_id:
+            attempt.status = 'FAILED'; attempt.result_description = str(result.get('ResponseDescription', 'STK Push was not accepted'))[:240]
+            db.session.commit(); flash('Safaricom did not accept the payment request. Please try again.', 'error')
+        else:
+            attempt.merchant_request_id = result.get('MerchantRequestID'); attempt.checkout_request_id = checkout_id; attempt.status = 'PENDING'
+            db.session.commit(); flash('M-Pesa prompt sent. Enter your PIN on your phone; payment remains pending until Safaricom confirms it.', 'success')
+    except (ValueError, RuntimeError) as exc:
+        db.session.rollback(); flash(str(exc), 'error')
+    return redirect(url_for('customer_portal'))
+
+@app.route('/payments/mpesa/callback', methods=['POST'])
+@csrf.exempt
+def mpesa_callback():
+    body = request.get_json(silent=True) or {}; callback = body.get('Body', {}).get('stkCallback', {})
+    checkout_id = callback.get('CheckoutRequestID')
+    if not checkout_id: return jsonify({'ResultCode': 0, 'ResultDesc': 'Callback received'})
+    attempt = MpesaPaymentAttempt.query.filter_by(checkout_request_id=checkout_id).first()
+    if not attempt or attempt.status != 'PENDING': return jsonify({'ResultCode': 0, 'ResultDesc': 'Callback received'})
+    try:
+        base, config = _mpesa_config(); token = _mpesa_token(base, config); stamp = _mpesa_timestamp(); shortcode = config['MPESA_SHORTCODE']
+        password = base64.b64encode((shortcode + config['MPESA_PASSKEY'] + stamp).encode()).decode()
+        verified = _mpesa_call(base + '/mpesa/stkpushquery/v1/query', {'BusinessShortCode': shortcode, 'Password': password, 'Timestamp': stamp, 'CheckoutRequestID': checkout_id}, token=token)
+        if str(verified.get('ResultCode')) != '0':
+            code = verified.get('ResultCode'); attempt.status = 'FAILED' if code not in (None, '') else 'PENDING'
+            attempt.result_code = str(code or '')[:20]; attempt.result_description = str(verified.get('ResultDesc', 'Payment not confirmed'))[:240]
+            db.session.commit(); return jsonify({'ResultCode': 0, 'ResultDesc': 'Payment status checked'})
+        metadata = callback.get('CallbackMetadata', {}).get('Item', [])
+        details = {entry.get('Name'): entry.get('Value') for entry in metadata if isinstance(entry, dict)}
+        amount, phone, receipt = details.get('Amount'), str(details.get('PhoneNumber', '')), str(details.get('MpesaReceiptNumber', '')).strip()
+        if amount is None or int(float(amount)) != int(attempt.quote.amount_kes) or phone != attempt.phone_number or not receipt:
+            attempt.result_description = 'Provider verification details did not match expected amount and phone; reconciliation required.'
+            db.session.commit(); return jsonify({'ResultCode': 0, 'ResultDesc': 'Payment requires reconciliation'})
+        attempt.status = 'SUCCESS'; attempt.receipt_number = receipt; attempt.result_code = '0'
+        attempt.result_description = 'Safaricom STK Query confirmed payment.'; attempt.quote.status = 'PAID'; db.session.commit()
+    except Exception:
+        db.session.rollback(); app.logger.exception('M-Pesa callback verification failed')
+    return jsonify({'ResultCode': 0, 'ResultDesc': 'Callback processed'})
 
 @app.route("/sales-intelligence", methods=["GET", "POST"])
 @admin_required
