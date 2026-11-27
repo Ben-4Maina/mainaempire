@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Maina Empire brings together business automation, logistics, marketing and business ventures. Explore our services and submit an enquiry.">
+  <title>Maina Empire | Building Opportunity. Delivering Excellence.</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="public-shell">
+  <header class="public-nav">
+    <a class="brand" href="{{ url_for('public_home') }}">
+      <span class="brandmark">M</span>
+      <span>MAINA EMPIRE<small>BUILDING OPPORTUNITY. DELIVERING EXCELLENCE.</small></span>
+    </a>
+    <nav class="public-navlinks" aria-label="Main navigation">
+      <a href="#divisions">Our divisions</a>
+      <a href="{{ url_for('portal_login') }}">Customer login</a>
+      <a class="btn secondary" href="{{ url_for('login') }}">Staff / Admin</a>
+      <a class="btn primary" href="{{ url_for('portal_register') }}">Create a customer account</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="public-hero">
+      <div>
+        <div class="eyebrow">WELCOME TO MAINA EMPIRE</div>
+        <h1>Building opportunity. Delivering excellence.</h1>
+        <p>Maina Empire brings together practical business services across automation, logistics, marketing and a growing portfolio of ventures. Explore our divisions and tell us what your organisation needs.</p>
+        <div class="public-actions">
+          <a class="btn primary" href="{{ url_for('portal_register') }}">Create a customer account</a>
+          <a class="btn secondary" href="#divisions">Explore our divisions</a>
+        </div>
+      </div>
+      <aside class="public-card">
+        <div class="eyebrow">HOW TO GET STARTED</div>
+        <h2>Work with Maina Empire</h2>
+        <ol>
+          <li>Create your customer account.</li>
+          <li>Choose the division relevant to your needs.</li>
+          <li>Submit a service enquiry with your requirements.</li>
+          <li>Our team will review your request and follow up.</li>
+        </ol>
+        <p class="tiny">Submitting an enquiry does not create a service contract or confirm payment.</p>
+      </aside>
+    </section>
+
+    <section class="public-section" id="divisions">
+      <div class="eyebrow">OUR BUSINESS DIVISIONS</div>
+      <h2>Explore the Empire</h2>
+      <div class="public-divisions">
+        <article class="public-division">
+          <div class="divisionicon">AI</div>
+          <h3>Maina-AI</h3>
+          <p>Business research, lead-generation support and workflow automation enquiries.</p>
+        </article>
+        <article class="public-division">
+          <div class="divisionicon">VG</div>
+          <h3>Vanguard Logistics</h3>
+          <p>Logistics and delivery enquiries, with requirements reviewed before a quotation.</p>
+        </article>
+        <article class="public-division">
+          <div class="divisionicon">MK</div>
+          <h3>Marketing</h3>
+          <p>Marketing support and campaign-service enquiries for businesses.</p>
+        </article>
+        <article class="public-division">
+          <div class="divisionicon">SP</div>
+          <h3>Subsidiary Portfolio</h3>
+          <p>Information about the Empire's business ventures and partnership enquiries.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="public-section">
+      <div class="public-card">
+        <div class="eyebrow">READY TO MAKE AN ENQUIRY?</div>
+        <h2>Tell us what your business needs.</h2>
+        <p class="tiny">Create an account to submit and track a service request. Our team will review the details and respond through the contact information you provide.</p>
+        <a class="btn primary" href="{{ url_for('portal_register') }}">Get started</a>
+      </div>
+    </section>
+  </main>
+  <footer class="public-footer">MAINA EMPIRE · BUILDING OPPORTUNITY. DELIVERING EXCELLENCE.</footer>
+</div>
+</body>
+</html>
