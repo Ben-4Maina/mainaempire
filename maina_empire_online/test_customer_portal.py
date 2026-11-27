@@ -360,3 +360,28 @@ def test_system_check_is_admin_only_and_does_not_expose_secret_values(client, mo
     assert b"AI_API_KEY" in response.data
     assert b"never-render-this-secret" not in response.data
     assert b"System readiness" in response.data
+
+
+def test_owner_control_centre_is_hidden_from_other_admins(client, monkeypatch):
+    admin_login(client)
+    monkeypatch.setenv("OWNER_USERNAME", "empireowner")
+    response = client.get("/owner", follow_redirects=False)
+    assert response.status_code == 404
+
+
+def test_configured_owner_can_open_owner_control_centre(client, monkeypatch):
+    monkeypatch.setenv("OWNER_USERNAME", "empireowner")
+    with app.app_context():
+        owner = User(username="empireowner", role="admin")
+        owner.set_password("AnotherStrongPassword123!")
+        db.session.add(owner)
+        db.session.commit()
+    response = client.post("/login", data={
+        "username": "empireowner",
+        "password": "AnotherStrongPassword123!",
+    }, follow_redirects=True)
+    assert response.status_code == 200
+    page = client.get("/owner")
+    assert page.status_code == 200
+    assert b"Owner Control Centre" in page.data
+    assert b"System connections" in page.data
