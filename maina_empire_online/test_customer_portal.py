@@ -441,3 +441,16 @@ def test_customer_cannot_pay_another_customers_service_request(client, monkeypat
         request_id = item.id
     response = client.post('/portal/service-requests/%s/pay' % request_id, data={'phone_number': '0712345678'})
     assert response.status_code == 404
+
+
+def test_public_privacy_notice_is_accessible_without_login(client):
+    response = client.get("/privacy")
+    assert response.status_code == 200
+    assert b"Privacy Notice" in response.data
+    assert b"Data Protection Act" in response.data
+
+
+def test_homepage_links_to_privacy_notice(client):
+    response = client.get("/")
+    assert response.status_code == 200
+    assert b"/privacy" in response.data
