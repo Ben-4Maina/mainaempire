@@ -32,7 +32,7 @@ app.config["SESSION_COOKIE_SECURE"] = (
     os.environ.get("COOKIE_SECURE", "1") == "1"
     or os.environ.get("RENDER", "").lower() == "true"
 )
-app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=8)
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)
 app.config["SESSION_REFRESH_EACH_REQUEST"] = False
 
 db = SQLAlchemy(app)
@@ -236,7 +236,7 @@ def login():
     if request.method == "POST":
         user = User.query.filter_by(username=request.form.get("username","").strip()).first()
         if user and user.active and user.check_password(request.form.get("password","")):
-            login_user(user); session.permanent = True
+            login_user(user); session.permanent = False
             audit("Signed in", user.username)
             next_url = request.args.get("next", "")
             next_parts = urlsplit(next_url)
@@ -607,7 +607,7 @@ def portal_register():
             db.session.commit()
             session.pop("customer_account_id", None)
             session["customer_account_id"] = account.id
-            session.permanent = True
+            session.permanent = False
             flash("Your customer account has been created.", "success")
             return redirect(url_for("customer_portal"))
     return render_template("portal_register.html")
@@ -625,8 +625,7 @@ def portal_login():
             session.clear()
             session["customer_account_id"] = account.id
             remember = request.form.get("remember_me") == "on"
-            session.permanent = True
-            app.permanent_session_lifetime = timedelta(days=30) if remember else timedelta(hours=8)
+            session.permanent = remember
             return redirect(url_for("customer_portal"))
         flash("Email or password is incorrect, or the account is inactive.", "error")
     return render_template("portal_login.html")
