@@ -187,7 +187,7 @@ def analyse_prospect(prospect_id):
         # transient provider responses, with bounded exponential backoff.
         for attempt in range(4):
             try:
-                with urllib.request.urlopen(req, timeout=45) as response:
+                with urllib.request.urlopen(req, timeout=20) as response:
                     result = json.loads(response.read(500_000).decode())
                 break
             except urllib.error.HTTPError as retry_error:
