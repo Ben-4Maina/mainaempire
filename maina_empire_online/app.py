@@ -894,13 +894,14 @@ def service_requests():
                     db.session.add(ServiceQuote(request_id=item.id, amount_kes=approved, created_by=current_user.id))
                 else:
                     quote.amount_kes = approved
+                previous_status = item.status
                 item.status = new_status
                 db.session.commit()
                 audit("Customer service request accepted", "Request #%s; agreed price KES %s" % (item.id, approved))
                 db.session.add(ServiceRequestEvent(request_id=item.id, actor_type="ADMIN",
                     actor_id=current_user.id, visibility="CUSTOMER",
                     message="Your request has been accepted. The agreed price is KSh " + str(approved) + ".",
-                    old_status="IN_REVIEW", new_status="ACCEPTED"))
+                    old_status=previous_status, new_status="ACCEPTED"))
                 _notify_service_customer(item, "Request accepted",
                     "Your request has been accepted. The agreed price is KSh " + str(approved) + ".",
                     "legacy-status-" + str(item.id) + "-ACCEPTED-" + (item.updated_at.isoformat() if item.updated_at else "accepted"))
@@ -939,7 +940,7 @@ def _notify_service_customer(item, title, message, event_key):
     db.session.flush()
     try:
         _send_customer_account_email(item.customer.email,
-            "Maina Empire: " + title, message + "\\n\\nRequest reference: " + (item.reference_code or ("#" + str(item.id))))
+            "Maina Empire: " + title, message + "\n\nRequest reference: " + (item.reference_code or ("#" + str(item.id))))
     except Exception:
         app.logger.warning("Customer operations email could not be delivered for request %s", item.id)
     return notice
@@ -1039,13 +1040,14 @@ def operations_update_request(request_id):
     if new_status != old_status or customer_message:
         msg = customer_message or ("Your request status changed to " + new_status.replace("_", " ").lower() + ".")
         _notify_service_customer(item, "Service request update", msg,
-            "request-update-%s-%s-%s" % (item.id, new_status, item.updated_at.isoformat() if item.updated_at else utcnow().isoformat()))
+            "request-update-%s-%s-%s" % (item.id, new_status, (item.updated_at.isoformat() if item.updated_at else "") + (utcnow().isoformat() if customer_message else "")))
         db.session.commit()
     flash("Request workflow updated.", "success")
     return redirect(url_for("operations_dashboard"))
 
 
 @app.route("/portal/requests/<int:request_id>/message", methods=["POST"])
+@limiter.limit("10 per hour", methods=["POST"])
 def customer_request_message(request_id):
     account = current_customer()
     if not account:
