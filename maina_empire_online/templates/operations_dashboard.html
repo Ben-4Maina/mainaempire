@@ -22,7 +22,7 @@
 <form method="post" action="{{ url_for('operations_update_request', request_id=item.id) }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <label>Status</label><select name="status">{% for status in ['RECEIVED','IN_REVIEW','ACCEPTED','IN_PROGRESS','COMPLETED','DECLINED'] %}<option value="{{ status }}" {% if item.status == status %}selected{% endif %}>{{ status.replace('_',' ') }}</option>{% endfor %}</select>
-<label>Urgency</label><select name="urgency">{% for level in ['NORMAL','HIGH','URGENT'] %}<option value="{{ level }}" {% if (item.urgency or 'NORMAL') == level %}selected{% endif %}>{{ level }}</option>{% endfor %}</select>
+<label>Agreed price in KSh (required when accepting)</label><input type="number" name="approved_amount_kes" min="1" step="1" value="{{ item.quote.amount_kes if item.quote else '' }}" placeholder="Final whole-KSh price"><label>Urgency</label><select name="urgency">{% for level in ['NORMAL','HIGH','URGENT'] %}<option value="{{ level }}" {% if (item.urgency or 'NORMAL') == level %}selected{% endif %}>{{ level }}</option>{% endfor %}</select>
 <label>Assigned staff member</label><input name="assigned_staff" maxlength="120" value="{{ item.assigned_staff or '' }}" placeholder="Staff name or team">
 <label>Message visible to customer</label><textarea name="customer_message" maxlength="1000" rows="2" placeholder="Share progress or request more information"></textarea>
 <label>Internal note (staff only)</label><textarea name="internal_note" maxlength="1000" rows="2" placeholder="Internal operational note"></textarea>
