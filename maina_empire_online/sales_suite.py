@@ -219,10 +219,24 @@ def analyse_prospect(prospect_id):
             flash("AI provider rate limit or quota reached (HTTP 429). Check provider quota and retry later.", "error")
         else:
             flash("AI provider returned HTTP " + str(exc.code) + ". Check provider status and configuration.", "error")
-    except (urllib.error.URLError, TimeoutError):
+    except urllib.error.URLError as exc:
         db.session.rollback()
-        current_app.logger.warning("AI provider connection failed during prospect analysis")
-        flash("AI provider could not be reached. Check the HTTPS endpoint and retry later.", "error")
+        # Log only the exception class and bounded reason text. Never log the
+        # request URL, headers, API key, or provider response body.
+        reason = getattr(exc, "reason", "unspecified")
+        current_app.logger.warning(
+            "AI provider connection failed during prospect analysis (%s): %s",
+            type(reason).__name__,
+            str(reason)[:300],
+        )
+        flash("AI provider connection failed. Check the Render logs for the safe network error detail.", "error")
+    except TimeoutError as exc:
+        db.session.rollback()
+        current_app.logger.warning(
+            "AI provider request timed out during prospect analysis (%s)",
+            type(exc).__name__,
+        )
+        flash("AI provider request timed out. Retry later or check provider availability.", "error")
     except Exception:
         db.session.rollback()
         current_app.logger.exception("AI prospect analysis failed")
