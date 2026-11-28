@@ -13,7 +13,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from flask_wtf.csrf import CSRFProtect, generate_csrf
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
-from sqlalchemy import inspect, text
+from sqlalchemy import inspect, text, func
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 
 app = Flask(__name__)
@@ -544,6 +544,10 @@ class ServiceRequest(db.Model):
     description = db.Column(db.Text, nullable=False)
     budget_kes = db.Column(db.Numeric(14, 2), nullable=False, default=0)
     status = db.Column(db.String(30), nullable=False, default="RECEIVED")
+    reference_code = db.Column(db.String(40), unique=True, index=True)
+    urgency = db.Column(db.String(20), nullable=False, default="NORMAL")
+    assigned_staff = db.Column(db.String(120), default="")
+    updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)
     created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
     customer = db.relationship("CustomerAccount", backref=db.backref("service_requests", lazy=True))
 
