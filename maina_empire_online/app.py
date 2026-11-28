@@ -259,6 +259,51 @@ def privacy_notice():
     return render_template("privacy.html")
 
 
+@app.route("/healthz")
+def healthz():
+    """Lightweight process health check for uptime monitoring."""
+    return jsonify({"status": "ok"}), 200
+
+
+@app.route("/readyz")
+def readyz():
+    """Readiness check confirms the application can reach its database."""
+    try:
+        db.session.execute(text("SELECT 1"))
+        return jsonify({"status": "ready", "database": "available"}), 200
+    except Exception:
+        db.session.rollback()
+        app.logger.warning("Readiness check failed: database unavailable")
+        return jsonify({"status": "not_ready", "database": "unavailable"}), 503
+
+
+@app.route("/robots.txt")
+def robots_txt():
+    """Keep private account and administration routes out of search indexes."""
+    body = (
+        "User-agent: *\\n"
+        "Allow: /\\n"
+        "Disallow: /dashboard\\n"
+        "Disallow: /owner\\n"
+        "Disallow: /admin\\n"
+        "Disallow: /portal\\n"
+        "Disallow: /login\\n"
+        "Disallow: /setup\\n"
+        "Disallow: /api-keys\\n"
+        "Sitemap: " + url_for("sitemap_xml", _external=True) + "\\n"
+    )
+    return app.response_class(body, mimetype="text/plain")
+
+
+@app.route("/sitemap.xml")
+def sitemap_xml():
+    """Publish only public pages in the search-engine sitemap."""
+    pages = [url_for("public_home", _external=True), url_for("privacy_notice", _external=True)]
+    entries = "".join("<url><loc>" + url + "</loc></url>" for url in pages)
+    xml = '<?xml version="1.0" encoding="UTF-8"?>' + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + entries + "</urlset>"
+    return app.response_class(xml, mimetype="application/xml")
+
+
 @app.route("/dashboard")
 @login_required
 def dashboard():
