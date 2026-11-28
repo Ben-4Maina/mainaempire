@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Operations & reports | Maina Empire{% endblock %}
+{% block heading %}Operations & reports{% endblock %}
+{% block content %}
+<div class="pagehead"><div><h1>Customer operations</h1><p>Manage service delivery, customer updates and division performance.</p></div><a class="button" href="{{ url_for('operations_export') }}">Export CSV</a></div>
+<div class="stats-grid">
+<div class="stat-card"><span>Total requests</span><strong>{{ total }}</strong></div>
+<div class="stat-card"><span>Pending review</span><strong>{{ pending }}</strong></div>
+<div class="stat-card"><span>Active work</span><strong>{{ active }}</strong></div>
+<div class="stat-card"><span>Completed</span><strong>{{ completed }}</strong></div>
+<div class="stat-card"><span>Verified paid service revenue</span><strong>KSh {{ "{:,.0f}".format(paid_revenue or 0) }}</strong></div><div class="stat-card"><span>Average first response</span><strong>{% if average_response_hours is not none %}{{ average_response_hours }} hrs{% else %}Not yet measured{% endif %}</strong></div>
+</div>
+<section class="panel"><h2>Requests by division</h2>
+{% if division_rows %}<div class="tablewrap"><table><thead><tr><th>Division</th><th>Requests</th></tr></thead><tbody>{% for division,count in division_rows %}<tr><td>{{ division }}</td><td>{{ count }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p>No service requests recorded.</p>{% endif %}</section>
+<section class="panel"><h2>Request work queue</h2>
+{% for item in items %}
+<article class="request-card">
+<h3>{{ item.reference_code or ('#' ~ item.id) }} — {{ item.service }}</h3>
+<p><strong>{{ item.customer.name }}</strong> · {{ item.customer.email }} · {{ item.division }}</p>
+<p>{{ item.description }}</p>
+<p>Status: {{ item.status }} · Urgency: {{ item.urgency or 'NORMAL' }} · Submitted {{ item.created_at.strftime('%d %b %Y %H:%M') }}</p>
+<form method="post" action="{{ url_for('operations_update_request', request_id=item.id) }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Division</label><select name="division">{% for division in ['Maina-AI','Vanguard Logistics','Marketing','Subsidiary Portfolio'] %}<option value="{{ division }}" {% if item.division == division %}selected{% endif %}>{{ division }}</option>{% endfor %}</select><label>Status</label><select name="status">{% for status in ['RECEIVED','IN_REVIEW','ACCEPTED','IN_PROGRESS','COMPLETED','DECLINED'] %}<option value="{{ status }}" {% if item.status == status %}selected{% endif %}>{{ status.replace('_',' ') }}</option>{% endfor %}</select>
+<label>Agreed price in KSh (required when accepting)</label><input type="number" name="approved_amount_kes" min="1" step="1" value="{{ item.quote.amount_kes if item.quote else '' }}" placeholder="Final whole-KSh price"><label>Urgency</label><select name="urgency">{% for level in ['NORMAL','HIGH','URGENT'] %}<option value="{{ level }}" {% if (item.urgency or 'NORMAL') == level %}selected{% endif %}>{{ level }}</option>{% endfor %}</select>
+<label>Assigned staff member</label><input name="assigned_staff" maxlength="120" value="{{ item.assigned_staff or '' }}" placeholder="Staff name or team">
+<label>Message visible to customer</label><textarea name="customer_message" maxlength="1000" rows="2" placeholder="Share progress or request more information"></textarea>
+<label>Internal note (staff only)</label><textarea name="internal_note" maxlength="1000" rows="2" placeholder="Internal operational note"></textarea>
+<button type="submit">Save workflow update</button></form>
+{% if item.events %}<details><summary>Activity history ({{ item.events|length }})</summary>{% for event in item.events|sort(attribute='created_at', reverse=true) %}<p>{{ event.created_at.strftime('%d %b %Y %H:%M') }} · {{ event.actor_type }} · {{ event.visibility }} · {{ event.message }}</p>{% endfor %}</details>{% endif %}
+</article>
+{% else %}<p>No customer requests yet.</p>{% endfor %}
+</section>
+{% endblock %}
