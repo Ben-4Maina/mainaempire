@@ -469,3 +469,30 @@ def test_authenticated_pages_are_not_cached(client):
     response = client.get("/dashboard")
     assert response.status_code == 200
     assert response.headers["Cache-Control"] == "private, no-store"
+
+
+def test_customer_can_export_only_own_service_requests(client):
+    register(client)
+    client.post("/portal", data={
+        "division": "Maina-AI",
+        "service": "Business analysis",
+        "description": "Please analyse our sales process.",
+        "budget_kes": "1000",
+    }, follow_redirects=True)
+    with app.app_context():
+        other = CustomerAccount(name="Other", email="other@example.com", password_hash="unused")
+        db.session.add(other)
+        db.session.flush()
+        db.session.add(ServiceRequest(customer_id=other.id, division="Marketing", service="Private", description="Private request details", budget_kes=0))
+        db.session.commit()
+    response = client.get("/portal/requests/export.csv")
+    assert response.status_code == 200
+    assert "Business analysis" in response.get_data(as_text=True)
+    assert "Private" not in response.get_data(as_text=True)
+    assert response.headers["Cache-Control"] == "private, no-store"
+
+
+def test_customer_request_export_requires_login(client):
+    response = client.get("/portal/requests/export.csv", follow_redirects=False)
+    assert response.status_code == 302
+    assert "/portal/login" in response.headers["Location"]
