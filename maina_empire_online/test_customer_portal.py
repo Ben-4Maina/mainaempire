@@ -454,3 +454,18 @@ def test_homepage_links_to_privacy_notice(client):
     response = client.get("/")
     assert response.status_code == 200
     assert b"/privacy" in response.data
+
+
+def test_baseline_security_headers_are_present(client):
+    response = client.get("/")
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+    assert response.headers["X-Frame-Options"] == "DENY"
+    assert response.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
+    assert "camera=()" in response.headers["Permissions-Policy"]
+
+
+def test_authenticated_pages_are_not_cached(client):
+    admin_login(client)
+    response = client.get("/dashboard")
+    assert response.status_code == 200
+    assert response.headers["Cache-Control"] == "private, no-store"
