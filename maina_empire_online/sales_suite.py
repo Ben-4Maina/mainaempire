@@ -4,7 +4,7 @@ All external services are disabled until their server-side environment settings 
 configured. Discovery uses OpenStreetMap Overpass public business/place data;
 AI uses an OpenAI-compatible chat-completions endpoint; Gmail uses OAuth.
 """
-import os, json, secrets, hashlib, hmac, urllib.parse, urllib.request, urllib.error
+import os, json, secrets, hashlib, hmac, urllib.parse, urllib.request, urllib.error, time, random
 from datetime import datetime
 from flask import Blueprint, request, redirect, url_for, flash, session, current_app, render_template
 from flask_login import current_user
@@ -183,8 +183,22 @@ def analyse_prospect(prospect_id):
                                         {"role": "user", "content": prompt}]}).encode()
         req = urllib.request.Request(endpoint + "/chat/completions", data=body,
              headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=45) as response:
-            result = json.loads(response.read(500_000).decode())
+        # Gemini can temporarily return 503 during capacity spikes. Retry only
+        # transient provider responses, with bounded exponential backoff.
+        for attempt in range(4):
+            try:
+                with urllib.request.urlopen(req, timeout=45) as response:
+                    result = json.loads(response.read(500_000).decode())
+                break
+            except urllib.error.HTTPError as retry_error:
+                if retry_error.code not in (429, 500, 502, 503, 504) or attempt == 3:
+                    raise
+                retry_after = retry_error.headers.get("Retry-After")
+                try:
+                    delay = float(retry_after) if retry_after else (2 ** attempt) + random.random()
+                except (TypeError, ValueError):
+                    delay = (2 ** attempt) + random.random()
+                time.sleep(min(max(delay, 1), 15))
         analysis = result["choices"][0]["message"]["content"]
         prospect.research_notes = (prospect.research_notes + "\n\nAI analysis (review before use):\n" + analysis)[:10000]
         db.session.commit()
