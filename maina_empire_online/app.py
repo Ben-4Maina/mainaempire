@@ -548,6 +548,29 @@ class ServiceRequest(db.Model):
     customer = db.relationship("CustomerAccount", backref=db.backref("service_requests", lazy=True))
 
 
+class ServiceRequestEvent(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    request_id = db.Column(db.Integer, db.ForeignKey("service_request.id"), nullable=False, index=True)
+    actor_type = db.Column(db.String(20), nullable=False, default="SYSTEM")
+    actor_id = db.Column(db.Integer)
+    visibility = db.Column(db.String(20), nullable=False, default="CUSTOMER")
+    message = db.Column(db.Text, nullable=False)
+    old_status = db.Column(db.String(30), default="")
+    new_status = db.Column(db.String(30), default="")
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+    service_request = db.relationship("ServiceRequest", backref=db.backref("events", lazy=True, cascade="all, delete-orphan"))
+
+class CustomerNotification(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    customer_id = db.Column(db.Integer, db.ForeignKey("customer_account.id"), nullable=False, index=True)
+    request_id = db.Column(db.Integer, db.ForeignKey("service_request.id"), index=True)
+    event_key = db.Column(db.String(180), unique=True, nullable=False)
+    title = db.Column(db.String(160), nullable=False)
+    message = db.Column(db.String(500), nullable=False)
+    is_read = db.Column(db.Boolean, default=False, nullable=False)
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+    customer = db.relationship("CustomerAccount", backref=db.backref("notifications", lazy=True, cascade="all, delete-orphan"))
+
 class ServiceQuote(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     request_id = db.Column(db.Integer, db.ForeignKey('service_request.id'), nullable=False, unique=True, index=True)
@@ -824,9 +847,19 @@ def customer_portal():
                 raise ValueError("Enter a service name and a description of at least 10 characters.")
             item = ServiceRequest(customer_id=account.id, division=division,
                 service=service, description=description, budget_kes=budget)
+            item.reference_code = "ME-" + datetime.utcnow().strftime("%y%m%d") + "-" + secrets.token_hex(3).upper()
+            item.urgency = "NORMAL"
             db.session.add(item)
+            db.session.flush()
+            db.session.add(ServiceRequestEvent(request_id=item.id, actor_type="SYSTEM",
+                visibility="CUSTOMER", message="Your request was received and queued for review.",
+                new_status="RECEIVED"))
             db.session.commit()
-            flash("Your service request has been submitted. Our team will review it.", "success")
+            _notify_service_customer(item, "Request received",
+                "We received your request " + item.reference_code + " and our team will review it.",
+                "request-received-" + str(item.id))
+            db.session.commit()
+            flash("Your service request was submitted. Reference: " + item.reference_code, "success")
             return redirect(url_for("customer_portal"))
         except ValueError as exc:
             flash(str(exc), "error")
@@ -870,6 +903,132 @@ def service_requests():
         return redirect(url_for("service_requests"))
     items = ServiceRequest.query.order_by(ServiceRequest.created_at.desc()).limit(300).all()
     return render_template("service_requests.html", items=items, statuses=allowed_statuses)
+
+
+def _notify_service_customer(item, title, message, event_key):
+    """Persist one in-app notification; email is best-effort and never blocks operations."""
+    existing = CustomerNotification.query.filter_by(event_key=event_key).first()
+    if existing:
+        return existing
+    notice = CustomerNotification(customer_id=item.customer_id, request_id=item.id,
+        event_key=event_key[:180], title=title[:160], message=message[:500])
+    db.session.add(notice)
+    db.session.flush()
+    try:
+        _send_customer_account_email(item.customer.email,
+            "Maina Empire: " + title, message + "\\n\\nRequest reference: " + (item.reference_code or ("#" + str(item.id))))
+    except Exception:
+        app.logger.warning("Customer operations email could not be delivered for request %s", item.id)
+    return notice
+
+
+@app.route("/admin/operations")
+@admin_required
+def operations_dashboard():
+    total = ServiceRequest.query.count()
+    pending = ServiceRequest.query.filter(ServiceRequest.status.in_(("RECEIVED", "IN_REVIEW"))).count()
+    active = ServiceRequest.query.filter(ServiceRequest.status.in_(("ACCEPTED", "IN_PROGRESS"))).count()
+    completed = ServiceRequest.query.filter_by(status="COMPLETED").count()
+    division_rows = db.session.query(ServiceRequest.division, func.count(ServiceRequest.id)).group_by(ServiceRequest.division).all()
+    paid_revenue = db.session.query(func.coalesce(func.sum(ServiceQuote.amount_kes), 0)).filter(ServiceQuote.status == "PAID").scalar()
+    items = ServiceRequest.query.order_by(ServiceRequest.created_at.desc()).limit(200).all()
+    return render_template("operations_dashboard.html", total=total, pending=pending,
+        active=active, completed=completed, division_rows=division_rows,
+        paid_revenue=paid_revenue, items=items)
+
+
+@app.route("/admin/operations/export")
+@admin_required
+def operations_export():
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["Reference", "Customer", "Email", "Division", "Service", "Status",
+                     "Urgency", "Assigned staff", "Created at", "Agreed KES", "Payment status"])
+    for item in ServiceRequest.query.order_by(ServiceRequest.created_at.desc()).all():
+        writer.writerow([item.reference_code or item.id, item.customer.name, item.customer.email,
+            item.division, item.service, item.status, item.urgency or "NORMAL",
+            item.assigned_staff or "", item.created_at.isoformat(),
+            str(item.quote.amount_kes) if item.quote else "",
+            item.quote.status if item.quote else ""])
+    response = make_response(output.getvalue())
+    response.headers["Content-Type"] = "text/csv; charset=utf-8"
+    response.headers["Content-Disposition"] = "attachment; filename=maina-empire-operations.csv"
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
+@app.route("/admin/operations/<int:request_id>/update", methods=["POST"])
+@admin_required
+def operations_update_request(request_id):
+    item = db.get_or_404(ServiceRequest, request_id)
+    statuses = ("RECEIVED", "IN_REVIEW", "ACCEPTED", "IN_PROGRESS", "COMPLETED", "DECLINED")
+    new_status = request.form.get("status", item.status).strip()
+    urgency = request.form.get("urgency", item.urgency or "NORMAL").strip()
+    if new_status not in statuses or urgency not in ("NORMAL", "HIGH", "URGENT"):
+        flash("Choose a valid status and urgency.", "error")
+        return redirect(url_for("operations_dashboard"))
+    old_status = item.status
+    item.status = new_status
+    item.urgency = urgency
+    item.assigned_staff = request.form.get("assigned_staff", "").strip()[:120]
+    customer_message = request.form.get("customer_message", "").strip()[:1000]
+    internal_note = request.form.get("internal_note", "").strip()[:1000]
+    if customer_message:
+        db.session.add(ServiceRequestEvent(request_id=item.id, actor_type="ADMIN",
+            actor_id=current_user.id, visibility="CUSTOMER", message=customer_message,
+            old_status=old_status, new_status=new_status))
+    if internal_note:
+        db.session.add(ServiceRequestEvent(request_id=item.id, actor_type="ADMIN",
+            actor_id=current_user.id, visibility="INTERNAL", message=internal_note,
+            old_status=old_status, new_status=new_status))
+    if new_status != old_status and not customer_message:
+        db.session.add(ServiceRequestEvent(request_id=item.id, actor_type="ADMIN",
+            actor_id=current_user.id, visibility="CUSTOMER",
+            message="Your request status is now " + new_status.replace("_", " ").lower() + ".",
+            old_status=old_status, new_status=new_status))
+    db.session.commit()
+    audit("Operations request updated", "Request %s: %s -> %s; urgency %s" %
+          (item.reference_code or item.id, old_status, new_status, urgency))
+    if new_status != old_status or customer_message:
+        msg = customer_message or ("Your request status changed to " + new_status.replace("_", " ").lower() + ".")
+        _notify_service_customer(item, "Service request update", msg,
+            "request-update-%s-%s-%s" % (item.id, new_status, item.updated_at.isoformat() if item.updated_at else utcnow().isoformat()))
+        db.session.commit()
+    flash("Request workflow updated.", "success")
+    return redirect(url_for("operations_dashboard"))
+
+
+@app.route("/portal/requests/<int:request_id>/message", methods=["POST"])
+def customer_request_message(request_id):
+    account = current_customer()
+    if not account:
+        return redirect(url_for("portal_login"))
+    item = db.get_or_404(ServiceRequest, request_id)
+    if item.customer_id != account.id:
+        abort(404)
+    message = request.form.get("message", "").strip()
+    if len(message) < 3 or len(message) > 1000:
+        flash("Enter a message between 3 and 1,000 characters.", "error")
+    else:
+        db.session.add(ServiceRequestEvent(request_id=item.id, actor_type="CUSTOMER",
+            actor_id=account.id, visibility="INTERNAL",
+            message="Customer update: " + message))
+        db.session.commit()
+        audit("Customer added service-request information", item.reference_code or str(item.id))
+        flash("Your additional information was sent to the team.", "success")
+    return redirect(url_for("customer_portal"))
+
+
+@app.route("/portal/notifications")
+def customer_notifications():
+    account = current_customer()
+    if not account:
+        return redirect(url_for("portal_login"))
+    notices = CustomerNotification.query.filter_by(customer_id=account.id).order_by(CustomerNotification.created_at.desc()).limit(100).all()
+    for notice in notices:
+        notice.is_read = True
+    db.session.commit()
+    return render_template("customer_notifications.html", customer=account, notices=notices)
 
 
 def _mpesa_config():
@@ -1217,6 +1376,17 @@ with app.app_context():
     if "email_verified_at" not in customer_columns:
         db.session.execute(text("ALTER TABLE customer_account ADD COLUMN email_verified_at TIMESTAMP"))
         db.session.commit()
+    request_columns = {column["name"] for column in inspect(db.engine).get_columns("service_request")}
+    request_additions = {
+        "reference_code": "VARCHAR(40)",
+        "urgency": "VARCHAR(20) NOT NULL DEFAULT 'NORMAL'",
+        "assigned_staff": "VARCHAR(120) NOT NULL DEFAULT ''",
+        "updated_at": "TIMESTAMP",
+    }
+    for column_name, sql_type in request_additions.items():
+        if column_name not in request_columns:
+            db.session.execute(text("ALTER TABLE service_request ADD COLUMN " + column_name + " " + sql_type))
+            db.session.commit()
     prospect_columns = {column["name"] for column in inspect(db.engine).get_columns("sales_prospect")}
     if "sales_stage" not in prospect_columns:
         db.session.execute(text("ALTER TABLE sales_prospect ADD COLUMN sales_stage VARCHAR(30) NOT NULL DEFAULT 'NEW'"))
