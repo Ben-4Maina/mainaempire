@@ -852,7 +852,9 @@ def customer_portal():
             item = ServiceRequest(customer_id=account.id, division=division,
                 service=service, description=description, budget_kes=budget)
             item.reference_code = "ME-" + datetime.utcnow().strftime("%y%m%d") + "-" + secrets.token_hex(3).upper()
-            item.urgency = "NORMAL"
+            urgency_terms = ("urgent", "emergency", "asap", "critical")
+            request_text = (service + " " + description).lower()
+            item.urgency = "URGENT" if any(term in request_text for term in urgency_terms) else "NORMAL"
             db.session.add(item)
             db.session.flush()
             db.session.add(ServiceRequestEvent(request_id=item.id, actor_type="SYSTEM",
@@ -972,6 +974,22 @@ def operations_update_request(request_id):
         flash("Choose a valid status and urgency.", "error")
         return redirect(url_for("operations_dashboard"))
     old_status = item.status
+    if new_status == "ACCEPTED":
+        try:
+            agreed = money(request.form.get("approved_amount_kes"))
+            if agreed <= 0 or agreed != agreed.quantize(Decimal("1")):
+                raise ValueError("Enter a positive whole-KSh agreed price before accepting.")
+            quote = ServiceQuote.query.filter_by(request_id=item.id).first()
+            if quote and (quote.status == "PAID" or any(a.status in ("PENDING", "SUCCESS") for a in quote.payment_attempts)) and quote.amount_kes != agreed:
+                raise ValueError("A payment has started; the agreed price cannot be changed.")
+            if not quote:
+                db.session.add(ServiceQuote(request_id=item.id, amount_kes=agreed, created_by=current_user.id))
+            else:
+                quote.amount_kes = agreed
+        except ValueError as exc:
+            db.session.rollback()
+            flash(str(exc), "error")
+            return redirect(url_for("operations_dashboard"))
     item.status = new_status
     item.urgency = urgency
     item.assigned_staff = request.form.get("assigned_staff", "").strip()[:120]
@@ -1127,6 +1145,14 @@ def mpesa_callback():
             db.session.commit(); return jsonify({'ResultCode': 0, 'ResultDesc': 'Payment requires reconciliation'})
         attempt.status = 'SUCCESS'; attempt.receipt_number = receipt; attempt.result_code = '0'
         attempt.result_description = 'Safaricom STK Query confirmed payment.'; attempt.quote.status = 'PAID'; db.session.commit()
+        service_item = attempt.quote.service_request
+        db.session.add(ServiceRequestEvent(request_id=service_item.id, actor_type="SYSTEM",
+            visibility="CUSTOMER", message="Your payment has been confirmed by Safaricom.",
+            new_status=service_item.status))
+        _notify_service_customer(service_item, "Payment confirmed",
+            "Safaricom has confirmed payment for your service request.",
+            "payment-confirmed-" + str(attempt.id))
+        db.session.commit()
     except Exception:
         db.session.rollback(); app.logger.exception('M-Pesa callback verification failed')
     return jsonify({'ResultCode': 0, 'ResultDesc': 'Callback processed'})
