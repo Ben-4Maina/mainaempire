@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Customer dashboard | Maina Empire</title><link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head>
 <body><main class="authcard" style="max-width:850px"><h1>MAINA EMPIRE</h1><h2>Welcome, {{ customer.name }}</h2><p>{{ customer.email }}</p>
 {% for category, message in get_flashed_messages(with_categories=true) %}<p class="{{ category }}">{{ message }}</p>{% endfor %}
-<h3>Request a service</h3><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<h3>Your profile</h3><form method="post" action="{{ url_for('customer_profile_update') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Full name</label><input name="name" required maxlength="160" value="{{ customer.name }}"><label>Phone</label><input name="phone" maxlength="50" value="{{ customer.phone }}"><label>Organisation</label><input name="organization" maxlength="160" value="{{ customer.organization }}"><button type="submit">Save profile</button></form><h3>Request a service</h3><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <label>Division</label><select name="division" required>{% for division in divisions %}<option value="{{ division }}">{{ division }}</option>{% endfor %}</select>
 <label>Service required</label><input name="service" required maxlength="160" placeholder="What service do you need?">
 <label>Describe what you need (at least 10 characters)</label><textarea name="description" required minlength="10" rows="4"></textarea>

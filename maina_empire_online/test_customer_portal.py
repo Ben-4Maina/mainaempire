@@ -6,9 +6,10 @@ from sales_suite import SalesActivity, EmailSuppression
 
 
 @pytest.fixture()
-def client():
+def client(monkeypatch):
     # Each test gets a clean rate-limit store; tests share one in-memory limiter.
     limiter._storage.reset()
+    monkeypatch.setattr("app._send_customer_account_email", lambda *args, **kwargs: None)
     app.config.update(
         TESTING=True,
         WTF_CSRF_ENABLED=False,
@@ -25,7 +26,9 @@ def client():
 
 
 def register(client, email="customer@example.com", name="Test Customer"):
-    return client.post("/portal/register", data={
+    with app.app_context():
+        existed = CustomerAccount.query.filter_by(email=email).first() is not None
+    response = client.post("/portal/register", data={
         "name": name,
         "email": email,
         "phone": "",
@@ -33,6 +36,17 @@ def register(client, email="customer@example.com", name="Test Customer"):
         "password": "StrongTestPassword123!",
         "confirm": "StrongTestPassword123!",
     }, follow_redirects=True)
+    # Legacy portal workflow tests use a verified test account. Verification
+    # itself is covered separately and is never bypassed by production code.
+    if not existed:
+        with app.app_context():
+            account = CustomerAccount.query.filter_by(email=email).one()
+            account.email_verified = True
+            db.session.commit()
+        response = client.post("/portal/login", data={
+            "email": email, "password": "StrongTestPassword123!"
+        }, follow_redirects=True)
+    return response
 
 
 def test_customer_can_register_and_open_portal(client):
@@ -143,13 +157,20 @@ def test_customer_registration_preserves_admin_session(client):
     }, follow_redirects=True)
     assert response.status_code == 200
 
-    response = register(client, email="second@example.com")
+    response = client.post("/portal/register", data={
+        "name": "Test Customer", "email": "second@example.com", "phone": "",
+        "organization": "", "password": "StrongTestPassword123!",
+        "confirm": "StrongTestPassword123!",
+    }, follow_redirects=True)
     assert response.status_code == 200
-    assert b"Welcome, Test Customer" in response.data
+    assert b"Check your email" in response.data
+    with app.app_context():
+        account = CustomerAccount.query.filter_by(email="second@example.com").one()
+        assert account.email_verified is False
 
-    # The customer session and Flask-Login admin session coexist in one browser.
+    # Registration does not clear or replace the administrator's Flask-Login session.
     assert client.get("/", follow_redirects=False).status_code == 200
-    assert client.get("/portal", follow_redirects=False).status_code == 200
+    assert client.get("/portal", follow_redirects=False).status_code == 302
 
 
 def test_customer_login_is_rate_limited(client):
