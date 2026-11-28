@@ -1086,6 +1086,99 @@ def customer_notifications():
     return render_template("customer_notifications.html", customer=account, notices=notices)
 
 
+
+@app.route("/admin/integrations/status")
+@admin_required
+def integration_status():
+    """Return configuration readiness without ever returning secret values."""
+    from urllib.parse import urlsplit as _urlsplit
+
+    ai_base = os.environ.get("AI_API_BASE_URL", "").strip()
+    ai_key = os.environ.get("AI_API_KEY", "").strip()
+    ai_model = os.environ.get("AI_MODEL", "").strip()
+    ai_parts = _urlsplit(ai_base) if ai_base else None
+    ai_ready = bool(
+        ai_parts and ai_parts.scheme == "https" and ai_parts.netloc
+        and ai_key and ai_model
+    )
+    ai_provider = "Google Gemini" if (
+        ai_parts and ai_parts.hostname == "generativelanguage.googleapis.com"
+    ) else ("Configured compatible API" if ai_ready else "Not configured")
+
+    gmail_client_ok = False
+    gmail_client = os.environ.get("GMAIL_OAUTH_CLIENT_JSON", "").strip()
+    if gmail_client:
+        try:
+            gmail_data = json.loads(gmail_client)
+            gmail_data = gmail_data.get("web") or gmail_data.get("installed") or gmail_data
+            gmail_client_ok = bool(gmail_data.get("client_id") and gmail_data.get("client_secret"))
+        except (ValueError, TypeError, AttributeError):
+            gmail_client_ok = False
+    gmail_encryption_ok = False
+    gmail_key = os.environ.get("GMAIL_TOKEN_ENCRYPTION_KEY", "").strip()
+    if gmail_key:
+        try:
+            from cryptography.fernet import Fernet
+            Fernet(gmail_key.encode())
+            gmail_encryption_ok = True
+        except Exception:
+            gmail_encryption_ok = False
+    gmail_redirect = os.environ.get("GMAIL_OAUTH_REDIRECT_URI", "").strip()
+    gmail_redirect_parts = _urlsplit(gmail_redirect) if gmail_redirect else None
+    gmail_redirect_ok = bool(
+        gmail_redirect_parts and gmail_redirect_parts.scheme == "https"
+        and gmail_redirect_parts.netloc
+    )
+    gmail_ready = gmail_client_ok and gmail_encryption_ok and gmail_redirect_ok
+
+    mpesa_env = os.environ.get("MPESA_ENV", "sandbox").strip().lower()
+    mpesa_names = ("MPESA_CONSUMER_KEY", "MPESA_CONSUMER_SECRET", "MPESA_SHORTCODE", "MPESA_PASSKEY")
+    mpesa_missing = [name for name in mpesa_names if not os.environ.get(name, "").strip()]
+    mpesa_shortcode = os.environ.get("MPESA_SHORTCODE", "").strip()
+    mpesa_ready = (
+        mpesa_env in ("sandbox", "production")
+        and not mpesa_missing
+        and mpesa_shortcode.isdigit()
+    )
+
+    try:
+        db.session.execute(text("SELECT 1"))
+        database_ready = True
+    except Exception:
+        db.session.rollback()
+        database_ready = False
+
+    result = {
+        "database": {"ready": database_ready},
+        "gemini_ai": {
+            "configured": ai_ready,
+            "provider": ai_provider,
+            "model_configured": bool(ai_model),
+            "https_endpoint": bool(ai_parts and ai_parts.scheme == "https" and ai_parts.netloc),
+        },
+        "gmail": {
+            "configured": gmail_ready,
+            "oauth_client_configured": gmail_client_ok,
+            "token_encryption_key_valid": gmail_encryption_ok,
+            "https_redirect_configured": gmail_redirect_ok,
+        },
+        "mpesa": {
+            "configured": mpesa_ready,
+            "environment": mpesa_env if mpesa_env in ("sandbox", "production") else "invalid",
+            "required_settings_present": not mpesa_missing,
+            "shortcode_is_numeric": bool(mpesa_shortcode and mpesa_shortcode.isdigit()),
+        },
+    }
+    result["configuration_complete"] = all(
+        result[name]["ready"] if name == "database" else result[name]["configured"]
+        for name in ("database", "gemini_ai", "gmail", "mpesa")
+    )
+    response = jsonify(result)
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["Pragma"] = "no-cache"
+    return response
+
+
 def _mpesa_config():
     env = os.environ.get('MPESA_ENV', 'sandbox').strip().lower()
     if env not in ('sandbox', 'production'): raise ValueError('MPESA_ENV must be sandbox or production.')
