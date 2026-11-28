@@ -8,7 +8,7 @@
 <div class="stat-card"><span>Pending review</span><strong>{{ pending }}</strong></div>
 <div class="stat-card"><span>Active work</span><strong>{{ active }}</strong></div>
 <div class="stat-card"><span>Completed</span><strong>{{ completed }}</strong></div>
-<div class="stat-card"><span>Verified paid service revenue</span><strong>KSh {{ "{:,.0f}".format(paid_revenue or 0) }}</strong></div>
+<div class="stat-card"><span>Verified paid service revenue</span><strong>KSh {{ "{:,.0f}".format(paid_revenue or 0) }}</strong></div><div class="stat-card"><span>Average first response</span><strong>{% if average_response_hours is not none %}{{ average_response_hours }} hrs{% else %}Not yet measured{% endif %}</strong></div>
 </div>
 <section class="panel"><h2>Requests by division</h2>
 {% if division_rows %}<div class="tablewrap"><table><thead><tr><th>Division</th><th>Requests</th></tr></thead><tbody>{% for division,count in division_rows %}<tr><td>{{ division }}</td><td>{{ count }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p>No service requests recorded.</p>{% endif %}</section>
