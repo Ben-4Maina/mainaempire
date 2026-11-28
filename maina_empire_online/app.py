@@ -2,7 +2,7 @@
 import os, secrets, hashlib, hmac, csv, io, base64, json, re
 import urllib.request, urllib.error
 from zoneinfo import ZoneInfo
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
 from functools import wraps
 from urllib.parse import urlsplit
 from decimal import Decimal, InvalidOperation
@@ -32,7 +32,8 @@ app.config["SESSION_COOKIE_SECURE"] = (
     os.environ.get("COOKIE_SECURE", "1") == "1"
     or os.environ.get("RENDER", "").lower() == "true"
 )
-app.config["PERMANENT_SESSION_LIFETIME"] = 60 * 60 * 8
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)
+app.config["SESSION_REFRESH_EACH_REQUEST"] = False
 
 db = SQLAlchemy(app)
 csrf = CSRFProtect(app)
@@ -51,8 +52,9 @@ def add_security_headers(response):
     response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
     if os.environ.get("RENDER", "").lower() == "true":
         response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
-    if current_user.is_authenticated:
+    if current_user.is_authenticated or session.get("customer_account_id"):
         response.headers["Cache-Control"] = "private, no-store"
+        response.headers["Pragma"] = "no-cache"
     return response
 
 def utcnow():
@@ -234,9 +236,13 @@ def login():
     if request.method == "POST":
         user = User.query.filter_by(username=request.form.get("username","").strip()).first()
         if user and user.active and user.check_password(request.form.get("password","")):
-            login_user(user); session.permanent = True
+            login_user(user); session.permanent = False
             audit("Signed in", user.username)
-            return redirect(request.args.get("next") or url_for("dashboard"))
+            next_url = request.args.get("next", "")
+            next_parts = urlsplit(next_url)
+            if next_url.startswith("/") and not next_url.startswith("//") and not next_parts.netloc and not next_parts.scheme:
+                return redirect(next_url)
+            return redirect(url_for("dashboard"))
         flash("Invalid username or password.", "error")
     return render_template("login.html")
 
@@ -281,16 +287,16 @@ def readyz():
 def robots_txt():
     """Keep private account and administration routes out of search indexes."""
     body = (
-        "User-agent: *\\n"
-        "Allow: /\\n"
-        "Disallow: /dashboard\\n"
-        "Disallow: /owner\\n"
-        "Disallow: /admin\\n"
-        "Disallow: /portal\\n"
-        "Disallow: /login\\n"
-        "Disallow: /setup\\n"
-        "Disallow: /api-keys\\n"
-        "Sitemap: " + url_for("sitemap_xml", _external=True) + "\\n"
+        "User-agent: *\n"
+        "Allow: /\n"
+        "Disallow: /dashboard\n"
+        "Disallow: /owner\n"
+        "Disallow: /admin\n"
+        "Disallow: /portal\n"
+        "Disallow: /login\n"
+        "Disallow: /setup\n"
+        "Disallow: /api-keys\n"
+        "Sitemap: " + url_for("sitemap_xml", _external=True) + "\n"
     )
     return app.response_class(body, mimetype="text/plain")
 
@@ -601,7 +607,7 @@ def portal_register():
             db.session.commit()
             session.pop("customer_account_id", None)
             session["customer_account_id"] = account.id
-            session.permanent = True
+            session.permanent = False
             flash("Your customer account has been created.", "success")
             return redirect(url_for("customer_portal"))
     return render_template("portal_register.html")
@@ -616,9 +622,10 @@ def portal_login():
         email = request.form.get("email", "").strip().lower()
         account = CustomerAccount.query.filter_by(email=email).first()
         if account and account.active and account.check_password(request.form.get("password", "")):
-            session.pop("customer_account_id", None)
+            session.clear()
             session["customer_account_id"] = account.id
-            session.permanent = True
+            remember = request.form.get("remember_me") == "on"
+            session.permanent = remember
             return redirect(url_for("customer_portal"))
         flash("Email or password is incorrect, or the account is inactive.", "error")
     return render_template("portal_login.html")
@@ -626,7 +633,7 @@ def portal_login():
 
 @app.route("/portal/logout", methods=["POST"])
 def portal_logout():
-    session.pop("customer_account_id", None)
+    session.clear()
     flash("You have signed out of the customer portal.", "success")
     return redirect(url_for("portal_login"))
 
