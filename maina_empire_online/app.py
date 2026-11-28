@@ -1000,6 +1000,11 @@ def operations_update_request(request_id):
         flash("Choose a valid status and urgency.", "error")
         return redirect(url_for("operations_dashboard"))
     old_status = item.status
+    division = request.form.get("division", item.division).strip()
+    if division not in ("Maina-AI", "Vanguard Logistics", "Marketing", "Subsidiary Portfolio"):
+        flash("Choose a valid Maina Empire division.", "error")
+        return redirect(url_for("operations_dashboard"))
+    item.division = division
     if new_status == "ACCEPTED":
         try:
             agreed = money(request.form.get("approved_amount_kes"))
@@ -1039,7 +1044,8 @@ def operations_update_request(request_id):
           (item.reference_code or item.id, old_status, new_status, urgency))
     if new_status != old_status or customer_message:
         msg = customer_message or ("Your request status changed to " + new_status.replace("_", " ").lower() + ".")
-        _notify_service_customer(item, "Service request update", msg,
+        notification_title = "Service completed" if new_status == "COMPLETED" else ("Request declined" if new_status == "DECLINED" else ("Request accepted" if new_status == "ACCEPTED" else "Service request update"))
+        _notify_service_customer(item, notification_title, msg,
             "request-update-%s-%s-%s" % (item.id, new_status, (item.updated_at.isoformat() if item.updated_at else "") + (utcnow().isoformat() if customer_message else "")))
         db.session.commit()
     flash("Request workflow updated.", "success")
