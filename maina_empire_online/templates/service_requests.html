@@ -7,7 +7,7 @@
 <div class="tablewrap"><table><thead><tr><th>Reference</th><th>Customer</th><th>Division / service</th><th>Description</th><th>Budget (KES)</th><th>Submitted</th><th>Status</th><th>Agreed price (KES)</th><th>Update</th></tr></thead><tbody>
 {% for item in items %}
 <tr>
-<td>#{{ item.id }}</td>
+<td>{{ item.reference_code or ('#' ~ item.id) }}</td>
 <td>{{ item.customer.name }}<small>{{ item.customer.email }}</small></td>
 <td>{{ item.division }}<small>{{ item.service }}</small></td>
 <td>{{ item.description }}</td>
