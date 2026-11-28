@@ -897,14 +897,31 @@ def service_requests():
                 item.status = new_status
                 db.session.commit()
                 audit("Customer service request accepted", "Request #%s; agreed price KES %s" % (item.id, approved))
+                db.session.add(ServiceRequestEvent(request_id=item.id, actor_type="ADMIN",
+                    actor_id=current_user.id, visibility="CUSTOMER",
+                    message="Your request has been accepted. The agreed price is KSh " + str(approved) + ".",
+                    old_status="IN_REVIEW", new_status="ACCEPTED"))
+                _notify_service_customer(item, "Request accepted",
+                    "Your request has been accepted. The agreed price is KSh " + str(approved) + ".",
+                    "legacy-status-" + str(item.id) + "-ACCEPTED-" + (item.updated_at.isoformat() if item.updated_at else "accepted"))
+                db.session.commit()
                 flash("Request accepted and final price saved.", "success")
             except ValueError as exc:
                 db.session.rollback()
                 flash(str(exc), "error")
         else:
+            old_status = item.status
             item.status = new_status
             db.session.commit()
             audit("Customer service request updated", "Request #%s: %s" % (item.id, new_status))
+            if old_status != new_status:
+                message = "Your request status is now " + new_status.replace("_", " ").lower() + "."
+                db.session.add(ServiceRequestEvent(request_id=item.id, actor_type="ADMIN",
+                    actor_id=current_user.id, visibility="CUSTOMER", message=message,
+                    old_status=old_status, new_status=new_status))
+                _notify_service_customer(item, "Service request update", message,
+                    "legacy-status-" + str(item.id) + "-" + new_status + "-" + (item.updated_at.isoformat() if item.updated_at else new_status))
+                db.session.commit()
             flash("Service request status updated.", "success")
         return redirect(url_for("service_requests"))
     items = ServiceRequest.query.order_by(ServiceRequest.created_at.desc()).limit(300).all()
@@ -937,10 +954,18 @@ def operations_dashboard():
     completed = ServiceRequest.query.filter_by(status="COMPLETED").count()
     division_rows = db.session.query(ServiceRequest.division, func.count(ServiceRequest.id)).group_by(ServiceRequest.division).all()
     paid_revenue = db.session.query(func.coalesce(func.sum(ServiceQuote.amount_kes), 0)).filter(ServiceQuote.status == "PAID").scalar()
+    response_hours = []
+    for request_item in ServiceRequest.query.all():
+        first_response = ServiceRequestEvent.query.filter(
+            ServiceRequestEvent.request_id == request_item.id,
+            ServiceRequestEvent.actor_type == "ADMIN").order_by(ServiceRequestEvent.created_at.asc()).first()
+        if first_response:
+            response_hours.append(max(0, (first_response.created_at - request_item.created_at).total_seconds()) / 3600)
+    average_response_hours = round(sum(response_hours) / len(response_hours), 1) if response_hours else None
     items = ServiceRequest.query.order_by(ServiceRequest.created_at.desc()).limit(200).all()
     return render_template("operations_dashboard.html", total=total, pending=pending,
         active=active, completed=completed, division_rows=division_rows,
-        paid_revenue=paid_revenue, items=items)
+        paid_revenue=paid_revenue, average_response_hours=average_response_hours, items=items)
 
 
 @app.route("/admin/operations/export")
