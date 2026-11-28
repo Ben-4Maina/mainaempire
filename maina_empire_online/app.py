@@ -287,16 +287,16 @@ def readyz():
 def robots_txt():
     """Keep private account and administration routes out of search indexes."""
     body = (
-        "User-agent: *\\n"
-        "Allow: /\\n"
-        "Disallow: /dashboard\\n"
-        "Disallow: /owner\\n"
-        "Disallow: /admin\\n"
-        "Disallow: /portal\\n"
-        "Disallow: /login\\n"
-        "Disallow: /setup\\n"
-        "Disallow: /api-keys\\n"
-        "Sitemap: " + url_for("sitemap_xml", _external=True) + "\\n"
+        "User-agent: *\n"
+        "Allow: /\n"
+        "Disallow: /dashboard\n"
+        "Disallow: /owner\n"
+        "Disallow: /admin\n"
+        "Disallow: /portal\n"
+        "Disallow: /login\n"
+        "Disallow: /setup\n"
+        "Disallow: /api-keys\n"
+        "Sitemap: " + url_for("sitemap_xml", _external=True) + "\n"
     )
     return app.response_class(body, mimetype="text/plain")
 
