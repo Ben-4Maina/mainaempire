@@ -14,6 +14,7 @@ from flask_wtf.csrf import CSRFProtect, generate_csrf
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from sqlalchemy import inspect, text
+from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 
 app = Flask(__name__)
 _secret_key = os.environ.get("SECRET_KEY", "").strip()
@@ -524,6 +525,8 @@ class CustomerAccount(db.Model):
     organization = db.Column(db.String(160), default="")
     password_hash = db.Column(db.String(255), nullable=False)
     active = db.Column(db.Boolean, default=True, nullable=False)
+    email_verified = db.Column(db.Boolean, default=True, nullable=False)
+    email_verified_at = db.Column(db.DateTime)
     created_at = db.Column(db.DateTime, default=utcnow)
 
     def set_password(self, password):
@@ -569,6 +572,46 @@ class MpesaPaymentAttempt(db.Model):
     updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow, nullable=False)
     quote = db.relationship('ServiceQuote', backref=db.backref('payment_attempts', lazy=True))
 
+def _customer_token_serializer():
+    return URLSafeTimedSerializer(app.config["SECRET_KEY"], salt="maina-empire-customer-account-v1")
+
+
+def _send_customer_account_email(recipient, subject, body):
+    """Send transactional customer mail through the already-authorised admin Gmail connection."""
+    from sales_suite import GmailConnection
+    from google.oauth2.credentials import Credentials
+    from google.auth.transport.requests import Request as GoogleAuthRequest
+    from googleapiclient.discovery import build
+    from cryptography.fernet import Fernet
+    raw_key = os.environ.get("GMAIL_TOKEN_ENCRYPTION_KEY", "")
+    if not raw_key:
+        raise RuntimeError("Customer email delivery requires GMAIL_TOKEN_ENCRYPTION_KEY.")
+    connection = GmailConnection.query.order_by(GmailConnection.updated_at.desc()).first()
+    if not connection:
+        raise RuntimeError("Connect an administrator Gmail account before sending customer account emails.")
+    token_data = Fernet(raw_key.encode()).decrypt(connection.encrypted_token.encode()).decode()
+    credentials = Credentials.from_authorized_user_info(json.loads(token_data), scopes=[
+        "https://www.googleapis.com/auth/gmail.compose",
+        "https://www.googleapis.com/auth/gmail.send",
+    ])
+    if credentials.expired and credentials.refresh_token:
+        credentials.refresh(GoogleAuthRequest())
+        connection.encrypted_token = Fernet(raw_key.encode()).encrypt(credentials.to_json().encode()).decode()
+        connection.updated_at = utcnow()
+        db.session.commit()
+    service = build("gmail", "v1", credentials=credentials, cache_discovery=False)
+    from email.mime.text import MIMEText
+    message = MIMEText(body, "plain", "utf-8")
+    message["to"] = recipient
+    message["subject"] = subject
+    encoded = base64.urlsafe_b64encode(message.as_bytes()).decode()
+    service.users().messages().send(userId="me", body={"raw": encoded}).execute()
+
+
+def _customer_account_email_link(endpoint, account, token):
+    return url_for(endpoint, token=token, _external=True)
+
+
 def current_customer():
     customer_id = session.get("customer_account_id")
     if not customer_id:
@@ -597,20 +640,142 @@ def portal_register():
         elif password != confirm:
             flash("The passwords do not match.", "error")
         elif CustomerAccount.query.filter_by(email=email).first():
-            flash("An account with that email already exists. Please sign in.", "error")
+            flash("An account with that email already exists. Please sign in or request a verification link.", "error")
         else:
             account = CustomerAccount(name=name, email=email,
                 phone=request.form.get("phone", "").strip(),
-                organization=request.form.get("organization", "").strip())
+                organization=request.form.get("organization", "").strip(),
+                email_verified=False)
             account.set_password(password)
             db.session.add(account)
             db.session.commit()
-            session.pop("customer_account_id", None)
-            session["customer_account_id"] = account.id
-            session.permanent = False
-            flash("Your customer account has been created.", "success")
-            return redirect(url_for("customer_portal"))
+            token = _customer_token_serializer().dumps({"account_id": account.id, "email": account.email})
+            verify_url = _customer_account_email_link("customer_verify_email", account, token)
+            try:
+                _send_customer_account_email(account.email, "Verify your Maina Empire account",
+                    "Welcome to Maina Empire. Verify your email address using this link (valid for 24 hours):\n\n" + verify_url +
+                    "\n\nIf you did not create this account, you can ignore this message.")
+                flash("Account created. Check your email for a verification link before signing in.", "success")
+            except Exception:
+                app.logger.exception("Customer verification email delivery failed")
+                flash("Your account was created but verification email delivery is not ready. Please try resending later or contact support.", "error")
+            return redirect(url_for("portal_login"))
     return render_template("portal_register.html")
+
+
+@app.route("/portal/verify-email/<token>")
+@limiter.limit("10 per hour")
+def customer_verify_email(token):
+    try:
+        payload = _customer_token_serializer().loads(token, max_age=86400)
+        account = db.session.get(CustomerAccount, int(payload.get("account_id", 0)))
+        if not account or account.email.casefold() != str(payload.get("email", "")).casefold():
+            raise BadSignature("Account mismatch")
+        if not account.email_verified:
+            account.email_verified = True
+            account.email_verified_at = utcnow()
+            db.session.commit()
+        flash("Your email is verified. You can now sign in.", "success")
+        return redirect(url_for("portal_login"))
+    except SignatureExpired:
+        flash("That verification link has expired. Request a new one.", "error")
+    except (BadSignature, ValueError, TypeError):
+        flash("That verification link is invalid. Request a new one.", "error")
+    return redirect(url_for("portal_resend_verification"))
+
+
+@app.route("/portal/resend-verification", methods=["GET", "POST"])
+@limiter.limit("5 per hour", methods=["POST"])
+def portal_resend_verification():
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        account = CustomerAccount.query.filter_by(email=email).first()
+        # Use the same response whether or not the address exists.
+        if account and account.active and not account.email_verified:
+            token = _customer_token_serializer().dumps({"account_id": account.id, "email": account.email})
+            verify_url = _customer_account_email_link("customer_verify_email", account, token)
+            try:
+                _send_customer_account_email(account.email, "Verify your Maina Empire account",
+                    "Use this link to verify your email address (valid for 24 hours):\n\n" + verify_url)
+            except Exception:
+                app.logger.exception("Customer verification resend failed")
+        flash("If an unverified account exists for that address, a verification email has been sent.", "success")
+        return redirect(url_for("portal_login"))
+    return render_template("portal_resend_verification.html")
+
+
+@app.route("/portal/forgot-password", methods=["GET", "POST"])
+@limiter.limit("5 per hour", methods=["POST"])
+def portal_forgot_password():
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        account = CustomerAccount.query.filter_by(email=email, active=True).first()
+        if account:
+            token = _customer_token_serializer().dumps({
+                "purpose": "password-reset", "account_id": account.id,
+                "email": account.email, "password_hash": account.password_hash
+            })
+            reset_url = _customer_account_email_link("portal_reset_password", account, token)
+            try:
+                _send_customer_account_email(account.email, "Reset your Maina Empire password",
+                    "Use this link to reset your password (valid for 1 hour). If you did not request this, ignore this email:\n\n" + reset_url)
+            except Exception:
+                app.logger.exception("Customer password reset email delivery failed")
+        flash("If an active account exists for that address, a password-reset email has been sent.", "success")
+        return redirect(url_for("portal_login"))
+    return render_template("portal_forgot_password.html")
+
+
+@app.route("/portal/reset-password/<token>", methods=["GET", "POST"])
+@limiter.limit("5 per hour", methods=["POST"])
+def portal_reset_password(token):
+    try:
+        payload = _customer_token_serializer().loads(token, max_age=3600)
+        if payload.get("purpose") != "password-reset":
+            raise BadSignature("Wrong token purpose")
+        account = db.session.get(CustomerAccount, int(payload.get("account_id", 0)))
+        if (not account or not account.active or
+                account.email.casefold() != str(payload.get("email", "")).casefold() or
+                not secrets.compare_digest(account.password_hash, str(payload.get("password_hash", "")))):
+            raise BadSignature("Reset token is no longer valid")
+    except SignatureExpired:
+        flash("That password-reset link has expired. Request another one.", "error")
+        return redirect(url_for("portal_forgot_password"))
+    except (BadSignature, ValueError, TypeError):
+        flash("That password-reset link is invalid or has already been used.", "error")
+        return redirect(url_for("portal_forgot_password"))
+    if request.method == "POST":
+        password = request.form.get("password", "")
+        confirm = request.form.get("confirm", "")
+        if len(password) < 12:
+            flash("Use a password with at least 12 characters.", "error")
+        elif password != confirm:
+            flash("The passwords do not match.", "error")
+        else:
+            account.set_password(password)
+            db.session.commit()
+            flash("Your password has been reset. Please sign in.", "success")
+            return redirect(url_for("portal_login"))
+    return render_template("portal_reset_password.html")
+
+
+@app.route("/portal/profile", methods=["POST"])
+def customer_profile_update():
+    account = current_customer()
+    if not account:
+        return redirect(url_for("portal_login"))
+    name = request.form.get("name", "").strip()
+    phone = request.form.get("phone", "").strip()
+    organization = request.form.get("organization", "").strip()
+    if len(name) < 2 or len(name) > 160 or len(phone) > 50 or len(organization) > 160:
+        flash("Check your name, phone and organisation details.", "error")
+    else:
+        account.name = name
+        account.phone = phone
+        account.organization = organization
+        db.session.commit()
+        flash("Your profile has been updated.", "success")
+    return redirect(url_for("customer_portal"))
 
 
 @app.route("/portal/login", methods=["GET", "POST"])
@@ -622,6 +787,9 @@ def portal_login():
         email = request.form.get("email", "").strip().lower()
         account = CustomerAccount.query.filter_by(email=email).first()
         if account and account.active and account.check_password(request.form.get("password", "")):
+            if not account.email_verified:
+                flash("Please verify your email before signing in. You can request a new verification link below.", "error")
+                return redirect(url_for("portal_resend_verification"))
             session.clear()
             session["customer_account_id"] = account.id
             remember = request.form.get("remember_me") == "on"
@@ -1041,6 +1209,14 @@ app.register_blueprint(sales_suite)
 with app.app_context():
     db.create_all()
     # Additive schema migration: create_all does not add columns to existing tables.
+    customer_columns = {column["name"] for column in inspect(db.engine).get_columns("customer_account")}
+    if "email_verified" not in customer_columns:
+        # Existing accounts are grandfathered as verified to avoid locking out customers.
+        db.session.execute(text("ALTER TABLE customer_account ADD COLUMN email_verified BOOLEAN NOT NULL DEFAULT TRUE"))
+        db.session.commit()
+    if "email_verified_at" not in customer_columns:
+        db.session.execute(text("ALTER TABLE customer_account ADD COLUMN email_verified_at TIMESTAMP"))
+        db.session.commit()
     prospect_columns = {column["name"] for column in inspect(db.engine).get_columns("sales_prospect")}
     if "sales_stage" not in prospect_columns:
         db.session.execute(text("ALTER TABLE sales_prospect ADD COLUMN sales_stage VARCHAR(30) NOT NULL DEFAULT 'NEW'"))
