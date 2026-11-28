@@ -586,6 +586,30 @@ def portal_logout():
     return redirect(url_for("portal_login"))
 
 
+@app.route("/portal/requests/export.csv")
+def export_customer_requests():
+    account = current_customer()
+    if not account:
+        return redirect(url_for("portal_login"))
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["Reference", "Division", "Service", "Status", "Agreed price KES", "Payment status", "Submitted UTC"])
+    items = ServiceRequest.query.filter_by(customer_id=account.id).order_by(ServiceRequest.created_at.desc()).all()
+    for item in items:
+        quote = ServiceQuote.query.filter_by(request_id=item.id).first()
+        values = [str(item.id), item.division, item.service, item.status,
+                  str(quote.amount_kes) if quote else "", quote.status if quote else "NOT_QUOTED",
+                  item.created_at.isoformat()]
+        # Neutralise spreadsheet formula prefixes in user-controlled text fields.
+        safe_values = [("'" + value) if isinstance(value, str) and value[:1] in ("=", "+", "-", "@") else value for value in values]
+        writer.writerow(safe_values)
+    response = make_response(output.getvalue())
+    response.headers["Content-Type"] = "text/csv; charset=utf-8"
+    response.headers["Content-Disposition"] = "attachment; filename=maina-empire-my-requests.csv"
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
 @app.route("/portal", methods=["GET", "POST"])
 def customer_portal():
     account = current_customer()
@@ -611,7 +635,8 @@ def customer_portal():
         except ValueError as exc:
             flash(str(exc), "error")
     requests = ServiceRequest.query.filter_by(customer_id=account.id).order_by(ServiceRequest.created_at.desc()).all()
-    return render_template("customer_portal.html", customer=account, requests=requests, divisions=divisions)
+    request_counts = {"total": len(requests), "open": sum(1 for item in requests if item.status not in ("COMPLETED", "DECLINED")), "completed": sum(1 for item in requests if item.status == "COMPLETED"), "paid": sum(1 for item in requests if item.quote and item.quote.status == "PAID")}
+    return render_template("customer_portal.html", customer=account, requests=requests, divisions=divisions, request_counts=request_counts)
 
 
 @app.route("/service-requests", methods=["GET", "POST"])
