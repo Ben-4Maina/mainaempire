@@ -86,6 +86,13 @@
       <div class="eyebrow">OUR SERVICE CATALOGUE</div>
       <h2>All Maina Empire services</h2>
       <p>Explore the services offered across our four divisions. Submit an enquiry to discuss your requirements, availability, scope and quotation.</p>
+      <div class="catalogue-search" role="search">
+        <label for="service-search">Find a service</label>
+        <input id="service-search" type="search" placeholder="Search services or divisions" autocomplete="off" aria-describedby="service-search-help">
+        <p id="service-search-help" class="catalogue-note">Type a keyword such as automation, transport, marketing or reporting.</p>
+        <p id="service-search-results" class="catalogue-note" role="status" aria-live="polite">Showing all services.</p>
+      </div>
+      <p id="service-search-empty" class="catalogue-note" hidden>No matching services. Try another keyword or clear your search.</p>
       <div class="service-catalogue">
         <article class="service-group">
           <h3>Maina-AI — AI &amp; Business Automation</h3>
@@ -177,5 +184,31 @@
   </main>
   <footer class="public-footer">MAINA EMPIRE · BUILDING OPPORTUNITY. DELIVERING EXCELLENCE. · <a href="{{ url_for('privacy_notice') }}">Privacy notice</a></footer>
 </div>
+<script>
+(function () {
+  const input = document.getElementById("service-search");
+  const groups = Array.from(document.querySelectorAll(".service-group"));
+  const status = document.getElementById("service-search-results");
+  const empty = document.getElementById("service-search-empty");
+  if (!input || !status || !empty || !groups.length) return;
+  input.addEventListener("input", function () {
+    const query = input.value.trim().toLocaleLowerCase();
+    let visibleCount = 0;
+    groups.forEach(function (group) {
+      const items = Array.from(group.querySelectorAll("li"));
+      let groupCount = 0;
+      items.forEach(function (item) {
+        const matches = !query || item.textContent.toLocaleLowerCase().includes(query);
+        item.hidden = !matches;
+        if (matches) groupCount += 1;
+      });
+      group.hidden = groupCount === 0;
+      visibleCount += groupCount;
+    });
+    status.textContent = query ? visibleCount + " matching service(s)." : "Showing all services.";
+    empty.hidden = visibleCount !== 0;
+  });
+})();
+</script>
 </body>
 </html>
