@@ -607,6 +607,21 @@ class ServiceQuote(db.Model):
     updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow, nullable=False)
     service_request = db.relationship('ServiceRequest', backref=db.backref('quote', uselist=False))
 
+class ServiceDelivery(db.Model):
+    """Auditable delivery queue record; external work is never performed implicitly."""
+    id = db.Column(db.Integer, primary_key=True)
+    request_id = db.Column(db.Integer, db.ForeignKey("service_request.id"), nullable=False, unique=True, index=True)
+    division = db.Column(db.String(100), nullable=False)
+    status = db.Column(db.String(24), nullable=False, default="QUEUED", index=True)
+    workflow_summary = db.Column(db.Text, nullable=False, default="")
+    delivery_notes = db.Column(db.Text, nullable=False, default="")
+    started_by = db.Column(db.Integer, db.ForeignKey("user.id"))
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+    updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+    completed_at = db.Column(db.DateTime)
+    service_request = db.relationship("ServiceRequest", backref=db.backref("delivery", uselist=False))
+
+
 class MpesaPaymentAttempt(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     quote_id = db.Column(db.Integer, db.ForeignKey('service_quote.id'), nullable=False, index=True)
@@ -1079,6 +1094,88 @@ def operations_update_request(request_id):
         db.session.commit()
     flash("Request workflow updated.", "success")
     return redirect(url_for("operations_dashboard"))
+
+
+@app.route("/admin/deliveries")
+@admin_required
+def delivery_centre():
+    deliveries = ServiceDelivery.query.order_by(ServiceDelivery.created_at.desc()).limit(200).all()
+    eligible = (ServiceRequest.query.join(ServiceQuote, ServiceQuote.request_id == ServiceRequest.id)
+        .filter(ServiceQuote.status == "PAID", ServiceRequest.status.in_(("ACCEPTED", "IN_PROGRESS")))
+        .filter(~ServiceRequest.delivery.has()).count())
+    return render_template("delivery_centre.html", deliveries=deliveries, eligible=eligible)
+
+
+@app.route("/admin/deliveries/start-paid", methods=["POST"])
+@admin_required
+def start_paid_deliveries():
+    """Queue up to 50 paid requests once each; this does not dispatch or email externally."""
+    candidates = (ServiceRequest.query.join(ServiceQuote, ServiceQuote.request_id == ServiceRequest.id)
+        .filter(ServiceQuote.status == "PAID", ServiceRequest.status.in_(("ACCEPTED", "IN_PROGRESS")))
+        .filter(~ServiceRequest.delivery.has()).order_by(ServiceRequest.created_at.asc())
+        .with_for_update(of=ServiceRequest).limit(50).all())
+    started = 0
+    for item in candidates:
+        steps = {
+            "Maina-AI": "Confirm agreed scope; configure the approved workflow; test with customer data; review outputs; obtain customer acceptance.",
+            "Marketing": "Confirm brand assets and campaign brief; prepare approved content; review claims and budget; obtain approval before publishing.",
+            "Vanguard Logistics": "Confirm cargo, route, price and insured carrier; obtain dispatch approval; record carrier and tracking evidence before handover.",
+            "Subsidiary Portfolio": "Confirm the named subsidiary, responsible operator, scope, milestones and customer acceptance criteria."
+        }
+        delivery = ServiceDelivery(request_id=item.id, division=item.division,
+            status="QUEUED", started_by=current_user.id,
+            workflow_summary=steps.get(item.division, "Confirm the agreed scope, responsible operator, delivery evidence and customer acceptance criteria."))
+        db.session.add(delivery)
+        old_status = item.status
+        item.status = "IN_PROGRESS"
+        db.session.add(ServiceRequestEvent(request_id=item.id, actor_type="SYSTEM",
+            visibility="CUSTOMER", message="Your paid service has entered Vanman's delivery queue. The team will update you as work progresses.",
+            old_status=old_status, new_status="IN_PROGRESS"))
+        db.session.add(CustomerNotification(customer_id=item.customer_id, request_id=item.id,
+            event_key="delivery-queued-" + str(item.id), title="Delivery started",
+            message="Your paid service has entered Vanman's delivery queue. The team will update you as work progresses."))
+        started += 1
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        app.logger.exception("Paid delivery queue could not be committed")
+        flash("The delivery queue could not be updated. Refresh the page and check the queue before retrying.", "error")
+        return redirect(url_for("delivery_centre"))
+    if started:
+        audit("Paid service deliveries queued", str(started) + " request(s); no external dispatch or email action triggered")
+    flash(str(started) + " paid request(s) queued. Work still requires the division team and any required approvals.", "success")
+    return redirect(url_for("delivery_centre"))
+
+
+@app.route("/admin/deliveries/<int:delivery_id>/complete", methods=["POST"])
+@admin_required
+def complete_service_delivery(delivery_id):
+    delivery = db.get_or_404(ServiceDelivery, delivery_id)
+    if delivery.status == "COMPLETED":
+        flash("This delivery is already marked completed.", "info")
+        return redirect(url_for("delivery_centre"))
+    notes = request.form.get("delivery_notes", "").strip()
+    if len(notes) < 10 or len(notes) > 3000:
+        flash("Enter at least 10 characters of delivery evidence or completion notes.", "error")
+        return redirect(url_for("delivery_centre"))
+    item = delivery.service_request
+    delivery.delivery_notes = notes
+    delivery.status = "COMPLETED"
+    delivery.completed_at = utcnow()
+    old_status = item.status
+    item.status = "COMPLETED"
+    db.session.add(ServiceRequestEvent(request_id=item.id, actor_type="ADMIN",
+        actor_id=current_user.id, visibility="CUSTOMER",
+        message="Your service has been marked complete. Vanman delivery notes: " + notes[:700],
+        old_status=old_status, new_status="COMPLETED"))
+    db.session.add(CustomerNotification(customer_id=item.customer_id, request_id=item.id,
+        event_key="delivery-completed-" + str(item.id), title="Service completed",
+        message=("Your service has been marked complete. " + notes[:350])[:500]))
+    db.session.commit()
+    audit("Service delivery completed", "Delivery #%s; request %s" % (delivery.id, item.reference_code or item.id))
+    flash("Delivery marked complete and the customer was notified in-app.", "success")
+    return redirect(url_for("delivery_centre"))
 
 
 @app.route("/portal/requests/<int:request_id>/message", methods=["POST"])

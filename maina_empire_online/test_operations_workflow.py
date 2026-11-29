@@ -1,6 +1,6 @@
 import pytest
 
-from app import app, db, User, CustomerAccount, ServiceRequest, CustomerNotification, ServiceRequestEvent
+from app import app, db, User, CustomerAccount, ServiceRequest, CustomerNotification, ServiceRequestEvent, ServiceQuote, ServiceDelivery
 
 
 @pytest.fixture()
@@ -92,3 +92,60 @@ def test_operations_dashboard_and_export_require_admin(operations_client):
     export = client.get("/admin/operations/export")
     assert export.status_code == 200
     assert b"Reference,Customer,Email" in export.data
+
+
+def test_one_button_queues_only_paid_requests_once(operations_client):
+    client, ids = operations_client
+    with app.app_context():
+        paid_request = db.session.get(ServiceRequest, ids["request"])
+        unpaid_request = db.session.get(ServiceRequest, ids["other_request"])
+        paid_request.status = "ACCEPTED"
+        unpaid_request.status = "ACCEPTED"
+        db.session.add_all([
+            ServiceQuote(request_id=paid_request.id, amount_kes=2500, status="PAID"),
+            ServiceQuote(request_id=unpaid_request.id, amount_kes=3000, status="UNPAID"),
+        ])
+        db.session.commit()
+    with client.session_transaction() as session:
+        session["_user_id"] = str(ids["admin"])
+        session["_fresh"] = True
+    first = client.post("/admin/deliveries/start-paid")
+    second = client.post("/admin/deliveries/start-paid")
+    assert first.status_code == 302
+    assert second.status_code == 302
+    with app.app_context():
+        assert ServiceDelivery.query.count() == 1
+        delivery = ServiceDelivery.query.one()
+        assert delivery.request_id == ids["request"]
+        assert delivery.status == "QUEUED"
+        assert db.session.get(ServiceRequest, ids["request"]).status == "IN_PROGRESS"
+        assert db.session.get(ServiceRequest, ids["other_request"]).status == "ACCEPTED"
+
+
+def test_delivery_completion_requires_evidence_and_updates_customer(operations_client):
+    client, ids = operations_client
+    with app.app_context():
+        item = db.session.get(ServiceRequest, ids["request"])
+        item.status = "IN_PROGRESS"
+        delivery = ServiceDelivery(request_id=item.id, division=item.division,
+            status="QUEUED", workflow_summary="Complete agreed work.")
+        db.session.add(delivery)
+        db.session.commit()
+        delivery_id = delivery.id
+    with client.session_transaction() as session:
+        session["_user_id"] = str(ids["admin"])
+        session["_fresh"] = True
+    invalid = client.post("/admin/deliveries/" + str(delivery_id) + "/complete",
+        data={"delivery_notes": "done"})
+    assert invalid.status_code == 302
+    with app.app_context():
+        assert db.session.get(ServiceDelivery, delivery_id).status == "QUEUED"
+    valid = client.post("/admin/deliveries/" + str(delivery_id) + "/complete",
+        data={"delivery_notes": "Customer handover completed and evidence checked."})
+    assert valid.status_code == 302
+    with app.app_context():
+        assert db.session.get(ServiceDelivery, delivery_id).status == "COMPLETED"
+        assert db.session.get(ServiceRequest, ids["request"]).status == "COMPLETED"
+        assert CustomerNotification.query.filter_by(
+            customer_id=ids["customer"], event_key="delivery-completed-" + str(ids["request"])
+        ).one()
