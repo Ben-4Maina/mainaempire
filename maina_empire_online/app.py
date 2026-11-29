@@ -264,7 +264,11 @@ def logout():
 
 @app.route("/")
 def public_home():
-    """Public-facing landing page for visitors and prospective customers."""
+    """Send signed-in users to their workspace; show the public landing page to visitors."""
+    if current_customer():
+        return redirect(url_for("customer_portal"))
+    if current_user.is_authenticated:
+        return redirect(url_for("dashboard"))
     return render_template("index.html")
 
 
@@ -888,7 +892,14 @@ def customer_portal():
         except ValueError as exc:
             flash(str(exc), "error")
     requests = ServiceRequest.query.filter_by(customer_id=account.id).order_by(ServiceRequest.created_at.desc()).all()
-    return render_template("customer_portal.html", customer=account, requests=requests, divisions=divisions)
+    open_requests = ServiceRequest.query.filter_by(customer_id=account.id).filter(
+        ServiceRequest.status.notin_(("COMPLETED", "DECLINED"))).count()
+    completed_requests = ServiceRequest.query.filter_by(customer_id=account.id, status="COMPLETED").count()
+    unread_notifications = CustomerNotification.query.filter_by(
+        customer_id=account.id, is_read=False).count()
+    return render_template("customer_portal.html", customer=account, requests=requests,
+        divisions=divisions, open_requests=open_requests,
+        completed_requests=completed_requests, unread_notifications=unread_notifications)
 
 
 @app.route("/service-requests", methods=["GET", "POST"])
