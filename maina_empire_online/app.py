@@ -1102,8 +1102,7 @@ def delivery_centre():
     deliveries = ServiceDelivery.query.order_by(ServiceDelivery.created_at.desc()).limit(200).all()
     eligible = (ServiceRequest.query.join(ServiceQuote, ServiceQuote.request_id == ServiceRequest.id)
         .filter(ServiceQuote.status == "PAID", ServiceRequest.status.in_(("ACCEPTED", "IN_PROGRESS")))
-        .outerjoin(ServiceDelivery, ServiceDelivery.request_id == ServiceRequest.id)
-        .filter(ServiceDelivery.id.is_(None)).count())
+        .filter(~ServiceRequest.delivery.has()).count())
     return render_template("delivery_centre.html", deliveries=deliveries, eligible=eligible)
 
 
@@ -1113,9 +1112,8 @@ def start_paid_deliveries():
     """Queue up to 50 paid requests once each; this does not dispatch or email externally."""
     candidates = (ServiceRequest.query.join(ServiceQuote, ServiceQuote.request_id == ServiceRequest.id)
         .filter(ServiceQuote.status == "PAID", ServiceRequest.status.in_(("ACCEPTED", "IN_PROGRESS")))
-        .outerjoin(ServiceDelivery, ServiceDelivery.request_id == ServiceRequest.id)
-        .filter(ServiceDelivery.id.is_(None)).order_by(ServiceRequest.created_at.asc())
-        .with_for_update().limit(50).all())
+        .filter(~ServiceRequest.delivery.has()).order_by(ServiceRequest.created_at.asc())
+        .with_for_update(of=ServiceRequest).limit(50).all())
     started = 0
     for item in candidates:
         steps = {
@@ -1125,16 +1123,17 @@ def start_paid_deliveries():
             "Subsidiary Portfolio": "Confirm the named subsidiary, responsible operator, scope, milestones and customer acceptance criteria."
         }
         delivery = ServiceDelivery(request_id=item.id, division=item.division,
-            status="QUEUED", workflow_summary=steps.get(item.division, "Confirm the agreed scope, responsible operator, delivery evidence and customer acceptance criteria."))
+            status="QUEUED", started_by=current_user.id,
+            workflow_summary=steps.get(item.division, "Confirm the agreed scope, responsible operator, delivery evidence and customer acceptance criteria."))
         db.session.add(delivery)
         old_status = item.status
         item.status = "IN_PROGRESS"
         db.session.add(ServiceRequestEvent(request_id=item.id, actor_type="SYSTEM",
             visibility="CUSTOMER", message="Your paid service has entered Vanman's delivery queue. The team will update you as work progresses.",
             old_status=old_status, new_status="IN_PROGRESS"))
-        _notify_service_customer(item, "Delivery started",
-            "Your paid service has entered Vanman's delivery queue. The team will update you as work progresses.",
-            "delivery-queued-" + str(item.id))
+        db.session.add(CustomerNotification(customer_id=item.customer_id, request_id=item.id,
+            event_key="delivery-queued-" + str(item.id), title="Delivery started",
+            message="Your paid service has entered Vanman's delivery queue. The team will update you as work progresses."))
         started += 1
     try:
         db.session.commit()
@@ -1170,10 +1169,9 @@ def complete_service_delivery(delivery_id):
         actor_id=current_user.id, visibility="CUSTOMER",
         message="Your service has been marked complete. Vanman delivery notes: " + notes[:700],
         old_status=old_status, new_status="COMPLETED"))
-    db.session.commit()
-    _notify_service_customer(item, "Service completed",
-        "Your service has been marked complete. " + notes[:350],
-        "delivery-completed-" + str(item.id))
+    db.session.add(CustomerNotification(customer_id=item.customer_id, request_id=item.id,
+        event_key="delivery-completed-" + str(item.id), title="Service completed",
+        message=("Your service has been marked complete. " + notes[:350])[:500]))
     db.session.commit()
     audit("Service delivery completed", "Delivery #%s; request %s" % (delivery.id, item.reference_code or item.id))
     flash("Delivery marked complete and the customer was notified in-app.", "success")
