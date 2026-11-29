@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Owner Control Centre · Maina Empire{% endblock %}
+{% block title %}Owner Control Centre · Vanman{% endblock %}
 {% block heading %}Owner Control Centre{% endblock %}
 {% block content %}
 <div class="pageintro"><div><div class="eyebrow">PRIVATE OWNER VIEW</div><h1>Empire overview</h1><p>One place to monitor recorded activity across divisions, sales, customers, orders, expenses, staff and system connections.</p></div><div><a class="button" href="{{ url_for('owner_control_centre') }}">Refresh overview</a></div></div>
@@ -73,5 +73,5 @@
  {% for a in recent_activity %}<tr><td>{{ a.created_at.strftime("%d %b %Y %H:%M") if a.created_at else "—" }}</td><td>{{ a.user_id or "System" }}</td><td>{{ a.action }}</td><td>{{ a.details }}</td></tr>{% else %}<tr><td colspan="4">No activity recorded.</td></tr>{% endfor %}
  </tbody></table></div>
 </div>
-<p class="tiny">This dashboard displays information already recorded in Maina Empire. It does not monitor private conversations, external bank accounts, staff devices, or unconnected services. Refresh the page to load the latest saved records. Amounts are operational summaries, not audited financial statements.</p>
+<p class="tiny">This dashboard displays information already recorded in Vanman. It does not monitor private conversations, external bank accounts, staff devices, or unconnected services. Refresh the page to load the latest saved records. Amounts are operational summaries, not audited financial statements.</p>
 {% endblock %}
