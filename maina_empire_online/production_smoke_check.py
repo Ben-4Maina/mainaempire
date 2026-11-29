@@ -55,6 +55,7 @@ def main():
         parser.error("Production smoke checks require HTTPS. Use --allow-http only for non-production staging.")
 
     failures = 0
+    passed = 0
     for path, label in CHECKS:
         status, headers, body, error = check_url(args.base_url, path, args.timeout)
         if error or status != 200:
@@ -82,6 +83,7 @@ def main():
                 continue
 
         print("PASS  {} ({})".format(label, path))
+        passed += 1
         if path == "/":
             for header, expected in REQUIRED_HEADERS.items():
                 if headers.get(header) != expected:
