@@ -60,6 +60,12 @@ def _unsubscribe_token(email):
 def _unsubscribe_url(email):
     return url_for("sales_suite.unsubscribe", email=email, token=_unsubscribe_token(email), _external=True)
 
+def _has_specific_research(prospect):
+    notes = (prospect.research_notes or "").strip()
+    generic_discovery_note = "Discovered from OpenStreetMap public business/place data. Verify details manually."
+    notes = notes.replace(generic_discovery_note, "").strip()
+    return len(notes) >= 30
+
 def _gmail_credentials():
     raw = os.environ.get("GMAIL_OAUTH_CLIENT_JSON", "")
     if not raw:
@@ -397,13 +403,14 @@ def prepare_outreach_batch():
                 or not (prospect.consent_evidence or "").strip()
                 or EmailSuppression.query.filter_by(email=email).first()
                 or source.scheme not in ("http", "https") or not source.netloc
-                or len((prospect.research_notes or "").strip()) < 30
+                or not _has_specific_research(prospect)
                 or SalesEmailDraft.query.filter_by(prospect_id=prospect.id, status="DRAFT").first()
                 or EmailEvent.query.filter_by(recipient=email, status="SENT").first()):
             flash("Draft preparation blocked: each prospect needs documented permission, a valid email and research source, specific research notes, and no suppression or previous send. No drafts were created.", "error")
             return redirect(url_for("sales_intelligence"))
         offer = offers.get(prospect.division, "a business needs discussion")
-        greeting = ("Hello " + prospect.contact_name.strip() + ",") if prospect.contact_name.strip() else "Hello,"
+        contact_name = (prospect.contact_name or "").strip()
+        greeting = ("Hello " + contact_name + ",") if contact_name else "Hello,"
         subject = prospect.organization + " - " + prospect.division + " enquiry"
         body = (
             greeting + "\n\n"
@@ -458,7 +465,7 @@ def send_outreach_batch():
                 or not (prospect.consent_evidence or "").strip() or not email
                 or EmailSuppression.query.filter_by(email=email).first()
                 or already_sent or source.scheme not in ("http", "https") or not source.netloc
-                or len(relevance) < 30):
+                or not _has_specific_research(prospect)):
             flash("Batch blocked: every draft must have documented permission, a non-suppressed recipient, a source URL and a specific research/relevance note. Nothing was sent.", "error")
             return redirect(url_for("sales_intelligence"))
         recipients.append(email)
