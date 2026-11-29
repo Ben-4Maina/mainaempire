@@ -9,11 +9,13 @@ from app import app, db
 def production_client():
     app.config.update(TESTING=True, WTF_CSRF_ENABLED=False, SESSION_COOKIE_SECURE=False)
     with app.app_context():
+        db.drop_all()
         db.create_all()
     with app.test_client() as client:
         yield client
     with app.app_context():
         db.session.remove()
+        db.drop_all()
 
 
 def test_health_endpoint_is_lightweight_and_reports_ok(production_client):
@@ -46,7 +48,7 @@ def test_baseline_security_headers_are_present(production_client):
 def test_private_pages_are_not_listed_in_sitemap(production_client):
     response = production_client.get("/sitemap.xml")
     body = response.get_data(as_text=True)
-    assert "sitemap.org/schemas/sitemap/0.9" in body
+    assert "sitemaps.org/schemas/sitemap/0.9" in body
     for private_path in ("/dashboard", "/portal", "/login", "/admin"):
         assert private_path not in body
 
