@@ -169,7 +169,12 @@ def test_customer_registration_preserves_admin_session(client):
         assert account.email_verified is False
 
     # Registration does not clear or replace the administrator's Flask-Login session.
-    assert client.get("/", follow_redirects=False).status_code == 200
+    # Signed-in staff are now intentionally redirected from the public homepage
+    # to their internal dashboard.
+    home_response = client.get("/", follow_redirects=False)
+    assert home_response.status_code == 302
+    assert home_response.headers["Location"].endswith("/dashboard")
+    assert client.get("/dashboard", follow_redirects=False).status_code == 200
     assert client.get("/portal", follow_redirects=False).status_code == 302
 
 
