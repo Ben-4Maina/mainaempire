@@ -310,8 +310,13 @@ def send_approved_email(draft_id):
     if not recipient or EmailSuppression.query.filter_by(email=recipient).first():
         flash("Sending blocked: missing email or recipient is on the suppression list.", "error")
         return redirect(url_for("sales_intelligence"))
-    if EmailEvent.query.filter_by(draft_id=draft.id, status="SENT").first():
-        flash("This draft has already been sent.", "error")
+    if EmailEvent.query.filter_by(draft_id=draft.id, status="SENT").first() or EmailEvent.query.filter_by(recipient=recipient, status="SENT").first():
+        flash("This draft or recipient has already been sent an email.", "error")
+        return redirect(url_for("sales_intelligence"))
+    day_start = utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    daily_attempts = EmailEvent.query.filter(EmailEvent.status.in_(("SENT", "FAILED")), EmailEvent.created_at >= day_start).count()
+    if daily_attempts >= 50:
+        flash("Daily outreach limit reached: no more than 50 message submissions per UTC day.", "error")
         return redirect(url_for("sales_intelligence"))
     try:
         # Atomic claim prevents two simultaneous admin requests from sending one draft twice.
