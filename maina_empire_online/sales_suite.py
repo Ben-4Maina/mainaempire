@@ -368,6 +368,26 @@ def send_approved_email(draft_id):
     return redirect(url_for("sales_intelligence"))
 
 
+@sales_suite.route("/sales-intelligence/draft/<int:draft_id>/edit", methods=["POST"])
+@admin_required
+def edit_outreach_draft(draft_id):
+    draft = db.get_or_404(SalesEmailDraft, draft_id)
+    if draft.status != "DRAFT" or draft.prospect.consent_status != "OPTED_IN":
+        flash("Only pending drafts for permission-verified contacts can be edited.", "error")
+        return redirect(url_for("sales_intelligence"))
+    subject = request.form.get("subject", "").strip()
+    body = request.form.get("body", "").strip()
+    if not subject or len(subject) > 240 or len(body) < 30 or len(body) > 10000:
+        flash("Enter a subject (up to 240 characters) and message body (30–10,000 characters).", "error")
+        return redirect(url_for("sales_intelligence"))
+    draft.subject = subject
+    draft.body = body
+    db.session.commit()
+    audit("B2B outreach draft edited", f"Draft #{draft.id}; not sent")
+    flash("Draft updated. It has not been sent.", "success")
+    return redirect(url_for("sales_intelligence"))
+
+
 @sales_suite.route("/sales-intelligence/draft-batch", methods=["POST"])
 @admin_required
 def prepare_outreach_batch():
@@ -462,7 +482,7 @@ def send_outreach_batch():
         relevance = (prospect.research_notes or "").strip()
         already_sent = EmailEvent.query.filter_by(recipient=email, status="SENT").first() if email else None
         if (draft.status != "DRAFT" or prospect.consent_status != "OPTED_IN"
-                or not (prospect.consent_evidence or "").strip() or not email
+                or not (prospect.consent_evidence or "").strip() or not email or "@" not in email or "." not in email.rsplit("@", 1)[-1]
                 or EmailSuppression.query.filter_by(email=email).first()
                 or already_sent or source.scheme not in ("http", "https") or not source.netloc
                 or not _has_specific_research(prospect)):
