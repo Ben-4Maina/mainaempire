@@ -1,4 +1,4 @@
-# Maina Empire — Unified Control Center
+# Vanman — Unified Control Center
 
 An online-ready Flask business operations platform built by extending the original `monolith_app.py` project.
 
