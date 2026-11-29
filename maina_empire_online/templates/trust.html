@@ -1,40 +1,68 @@
-{% extends "base.html" %}
-{% block title %}Trust & Transparency | Maina Empire{% endblock %}
-{% block content %}
-<section class="public-section">
-  <div class="eyebrow">OUR COMMITMENT</div>
-  <h1>Trust, transparency &amp; accountability</h1>
-  <p>Maina Empire aims to provide clear service information, honest quotations, responsible use of AI and accessible customer support. We confirm the scope and availability of each engagement before work begins.</p>
-  <div class="service-catalogue">
-    <article class="service-group">
-      <h2>Services &amp; pricing</h2>
-      <p>Services are scoped to each customer's requirements. We provide a written quotation covering deliverables, fees, timelines and any third-party costs before a customer accepts an engagement. No fixed price is implied where a quotation has not been issued.</p>
-    </article>
-    <article class="service-group">
-      <h2>Projects &amp; testimonials</h2>
-      <p>We will publish project examples and customer testimonials only when they are genuine and we have permission to share them. This page does not present sample work, projected outcomes or unverified claims as completed customer results.</p>
-    </article>
-    <article class="service-group">
-      <h2>Responsible use of AI</h2>
-      <p>AI-assisted research, analysis and generated content can contain errors. Outputs intended for customer decisions or delivery should be reviewed by a responsible human before they are relied upon. AI-generated material is not a substitute for professional advice where specialist advice is required.</p>
-    </article>
-    <article class="service-group">
-      <h2>Customer support</h2>
-      <p>Customers can submit service enquiries and follow their requests through the customer portal. A submitted enquiry is not a confirmed contract, booking or payment. Response times and delivery commitments are confirmed individually.</p>
-      <p><a href="{{ url_for('portal_register') }}">Create a customer account</a> or <a href="{{ url_for('portal_login') }}">sign in to the customer portal</a>.</p>
-    </article>
-  </div>
-  <section class="public-section">
-    <h2>Contact information</h2>
-    {% if public_email or public_phone or public_location %}
-      {% if public_email %}<p>Email: <a href="mailto:{{ public_email|e }}">{{ public_email }}</a></p>{% endif %}
-      {% if public_phone %}<p>Phone: {{ public_phone }}</p>{% endif %}
-      {% if public_location %}<p>Business location: {{ public_location }}</p>{% endif %}
-    {% else %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Maina Empire's commitments to transparent services, responsible AI, genuine customer evidence and support.">
+  <title>Trust &amp; Transparency | Maina Empire</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="public-shell">
+  <header class="public-nav">
+    <a class="brand" href="{{ url_for('public_home') }}">
+      <img class="brand-logo" src="{{ url_for('static', filename='maina-empire-logo.svg') }}" alt="Maina Empire logo">
+      <span>MAINA EMPIRE<small>BUILDING OPPORTUNITY. DELIVERING EXCELLENCE.</small></span>
+    </a>
+    <nav class="public-navlinks" aria-label="Main navigation">
+      <a href="{{ url_for('public_home') }}">Home</a>
+      <a href="{{ url_for('public_home') }}#services">Services</a>
+      <a href="{{ url_for('privacy_notice') }}">Privacy notice</a>
+      <a class="btn primary" href="{{ url_for('portal_register') }}">Submit an enquiry</a>
+    </nav>
+  </header>
+  <main class="public-section">
+    <div class="eyebrow">OUR COMMITMENT</div>
+    <h1>Trust, transparency &amp; accountability</h1>
+    <p>Maina Empire aims to provide clear service information, honest quotations, responsible use of AI and accessible customer support. We confirm the scope and availability of each engagement before work begins.</p>
+    <div class="service-catalogue">
+      <article class="service-group">
+        <h2>Services &amp; pricing</h2>
+        <p>Services are scoped to each customer's requirements. We provide a written quotation covering deliverables, fees, timelines and any third-party costs before a customer accepts an engagement. No fixed price is implied where a quotation has not been issued.</p>
+      </article>
+      <article class="service-group">
+        <h2>Projects &amp; testimonials</h2>
+        <p>We publish project examples and customer testimonials only when they are genuine and we have permission to share them. This page does not present sample work, projected outcomes or unverified claims as completed customer results.</p>
+      </article>
+      <article class="service-group">
+        <h2>Responsible use of AI</h2>
+        <p>AI-assisted research, analysis and generated content can contain errors. Outputs intended for customer decisions or delivery should be reviewed by a responsible human before they are relied upon. AI-generated material is not a substitute for professional advice where specialist advice is required.</p>
+      </article>
+      <article class="service-group">
+        <h2>Customer support</h2>
+        <p>Customers can submit service enquiries and follow their requests through the customer portal. A submitted enquiry is not a confirmed contract, booking or payment. Response times and delivery commitments are confirmed individually.</p>
+        <p><a href="{{ url_for('portal_register') }}">Create a customer account</a> or <a href="{{ url_for('portal_login') }}">sign in to the customer portal</a>.</p>
+      </article>
+    </div>
+    <section class="public-section">
+      <h2>Contact information</h2>
+      {% if public_email %}
+      <p>Email: <a href="mailto:{{ public_email|e }}">{{ public_email }}</a></p>
+      {% endif %}
+      {% if public_phone %}
+      <p>Phone: {{ public_phone }}</p>
+      {% endif %}
+      {% if public_location %}
+      <p>Business location: {{ public_location }}</p>
+      {% endif %}
+      {% if not public_email and not public_phone and not public_location %}
       <p>Our public email, phone and business-location details have not yet been published here. Please use the customer portal to submit an enquiry.</p>
-    {% endif %}
-  </section>
-  <p class="catalogue-note">Maina Empire will update this page as verified business details, service terms and authorised customer evidence become available.</p>
-  <a class="btn primary" href="{{ url_for('portal_register') }}">Submit a service enquiry</a>
-</section>
-{% endblock %}
+      {% endif %}
+    </section>
+    <p class="catalogue-note">Maina Empire will update this page as verified business details, service terms and authorised customer evidence become available.</p>
+    <a class="btn primary" href="{{ url_for('portal_register') }}">Submit a service enquiry</a>
+  </main>
+  <footer class="public-footer">MAINA EMPIRE · BUILDING OPPORTUNITY. DELIVERING EXCELLENCE. · <a href="{{ url_for('privacy_notice') }}">Privacy notice</a></footer>
+</div>
+</body>
+</html>
