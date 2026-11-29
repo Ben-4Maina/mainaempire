@@ -310,7 +310,8 @@ def send_approved_email(draft_id):
     draft = db.get_or_404(SalesEmailDraft, draft_id)
     prospect = draft.prospect
     recipient = (prospect.email or "").strip().lower()
-    if draft.status != "DRAFT" or prospect.sales_stage != "QUALIFIED" or prospect.consent_status != "OPTED_IN" or not prospect.consent_evidence:
+    if (draft.status != "DRAFT" or prospect.sales_stage != "QUALIFIED" or prospect.consent_status != "OPTED_IN"
+            or not prospect.consent_evidence or not _has_specific_research(prospect)):
         flash("Sending blocked: draft must be pending and documented marketing permission must be active.", "error")
         return redirect(url_for("sales_intelligence"))
     if not recipient or EmailSuppression.query.filter_by(email=recipient).first():
@@ -512,6 +513,10 @@ def send_outreach_batch():
     for draft in drafts:
         prospect = draft.prospect
         recipient = (prospect.email or "").strip().lower()
+        if (prospect.consent_status != "OPTED_IN" or not (prospect.consent_evidence or "").strip()
+                or EmailSuppression.query.filter_by(email=recipient).first()):
+            failed = True
+            break
         try:
             # Claim each draft atomically so concurrent requests cannot send it twice.
             claim = db.session.execute(
