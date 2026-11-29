@@ -60,6 +60,12 @@ def _unsubscribe_token(email):
 def _unsubscribe_url(email):
     return url_for("sales_suite.unsubscribe", email=email, token=_unsubscribe_token(email), _external=True)
 
+def _has_specific_research(prospect):
+    notes = (prospect.research_notes or "").strip()
+    generic_discovery_note = "Discovered from OpenStreetMap public business/place data. Verify details manually."
+    notes = notes.replace(generic_discovery_note, "").strip()
+    return len(notes) >= 30
+
 def _gmail_credentials():
     raw = os.environ.get("GMAIL_OAUTH_CLIENT_JSON", "")
     if not raw:
@@ -304,14 +310,20 @@ def send_approved_email(draft_id):
     draft = db.get_or_404(SalesEmailDraft, draft_id)
     prospect = draft.prospect
     recipient = (prospect.email or "").strip().lower()
-    if draft.status != "DRAFT" or prospect.consent_status != "OPTED_IN" or not prospect.consent_evidence:
+    if (draft.status != "DRAFT" or prospect.sales_stage != "QUALIFIED" or prospect.consent_status != "OPTED_IN"
+            or not prospect.consent_evidence or not _has_specific_research(prospect)):
         flash("Sending blocked: draft must be pending and documented marketing permission must be active.", "error")
         return redirect(url_for("sales_intelligence"))
     if not recipient or EmailSuppression.query.filter_by(email=recipient).first():
         flash("Sending blocked: missing email or recipient is on the suppression list.", "error")
         return redirect(url_for("sales_intelligence"))
-    if EmailEvent.query.filter_by(draft_id=draft.id, status="SENT").first():
-        flash("This draft has already been sent.", "error")
+    if EmailEvent.query.filter_by(draft_id=draft.id, status="SENT").first() or EmailEvent.query.filter_by(recipient=recipient, status="SENT").first():
+        flash("This draft or recipient has already been sent an email.", "error")
+        return redirect(url_for("sales_intelligence"))
+    day_start = utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    daily_attempts = EmailEvent.query.filter(EmailEvent.status.in_(("SENT", "FAILED")), EmailEvent.created_at >= day_start).count()
+    if daily_attempts >= 50:
+        flash("Daily outreach limit reached: no more than 50 message submissions per UTC day.", "error")
         return redirect(url_for("sales_intelligence"))
     try:
         # Atomic claim prevents two simultaneous admin requests from sending one draft twice.
@@ -354,6 +366,201 @@ def send_approved_email(draft_id):
             recipient=recipient, status="FAILED", detail="Gmail API submission failed; see server logs."))
         db.session.commit()
         flash("Gmail could not submit the message. Check the connection and try again.", "error")
+    return redirect(url_for("sales_intelligence"))
+
+
+@sales_suite.route("/sales-intelligence/draft/<int:draft_id>/edit", methods=["POST"])
+@admin_required
+def edit_outreach_draft(draft_id):
+    draft = db.get_or_404(SalesEmailDraft, draft_id)
+    if draft.status != "DRAFT" or draft.prospect.consent_status != "OPTED_IN":
+        flash("Only pending drafts for permission-verified contacts can be edited.", "error")
+        return redirect(url_for("sales_intelligence"))
+    subject = request.form.get("subject", "").strip()
+    body = request.form.get("body", "").strip()
+    if not subject or len(subject) > 240 or len(body) < 30 or len(body) > 10000:
+        flash("Enter a subject (up to 240 characters) and message body (30–10,000 characters).", "error")
+        return redirect(url_for("sales_intelligence"))
+    draft.subject = subject
+    draft.body = body
+    db.session.commit()
+    audit("B2B outreach draft edited", f"Draft #{draft.id}; not sent")
+    flash("Draft updated. It has not been sent.", "success")
+    return redirect(url_for("sales_intelligence"))
+
+
+@sales_suite.route("/sales-intelligence/draft-batch", methods=["POST"])
+@admin_required
+def prepare_outreach_batch():
+    """Prepare up to 50 personalised drafts from researched, permission-verified prospects."""
+    raw_ids = request.form.getlist("prospect_ids")
+    if not raw_ids or len(raw_ids) > 50:
+        flash("Select between 1 and 50 researched prospects.", "error")
+        return redirect(url_for("sales_intelligence"))
+    try:
+        prospect_ids = [int(value) for value in raw_ids]
+    except (TypeError, ValueError):
+        flash("The selected prospect list is invalid.", "error")
+        return redirect(url_for("sales_intelligence"))
+    if len(set(prospect_ids)) != len(prospect_ids):
+        flash("Duplicate prospects were selected.", "error")
+        return redirect(url_for("sales_intelligence"))
+    prospects = SalesProspect.query.filter(SalesProspect.id.in_(prospect_ids)).all()
+    if len(prospects) != len(prospect_ids):
+        flash("One or more selected prospects no longer exist.", "error")
+        return redirect(url_for("sales_intelligence"))
+    offers = {
+        "Maina-AI": "a practical business workflow and automation assessment",
+        "Vanguard Logistics": "a delivery and transport requirements assessment",
+        "Marketing": "a digital marketing needs assessment",
+        "Subsidiary Portfolio": "a discussion about potential business partnerships",
+    }
+    drafts = []
+    for prospect in prospects:
+        email = (prospect.email or "").strip().lower()
+        source = urllib.parse.urlsplit((prospect.source_url or "").strip())
+        if (not email or "@" not in email or "." not in email.rsplit("@", 1)[-1]
+                or prospect.sales_stage != "QUALIFIED"
+                or prospect.consent_status != "OPTED_IN"
+                or not (prospect.consent_evidence or "").strip()
+                or EmailSuppression.query.filter_by(email=email).first()
+                or source.scheme not in ("http", "https") or not source.netloc
+                or not _has_specific_research(prospect)
+                or SalesEmailDraft.query.filter_by(prospect_id=prospect.id, status="DRAFT").first()
+                or EmailEvent.query.filter_by(recipient=email, status="SENT").first()):
+            flash("Draft preparation blocked: each prospect needs documented permission, a valid email and research source, specific research notes, and no suppression or previous send. No drafts were created.", "error")
+            return redirect(url_for("sales_intelligence"))
+        offer = offers.get(prospect.division, "a business needs discussion")
+        contact_name = (prospect.contact_name or "").strip()
+        greeting = ("Hello " + contact_name + ",") if contact_name else "Hello,"
+        subject = prospect.organization + " - " + prospect.division + " enquiry"
+        body = (
+            greeting + "\n\n"
+            + "I am contacting you on behalf of Maina Empire regarding " + offer + ". "
+            + "We have reviewed publicly available business information and would welcome the opportunity to check whether this could be relevant to "
+            + prospect.organization + ".\n\n"
+            + "Would you be open to a short conversation? I can share a brief overview and discuss your requirements before recommending any work.\n\n"
+            + "Regards,\nMaina Empire\nBUILDING OPPORTUNITY. DELIVERING EXCELLENCE.\n\n"
+            + "If you do not wish to receive further marketing messages, use the unsubscribe link included with this email."
+        )
+        drafts.append(SalesEmailDraft(prospect_id=prospect.id, subject=subject, body=body))
+    db.session.add_all(drafts)
+    db.session.commit()
+    audit("B2B outreach drafts prepared", f"{len(drafts)} researched, permission-verified prospects; not sent")
+    flash(f"Prepared {len(drafts)} personalised drafts. Nothing was sent; review each draft before selecting it for a batch.", "success")
+    return redirect(url_for("sales_intelligence"))
+
+
+@sales_suite.route("/sales-intelligence/send-batch", methods=["POST"])
+@admin_required
+def send_outreach_batch():
+    """Send up to 50 individually selected, reviewed, permission-verified drafts."""
+    raw_ids = request.form.getlist("draft_ids")
+    if request.form.get("confirm_batch_send") != "YES":
+        flash("Confirm that you reviewed and intend to send the selected messages.", "error")
+        return redirect(url_for("sales_intelligence"))
+    if not raw_ids or len(raw_ids) > 50:
+        flash("Select between 1 and 50 email drafts per batch.", "error")
+        return redirect(url_for("sales_intelligence"))
+    try:
+        draft_ids = [int(value) for value in raw_ids]
+    except (TypeError, ValueError):
+        flash("The selected draft list is invalid.", "error")
+        return redirect(url_for("sales_intelligence"))
+    if len(set(draft_ids)) != len(draft_ids):
+        flash("Duplicate drafts were selected. Nothing was sent.", "error")
+        return redirect(url_for("sales_intelligence"))
+
+    drafts = SalesEmailDraft.query.filter(SalesEmailDraft.id.in_(draft_ids)).all()
+    if len(drafts) != len(draft_ids):
+        flash("One or more selected drafts no longer exist. Nothing was sent.", "error")
+        return redirect(url_for("sales_intelligence"))
+
+    recipients = []
+    for draft in drafts:
+        prospect = draft.prospect
+        email = (prospect.email or "").strip().lower()
+        source = urllib.parse.urlsplit((prospect.source_url or "").strip())
+        relevance = (prospect.research_notes or "").strip()
+        already_sent = EmailEvent.query.filter_by(recipient=email, status="SENT").first() if email else None
+        if (draft.status != "DRAFT" or prospect.sales_stage != "QUALIFIED" or prospect.consent_status != "OPTED_IN"
+                or not (prospect.consent_evidence or "").strip() or not email or "@" not in email or "." not in email.rsplit("@", 1)[-1]
+                or EmailSuppression.query.filter_by(email=email).first()
+                or already_sent or source.scheme not in ("http", "https") or not source.netloc
+                or not _has_specific_research(prospect)):
+            flash("Batch blocked: every draft must have documented permission, a non-suppressed recipient, a source URL and a specific research/relevance note. Nothing was sent.", "error")
+            return redirect(url_for("sales_intelligence"))
+        recipients.append(email)
+    if len(set(recipients)) != len(recipients):
+        flash("Batch blocked because multiple drafts use the same recipient address.", "error")
+        return redirect(url_for("sales_intelligence"))
+
+    day_start = utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    sent_today = EmailEvent.query.filter(EmailEvent.status.in_(("SENT", "FAILED")), EmailEvent.created_at >= day_start).count()
+    if sent_today + len(drafts) > 50:
+        flash("Daily outreach limit reached: Maina Empire may submit no more than 50 messages per UTC day through this tool.", "error")
+        return redirect(url_for("sales_intelligence"))
+
+    try:
+        service = _gmail_service()
+    except Exception:
+        current_app.logger.exception("Gmail batch connection unavailable")
+        flash("Gmail is not connected or could not be opened. No messages were sent.", "error")
+        return redirect(url_for("sales_intelligence"))
+
+    sent = 0
+    failed = False
+    for draft in drafts:
+        prospect = draft.prospect
+        recipient = (prospect.email or "").strip().lower()
+        if (prospect.consent_status != "OPTED_IN" or not (prospect.consent_evidence or "").strip()
+                or EmailSuppression.query.filter_by(email=recipient).first()):
+            failed = True
+            break
+        try:
+            # Claim each draft atomically so concurrent requests cannot send it twice.
+            claim = db.session.execute(
+                update(SalesEmailDraft)
+                .where(SalesEmailDraft.id == draft.id, SalesEmailDraft.status == "DRAFT")
+                .values(status="SENDING")
+            )
+            if claim.rowcount != 1:
+                db.session.rollback()
+                failed = True
+                break
+            db.session.commit()
+            from email.mime.text import MIMEText
+            message = MIMEText(draft.body + "\n\nUnsubscribe: " + _unsubscribe_url(recipient))
+            message["to"] = recipient
+            message["subject"] = draft.subject
+            encoded = __import__("base64").urlsafe_b64encode(message.as_bytes()).decode()
+            result = service.users().messages().send(userId="me", body={"raw": encoded}).execute()
+            draft.status = "SENT"
+            db.session.add(EmailEvent(prospect_id=prospect.id, draft_id=draft.id,
+                recipient=recipient, provider_id=result.get("id", ""), status="SENT",
+                detail="Accepted by Gmail API; inbox delivery is not guaranteed."))
+            db.session.add(SalesActivity(prospect_id=prospect.id, activity_type="CONTACTED",
+                notes="Reviewed B2B outreach email submitted via Gmail batch."))
+            db.session.commit()
+            sent += 1
+        except Exception:
+            db.session.rollback()
+            current_app.logger.exception("Gmail batch stopped after a message submission error")
+            uncertain = db.session.get(SalesEmailDraft, draft.id)
+            if uncertain and uncertain.status == "SENDING":
+                # Do not retry automatically: Gmail may have accepted a request before a timeout.
+                uncertain.status = "FAILED"
+                db.session.add(EmailEvent(prospect_id=prospect.id, draft_id=draft.id,
+                    recipient=recipient, status="FAILED",
+                    detail="Submission outcome may be uncertain; check Gmail Sent before retrying."))
+                db.session.commit()
+            failed = True
+            break
+    audit("B2B outreach batch processed", f"{sent} submitted; {len(drafts)} selected; stopped={failed}")
+    if failed:
+        flash(f"Batch stopped safely. Gmail accepted {sent} message(s); check Gmail Sent and the prospect log before retrying remaining drafts.", "warning")
+    else:
+        flash(f"Gmail accepted {sent} selected message(s). This confirms API submission, not inbox delivery.", "success")
     return redirect(url_for("sales_intelligence"))
 
 @sales_suite.route("/sales-intelligence/unsubscribe")
