@@ -14,6 +14,16 @@
 <p>AI analysis requires an AI provider URL, model and API key in Render environment settings. Gmail requires Google OAuth client configuration and an encryption key in Render.</p>
 <a class="btn" href="{{ url_for('sales_suite.gmail_connect') }}">Connect Gmail securely</a>
 <p class="footnote">Gmail authorisation is requested only after you click Connect. Sending is a separate, manual admin action and is blocked for unknown or opted-out contacts.</p></section>
+<section class="panel"><div class="panelhead"><h2>Reviewed outreach batch</h2><span class="tag">Maximum 50 per UTC day</span></div>
+<p>Select drafts you have personally reviewed. The system sends only to contacts marked OPTED_IN with recorded permission evidence, a valid research source, a specific relevance note, and no suppression or previous successful send. Publicly listed emails alone are not permission.</p>
+<form method="post" action="{{ url_for('sales_suite.send_outreach_batch') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="tablewrap"><table><thead><tr><th>Select</th><th>Company / recipient</th><th>Subject</th><th>Permission</th></tr></thead><tbody>
+{% for p in prospects %}{% for d in p.email_drafts if d.status == 'DRAFT' %}<tr><td><input type="checkbox" name="draft_ids" value="{{ d.id }}" aria-label="Select draft {{ d.id }}"></td><td><strong>{{ p.organization }}</strong><small>{{ p.email }}</small></td><td>{{ d.subject }}</td><td>{{ p.consent_status }}<small>{{ 'Evidence recorded' if p.consent_evidence else 'No evidence' }}</small></td></tr>{% endfor %}{% endfor %}
+</tbody></table></div>
+<label class="checkrow"><input type="checkbox" name="confirm_batch_send" value="YES" required> I have reviewed every selected email, verified its relevance and permission evidence, and authorise sending.</label>
+<button class="btn primary" type="submit">Send selected reviewed emails</button>
+</form>
+<p class="footnote">Hard limit: 50 successful or attempted submissions per UTC day through this batch tool. A failed/uncertain submission stops the batch to avoid accidental duplicates. Check Gmail Sent before retrying.</p></section>
 <section class="panel formpanel"><div class="panelhead"><h2>Add a researched business</h2><span class="tag">All four divisions</span></div>
 <form method="post" class="formgrid"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <label>Business / organisation name<input name="organization" required maxlength="180"></label>
