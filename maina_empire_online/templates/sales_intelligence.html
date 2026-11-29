@@ -14,6 +14,14 @@
 <p>AI analysis requires an AI provider URL, model and API key in Render environment settings. Gmail requires Google OAuth client configuration and an encryption key in Render.</p>
 <a class="btn" href="{{ url_for('sales_suite.gmail_connect') }}">Connect Gmail securely</a>
 <p class="footnote">Gmail authorisation is requested only after you click Connect. Sending is a separate, manual admin action and is blocked for unknown or opted-out contacts.</p></section>
+<section class="panel"><div class="panelhead"><h2>Prepare targeted outreach</h2><span class="tag">Up to 50 prospects</span></div>
+<p>Select researched businesses that have a verified business email and documented permission to receive marketing. AI research or a public listing does not create permission. The system prepares drafts only; it does not send them at this stage.</p>
+<form method="post" action="{{ url_for('sales_suite.prepare_outreach_batch') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="tablewrap"><table><thead><tr><th>Select</th><th>Business / division</th><th>Business email</th><th>Permission</th><th>Research notes</th></tr></thead><tbody>
+{% for p in prospects if p.email and p.consent_status == 'OPTED_IN' %}<tr><td><input type="checkbox" name="prospect_ids" value="{{ p.id }}" aria-label="Select {{ p.organization }}"></td><td><strong>{{ p.organization }}</strong><small>{{ p.division }} · {{ p.location }}</small></td><td>{{ p.email }}</td><td>{{ p.consent_status }}<small>{{ 'Evidence recorded' if p.consent_evidence else 'Evidence missing' }}</small></td><td>{{ (p.research_notes or '')[:180] }}</td></tr>{% endfor %}
+</tbody></table></div>
+<button class="btn" type="submit">Prepare selected email drafts</button>
+</form></section>
 <section class="panel"><div class="panelhead"><h2>Reviewed outreach batch</h2><span class="tag">Maximum 50 per UTC day</span></div>
 <p>Select drafts you have personally reviewed. The system sends only to contacts marked OPTED_IN with recorded permission evidence, a valid research source, a specific relevance note, and no suppression or previous successful send. Publicly listed emails alone are not permission.</p>
 <form method="post" action="{{ url_for('sales_suite.send_outreach_batch') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
