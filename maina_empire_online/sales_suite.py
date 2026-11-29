@@ -310,7 +310,7 @@ def send_approved_email(draft_id):
     draft = db.get_or_404(SalesEmailDraft, draft_id)
     prospect = draft.prospect
     recipient = (prospect.email or "").strip().lower()
-    if draft.status != "DRAFT" or prospect.consent_status != "OPTED_IN" or not prospect.consent_evidence:
+    if draft.status != "DRAFT" or prospect.sales_stage != "QUALIFIED" or prospect.consent_status != "OPTED_IN" or not prospect.consent_evidence:
         flash("Sending blocked: draft must be pending and documented marketing permission must be active.", "error")
         return redirect(url_for("sales_intelligence"))
     if not recipient or EmailSuppression.query.filter_by(email=recipient).first():
@@ -419,6 +419,7 @@ def prepare_outreach_batch():
         email = (prospect.email or "").strip().lower()
         source = urllib.parse.urlsplit((prospect.source_url or "").strip())
         if (not email or "@" not in email or "." not in email.rsplit("@", 1)[-1]
+                or prospect.sales_stage != "QUALIFIED"
                 or prospect.consent_status != "OPTED_IN"
                 or not (prospect.consent_evidence or "").strip()
                 or EmailSuppression.query.filter_by(email=email).first()
@@ -481,7 +482,7 @@ def send_outreach_batch():
         source = urllib.parse.urlsplit((prospect.source_url or "").strip())
         relevance = (prospect.research_notes or "").strip()
         already_sent = EmailEvent.query.filter_by(recipient=email, status="SENT").first() if email else None
-        if (draft.status != "DRAFT" or prospect.consent_status != "OPTED_IN"
+        if (draft.status != "DRAFT" or prospect.sales_stage != "QUALIFIED" or prospect.consent_status != "OPTED_IN"
                 or not (prospect.consent_evidence or "").strip() or not email or "@" not in email or "." not in email.rsplit("@", 1)[-1]
                 or EmailSuppression.query.filter_by(email=email).first()
                 or already_sent or source.scheme not in ("http", "https") or not source.netloc
