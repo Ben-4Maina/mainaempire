@@ -3,7 +3,7 @@ services:
     name: maina-empire-control-center
     runtime: python
     buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn app:app
+    startCommand: gunicorn --config gunicorn.conf.py app:app
     envVars:
       - key: SECRET_KEY
         generateValue: true
