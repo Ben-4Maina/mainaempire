@@ -497,7 +497,7 @@ def send_outreach_batch():
                 break
             db.session.commit()
             from email.mime.text import MIMEText
-            message = MIMEText(draft.body + "\\n\\nUnsubscribe: " + _unsubscribe_url(recipient))
+            message = MIMEText(draft.body + "\n\nUnsubscribe: " + _unsubscribe_url(recipient))
             message["to"] = recipient
             message["subject"] = draft.subject
             encoded = __import__("base64").urlsafe_b64encode(message.as_bytes()).decode()
