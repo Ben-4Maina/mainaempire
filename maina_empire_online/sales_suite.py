@@ -51,6 +51,15 @@ class GmailConnection(db.Model):
 STAGES = ("NEW", "RESEARCHED", "QUALIFIED", "CONTACTED", "REPLIED", "MEETING", "PROPOSAL", "WON", "LOST")
 ACTIVITIES = ("NOTE", "CONTACTED", "REPLY", "MEETING", "PROPOSAL", "WON", "LOST")
 
+def _ai_request_timeout_seconds():
+    """Return a bounded Gemini request timeout below the Gunicorn worker timeout."""
+    try:
+        configured = int(os.environ.get("AI_REQUEST_TIMEOUT_SECONDS", "45"))
+    except (TypeError, ValueError):
+        configured = 45
+    return min(max(configured, 10), 60)
+
+
 def _secret():
     return os.environ.get("SALES_UNSUBSCRIBE_SECRET") or app.config.get("SECRET_KEY", "")
 
@@ -189,11 +198,19 @@ def analyse_prospect(prospect_id):
                                         {"role": "user", "content": prompt}]}).encode()
         req = urllib.request.Request(endpoint + "/chat/completions", data=body,
              headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
-        # Gemini can temporarily return 503 during capacity spikes. Retry only
-        # transient provider responses, with bounded exponential backoff.
+        # Gemini responses can take longer than a short interactive API call.
+        # Keep the timeout configurable but bounded below the 120-second worker
+        # timeout so the application can return a controlled error.
+        request_timeout = _ai_request_timeout_seconds()
+        current_app.logger.info(
+            "Starting Gemini prospect analysis with request timeout %s seconds",
+            request_timeout,
+        )
+        # Retry transient provider HTTP responses only; do not multiply long
+        # socket timeouts and risk exhausting the web worker.
         for attempt in range(4):
             try:
-                with urllib.request.urlopen(req, timeout=20) as response:
+                with urllib.request.urlopen(req, timeout=request_timeout) as response:
                     result = json.loads(response.read(500_000).decode())
                 break
             except urllib.error.HTTPError as retry_error:
