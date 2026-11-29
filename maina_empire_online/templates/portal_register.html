@@ -1,6 +1,6 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Create customer account | Maina Empire</title><link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head>
-<body><main class="authcard"><h1>MAINA EMPIRE</h1><h2>Create your customer account</h2><p>Register to request services and follow your requests.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Create customer account | Vanman</title><link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head>
+<body><main class="authcard"><h1>VANMAN</h1><h2>Create your customer account</h2><p>Register to request services and follow your requests.</p>
 {% for category, message in get_flashed_messages(with_categories=true) %}<p class="{{ category }}">{{ message }}</p>{% endfor %}
 <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <label>Full name</label><input name="name" required maxlength="160" autocomplete="name">
