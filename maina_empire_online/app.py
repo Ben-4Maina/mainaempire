@@ -260,6 +260,16 @@ def public_home():
     return render_template("index.html")
 
 
+@app.route("/trust")
+def trust_transparency():
+    """Public trust, service-scope and customer-support information."""
+    return render_template(
+        "trust.html",
+        public_email=os.environ.get("PUBLIC_CONTACT_EMAIL", "").strip(),
+        public_phone=os.environ.get("PUBLIC_CONTACT_PHONE", "").strip(),
+        public_location=os.environ.get("PUBLIC_BUSINESS_LOCATION", "").strip(),
+    )
+
 @app.route("/privacy")
 def privacy_notice():
     """Public summary of customer information handling and privacy rights."""
