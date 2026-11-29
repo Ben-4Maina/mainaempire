@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from app import app, db
+from app import app, db, User
 
 
 @pytest.fixture()
@@ -61,8 +61,16 @@ def test_robots_disallows_private_workspace_routes(production_client):
 
 
 def test_authenticated_responses_are_not_cacheable(production_client):
+    with app.app_context():
+        admin = User(username="cache-test-admin", role="admin")
+        admin.set_password("CacheTestPassword123!")
+        db.session.add(admin)
+        db.session.commit()
+        admin_id = admin.id
     with production_client.session_transaction() as session:
-        session["customer_account_id"] = 987654
-    response = production_client.get("/")
+        session["_user_id"] = str(admin_id)
+        session["_fresh"] = True
+    response = production_client.get("/dashboard")
+    assert response.status_code == 200
     assert response.headers.get("Cache-Control") == "private, no-store"
     assert response.headers.get("Pragma") == "no-cache"
