@@ -215,7 +215,9 @@ def load_user(user_id):
 def inject_globals():
     owner_name = os.environ.get("OWNER_USERNAME", "").strip().casefold()
     is_owner = bool(owner_name and current_user.is_authenticated and current_user.username.casefold() == owner_name and current_user.role == "admin")
-    return {"csrf_token": generate_csrf, "now": utcnow, "is_owner": is_owner}
+    public_contact_email = os.environ.get("PUBLIC_CONTACT_EMAIL", "vanmanltd052@gmail.com").strip() or "vanmanltd052@gmail.com"
+    return {"csrf_token": generate_csrf, "now": utcnow, "is_owner": is_owner,
+            "public_contact_email": public_contact_email}
 
 @app.route("/setup", methods=["GET", "POST"])
 def setup():
@@ -277,7 +279,7 @@ def trust_transparency():
     """Public trust, service-scope and customer-support information."""
     return render_template(
         "trust.html",
-        public_email=os.environ.get("PUBLIC_CONTACT_EMAIL", "").strip(),
+        public_email=os.environ.get("PUBLIC_CONTACT_EMAIL", "vanmanltd052@gmail.com").strip() or "vanmanltd052@gmail.com",
         public_phone=os.environ.get("PUBLIC_CONTACT_PHONE", "").strip(),
         public_location=os.environ.get("PUBLIC_BUSINESS_LOCATION", "").strip(),
     )
