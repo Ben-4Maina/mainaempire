@@ -45,5 +45,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           pip install pytest
+      - name: Compile production smoke-test script
+        run: python -m py_compile scripts/vanman_live_smoke.py
       - name: Run customer portal tests
         run: pytest -q
