@@ -237,6 +237,7 @@ def setup():
             return redirect(url_for("dashboard"))
     return render_template("setup.html")
 
+@app.route("/admin", methods=["GET", "POST"])
 @app.route("/login", methods=["GET","POST"])
 def login():
     if current_user.is_authenticated: return redirect(url_for("dashboard"))
