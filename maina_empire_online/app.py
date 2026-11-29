@@ -231,6 +231,12 @@ def setup():
             return redirect(url_for("dashboard"))
     return render_template("setup.html")
 
+@app.route("/admin/login", methods=["GET", "POST"])
+def admin_login():
+    """Dedicated administrator sign-in URL, separate from the public homepage."""
+    return login()
+
+
 @app.route("/login", methods=["GET","POST"])
 def login():
     if current_user.is_authenticated: return redirect(url_for("dashboard"))
@@ -256,7 +262,11 @@ def logout():
 
 @app.route("/")
 def public_home():
-    """Public-facing landing page for visitors and prospective customers."""
+    """Send signed-in users to their own workspace; show marketing page to visitors."""
+    if current_customer():
+        return redirect(url_for("customer_portal"))
+    if current_user.is_authenticated:
+        return redirect(url_for("dashboard"))
     return render_template("index.html")
 
 
@@ -511,7 +521,7 @@ def export_csv():
     return response
 
 @app.route("/health")
-def health(): return jsonify({"status":"ok","service":"Maina Empire Unified Control Center"})
+def health(): return jsonify({"status":"ok","service":"Vanman Unified Control Center"})
 
 @app.route("/api/v1/usage", methods=["GET"])
 def api_usage():
@@ -689,8 +699,8 @@ def portal_register():
             token = _customer_token_serializer().dumps({"account_id": account.id, "email": account.email})
             verify_url = _customer_account_email_link("customer_verify_email", account, token)
             try:
-                _send_customer_account_email(account.email, "Verify your Maina Empire account",
-                    "Welcome to Maina Empire. Verify your email address using this link (valid for 24 hours):\n\n" + verify_url +
+                _send_customer_account_email(account.email, "Verify your Vanman account",
+                    "Welcome to Vanman. Verify your email address using this link (valid for 24 hours):\n\n" + verify_url +
                     "\n\nIf you did not create this account, you can ignore this message.")
                 flash("Account created. Check your email for a verification link before signing in.", "success")
             except Exception:
@@ -732,7 +742,7 @@ def portal_resend_verification():
             token = _customer_token_serializer().dumps({"account_id": account.id, "email": account.email})
             verify_url = _customer_account_email_link("customer_verify_email", account, token)
             try:
-                _send_customer_account_email(account.email, "Verify your Maina Empire account",
+                _send_customer_account_email(account.email, "Verify your Vanman account",
                     "Use this link to verify your email address (valid for 24 hours):\n\n" + verify_url)
             except Exception:
                 app.logger.exception("Customer verification resend failed")
@@ -754,7 +764,7 @@ def portal_forgot_password():
             })
             reset_url = _customer_account_email_link("portal_reset_password", account, token)
             try:
-                _send_customer_account_email(account.email, "Reset your Maina Empire password",
+                _send_customer_account_email(account.email, "Reset your Vanman password",
                     "Use this link to reset your password (valid for 1 hour). If you did not request this, ignore this email:\n\n" + reset_url)
             except Exception:
                 app.logger.exception("Customer password reset email delivery failed")
@@ -856,7 +866,7 @@ def customer_portal():
         try:
             budget = money(request.form.get("budget_kes") or "0")
             if division not in divisions:
-                raise ValueError("Choose a valid Maina Empire division.")
+                raise ValueError("Choose a valid Vanman division.")
             if len(service) < 2 or len(description) < 10:
                 raise ValueError("Enter a service name and a description of at least 10 characters.")
             item = ServiceRequest(customer_id=account.id, division=division,
@@ -880,7 +890,14 @@ def customer_portal():
         except ValueError as exc:
             flash(str(exc), "error")
     requests = ServiceRequest.query.filter_by(customer_id=account.id).order_by(ServiceRequest.created_at.desc()).all()
-    return render_template("customer_portal.html", customer=account, requests=requests, divisions=divisions)
+    open_requests = ServiceRequest.query.filter_by(customer_id=account.id).filter(
+        ServiceRequest.status.notin_(("COMPLETED", "DECLINED"))).count()
+    completed_requests = ServiceRequest.query.filter_by(customer_id=account.id, status="COMPLETED").count()
+    unread_notifications = CustomerNotification.query.filter_by(
+        customer_id=account.id, is_read=False).count()
+    return render_template("customer_portal.html", customer=account, requests=requests,
+        divisions=divisions, open_requests=open_requests,
+        completed_requests=completed_requests, unread_notifications=unread_notifications)
 
 
 @app.route("/service-requests", methods=["GET", "POST"])
@@ -950,7 +967,7 @@ def _notify_service_customer(item, title, message, event_key):
     db.session.flush()
     try:
         _send_customer_account_email(item.customer.email,
-            "Maina Empire: " + title, message + "\n\nRequest reference: " + (item.reference_code or ("#" + str(item.id))))
+            "Vanman: " + title, message + "\n\nRequest reference: " + (item.reference_code or ("#" + str(item.id))))
     except Exception:
         app.logger.warning("Customer operations email could not be delivered for request %s", item.id)
     return notice
@@ -1012,7 +1029,7 @@ def operations_update_request(request_id):
     old_status = item.status
     division = request.form.get("division", item.division).strip()
     if division not in ("Maina-AI", "Vanguard Logistics", "Marketing", "Subsidiary Portfolio"):
-        flash("Choose a valid Maina Empire division.", "error")
+        flash("Choose a valid Vanman division.", "error")
         return redirect(url_for("operations_dashboard"))
     item.division = division
     if new_status == "ACCEPTED":
@@ -1244,7 +1261,7 @@ def pay_service_request(request_id):
         payload = {'BusinessShortCode': shortcode, 'Password': password, 'Timestamp': stamp, 'TransactionType': 'CustomerPayBillOnline',
             'Amount': int(quote.amount_kes), 'PartyA': phone, 'PartyB': shortcode, 'PhoneNumber': phone,
             'CallBackURL': url_for('mpesa_callback', _external=True), 'AccountReference': 'ME-SR-' + str(item.id),
-            'TransactionDesc': 'Maina Empire service request ' + str(item.id)}
+            'TransactionDesc': 'Vanman service request ' + str(item.id)}
         result = _mpesa_call(base + '/mpesa/stkpush/v1/processrequest', payload, token=token)
         checkout_id = result.get('CheckoutRequestID')
         if result.get('ResponseCode') != '0' or not checkout_id:
@@ -1424,11 +1441,11 @@ def create_sales_email_draft(prospect_id):
     subject = prospect.organization + " - " + prospect.division + " enquiry"
     body = (
         greeting + "\n\n"
-        + "I am contacting you on behalf of Maina Empire regarding " + offer + ". "
+        + "I am contacting you on behalf of Vanman regarding " + offer + ". "
         + "We are learning about your organisation needs before suggesting any service.\n\n"
         + "Would you be open to a short conversation about whether this could be relevant to "
         + prospect.organization + "? I can share a brief overview if you are interested.\n\n"
-        + "Regards,\nMaina Empire\nBUILDING OPPORTUNITY. DELIVERING EXCELLENCE.\n\n"
+        + "Regards,\nVanman\nBUILDING OPPORTUNITY. DELIVERING EXCELLENCE.\n\n"
         + "If you do not wish to receive further marketing messages, reply STOP."
     )
     db.session.add(SalesEmailDraft(prospect_id=prospect.id, subject=subject, body=body))
