@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Service delivery | Vanman{% endblock %}
+{% block heading %}Service delivery centre{% endblock %}
+{% block content %}
+<div class="pagehead"><div><h1>One-button service delivery</h1><p>Queue verified-paid customer requests for fulfilment across all Vanman divisions.</p></div></div>
+<div class="stats-grid">
+  <div class="stat-card"><span>Eligible paid requests</span><strong>{{ eligible }}</strong></div>
+  <div class="stat-card"><span>Delivery records shown</span><strong>{{ deliveries|length }}</strong></div>
+  <div class="stat-card"><span>Queued</span><strong>{{ deliveries|selectattr('status','equalto','QUEUED')|list|length }}</strong></div>
+  <div class="stat-card"><span>Completed</span><strong>{{ deliveries|selectattr('status','equalto','COMPLETED')|list|length }}</strong></div>
+</div>
+<section class="panel">
+  <h2>Start all eligible deliveries</h2>
+  <p>Only requests with a PAID quote are eligible. Each request is queued once, up to 50 per click, and the customer receives an in-app update.</p>
+  <form method="post" action="{{ url_for('start_paid_deliveries') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn primary" type="submit" {% if eligible == 0 %}disabled{% endif %}>Start delivery for {{ eligible }} eligible request(s)</button>
+  </form>
+  <p class="tiny">This creates and tracks delivery work; it does not automatically produce creative work, send emails, publish campaigns, collect payments, or dispatch physical cargo. Those actions need the relevant integrations, operators and approvals.</p>
+</section>
+<section class="panel">
+  <h2>Delivery queue and history</h2>
+  {% for delivery in deliveries %}
+  <article class="request-card">
+    <h3>{{ delivery.service_request.reference_code or ('#' ~ delivery.request_id) }} — {{ delivery.service_request.service }}</h3>
+    <p><strong>{{ delivery.service_request.customer.name }}</strong> · {{ delivery.division }}</p>
+    <p>Status: <strong>{{ delivery.status.replace('_',' ') }}</strong> · Queued {{ delivery.created_at.strftime('%d %b %Y %H:%M') }}</p>
+    <p>{{ delivery.workflow_summary }}</p>
+    {% if delivery.status != 'COMPLETED' %}
+    <form method="post" action="{{ url_for('complete_service_delivery', delivery_id=delivery.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Completion evidence / customer handover notes</label>
+      <textarea name="delivery_notes" rows="3" maxlength="3000" minlength="10" required placeholder="Describe the work delivered, evidence checked and customer handover."></textarea>
+      <button type="submit">Record completion</button>
+    </form>
+    {% else %}
+    <p><strong>Completed:</strong> {{ delivery.completed_at.strftime('%d %b %Y %H:%M') if delivery.completed_at else 'Recorded' }}</p>
+    <p>{{ delivery.delivery_notes }}</p>
+    {% endif %}
+  </article>
+  {% else %}
+  <p>No delivery records yet. Paid customer requests will appear after you start the delivery queue.</p>
+  {% endfor %}
+</section>
+{% endblock %}
