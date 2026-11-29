@@ -28,6 +28,10 @@ An online-ready Flask business operations platform built by extending the origin
 6. SQLite is suitable for local testing. Use the attached PostgreSQL database configuration for hosted deployment. Configure backups and retention before real business use.
 7. The first account created at `/setup` is an administrator. Do not expose the app publicly until a strong `SECRET_KEY`, HTTPS, PostgreSQL, backup policy and administrator credentials are configured.
 
+## Official business contact
+
+The public Vanman contact email is `vanmanltd052@gmail.com`. The application uses this as its default public contact address across the website, trust page and privacy contact details. Set `PUBLIC_CONTACT_EMAIL` in the deployment environment only if the official address changes. This published address does not by itself configure Gmail OAuth or the account used to send automated messages.
+
 ## Run locally (Windows)
 
 1. Install Python 3.11 or newer.
