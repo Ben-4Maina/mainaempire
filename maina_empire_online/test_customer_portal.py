@@ -411,7 +411,7 @@ def test_configured_owner_can_open_owner_control_centre(client, monkeypatch):
 def test_public_homepage_is_accessible_without_login(client):
     response = client.get("/")
     assert response.status_code == 200
-    assert b"MAINA EMPIRE" in response.data
+    assert b"VANMAN" in response.data
     assert b"Vanguard Logistics" in response.data
     assert b"Create a customer account" in response.data
 
@@ -490,3 +490,31 @@ def test_authenticated_pages_are_not_cached(client):
     response = client.get("/dashboard")
     assert response.status_code == 200
     assert response.headers["Cache-Control"] == "private, no-store"
+
+
+
+def test_public_homepage_uses_separate_admin_entry_link(client):
+    response = client.get("/")
+    assert response.status_code == 200
+    assert b"/admin/login" in response.data
+    assert b'href="/login"' not in response.data
+    assert b"Staff / Admin" not in response.data
+
+
+def test_dedicated_admin_login_route_shows_staff_sign_in(client):
+    response = client.get("/admin/login")
+    assert response.status_code == 200
+    assert b"VANMAN" in response.data
+    assert b'name="username"' in response.data
+
+
+def test_signed_in_customer_visiting_homepage_is_sent_to_customer_workspace(client):
+    register(client)
+    response = client.get("/", follow_redirects=False)
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/portal")
+    page = client.get("/portal")
+    assert page.status_code == 200
+    assert b"VANMAN CUSTOMER WORKSPACE" in page.data
+    assert b"All requests" in page.data
+    assert b"Request a service" in page.data
