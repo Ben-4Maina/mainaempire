@@ -239,6 +239,7 @@ def setup():
 
 @app.route("/admin", methods=["GET", "POST"])
 @app.route("/login", methods=["GET","POST"])
+@limiter.limit("5 per minute", methods=["POST"])
 def login():
     if current_user.is_authenticated: return redirect(url_for("dashboard"))
     if request.method == "POST":
