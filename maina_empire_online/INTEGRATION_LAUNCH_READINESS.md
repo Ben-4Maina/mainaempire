@@ -54,3 +54,12 @@ production credentials.
 
 The report is a configuration aid, not a substitute for live provider tests,
 security review, backups, monitoring, or legal/privacy compliance review.
+
+
+## Gemini request timeout
+
+The prospect-analysis request timeout defaults to 45 seconds. Operators may set
+`AI_REQUEST_TIMEOUT_SECONDS` in Render to an integer from 10 to 60 seconds;
+values outside that range are clamped. The limit remains below the Gunicorn
+worker timeout. This setting cannot fix provider-side outages, exhausted quota,
+invalid credentials, or network connectivity problems.
