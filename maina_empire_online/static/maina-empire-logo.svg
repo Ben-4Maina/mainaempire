@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-labelledby="title desc">
-<title id="title">Maina Empire emblem</title><desc id="desc">Blue and cyan shield with a globe, rising arrows and circuit traces.</desc>
+<title id="title">Vanman emblem</title><desc id="desc">Blue and cyan shield with a globe, rising arrows and circuit traces.</desc>
 <defs><linearGradient id="g" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#315bff"/><stop offset=".55" stop-color="#00b9f0"/><stop offset="1" stop-color="#72f5ff"/></linearGradient></defs>
 <path d="M120 12 213 49v65c0 58-38 95-93 114-55-19-93-56-93-114V49z" fill="#061a46" stroke="url(#g)" stroke-width="9" stroke-linejoin="round"/>
 <circle cx="112" cy="88" r="43" fill="none" stroke="url(#g)" stroke-width="6"/>

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}AI Sales Research | Maina Empire{% endblock %}
+{% block title %}AI Sales Research | Vanman{% endblock %}
 {% block heading %}AI sales research{% endblock %}
 {% block content %}
 <div class="pageintro"><div><div class="eyebrow">MAINA-AI / SALES INTELLIGENCE</div><h1>Prospect research centre</h1><p>Research businesses, record contact permissions and prepare personalised email drafts.</p></div><span class="tag">{{ prospects|length }} / 500 research records</span></div>
@@ -8,7 +8,7 @@
 <p>Searches public business/place listings by town. It does not collect personal emails or establish marketing permission. Every result is saved as UNKNOWN.</p>
 <form method="post" action="{{ url_for('sales_suite.discover_businesses') }}" class="formgrid"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <label>Town / area<input name="town" required maxlength="100" placeholder="Nakuru"></label>
-<label>Empire division<select name="division" required>{% for division in divisions %}<option value="{{ division }}">{{ division }}</option>{% endfor %}</select></label>
+<label>Vanman division<select name="division" required>{% for division in divisions %}<option value="{{ division }}">{{ division }}</option>{% endfor %}</select></label>
 <div><button class="btn" type="submit">Discover public businesses</button></div></form></section>
 <section class="panel"><div class="panelhead"><h2>AI and Gmail connections</h2></div>
 <p>AI analysis requires an AI provider URL, model and API key in Render environment settings. Gmail requires Google OAuth client configuration and an encryption key in Render.</p>

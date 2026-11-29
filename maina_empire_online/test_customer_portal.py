@@ -169,7 +169,12 @@ def test_customer_registration_preserves_admin_session(client):
         assert account.email_verified is False
 
     # Registration does not clear or replace the administrator's Flask-Login session.
-    assert client.get("/", follow_redirects=False).status_code == 200
+    # Signed-in staff are now intentionally redirected from the public homepage
+    # to their internal dashboard.
+    home_response = client.get("/", follow_redirects=False)
+    assert home_response.status_code == 302
+    assert home_response.headers["Location"].endswith("/dashboard")
+    assert client.get("/dashboard", follow_redirects=False).status_code == 200
     assert client.get("/portal", follow_redirects=False).status_code == 302
 
 
@@ -411,7 +416,7 @@ def test_configured_owner_can_open_owner_control_centre(client, monkeypatch):
 def test_public_homepage_is_accessible_without_login(client):
     response = client.get("/")
     assert response.status_code == 200
-    assert b"MAINA EMPIRE" in response.data
+    assert b"VANMAN" in response.data
     assert b"Vanguard Logistics" in response.data
     assert b"Create a customer account" in response.data
 
@@ -490,3 +495,23 @@ def test_authenticated_pages_are_not_cached(client):
     response = client.get("/dashboard")
     assert response.status_code == 200
     assert response.headers["Cache-Control"] == "private, no-store"
+
+
+
+def test_homepage_has_no_admin_button_in_main_navigation_and_links_to_separate_admin_url(client):
+    response = client.get("/")
+    assert response.status_code == 200
+    assert b"Staff / Admin" not in response.data
+    assert b'href="/admin"' in response.data
+
+
+def test_signed_in_customer_visiting_public_homepage_sees_customer_workspace(client):
+    register(client)
+    response = client.get("/", follow_redirects=False)
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/portal")
+    page = client.get("/portal")
+    assert page.status_code == 200
+    assert b"VANMAN CUSTOMER WORKSPACE" in page.data
+    assert b"All requests" in page.data
+    assert b"Request a service" in page.data

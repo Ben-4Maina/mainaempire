@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Explore Maina Empire services across AI and business automation, logistics, marketing, and business development.">
-  <title>Maina Empire | Building Opportunity. Delivering Excellence.</title>
+  <meta name="description" content="Explore Vanman services across AI and business automation, logistics, marketing, and business development.">
+  <title>Vanman | Building Opportunity. Delivering Excellence.</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <style>
     .service-catalogue { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:1.25rem; margin-top:1.5rem; }
@@ -19,15 +19,14 @@
 <div class="public-shell">
   <header class="public-nav">
     <a class="brand" href="{{ url_for('public_home') }}">
-      <img class="brand-logo" src="{{ url_for('static', filename='maina-empire-logo.svg') }}" alt="Maina Empire logo">
-      <span>MAINA EMPIRE<small>BUILDING OPPORTUNITY. DELIVERING EXCELLENCE.</small></span>
+      <img class="brand-logo" src="{{ url_for('static', filename='maina-empire-logo.svg') }}" alt="Vanman logo">
+      <span>VANMAN<small>BUILDING OPPORTUNITY. DELIVERING EXCELLENCE.</small></span>
     </a>
     <nav class="public-navlinks" aria-label="Main navigation">
       <a href="#divisions">Our divisions</a>
       <a href="{{ url_for('trust_transparency') }}">Trust &amp; transparency</a>
       <a href="#services">All services</a>
       <a href="{{ url_for('portal_login') }}">Customer login</a>
-      <a class="btn secondary" href="{{ url_for('login') }}">Staff / Admin</a>
       <a class="btn primary" href="{{ url_for('portal_register') }}">Create a customer account</a>
     </nav>
   </header>
@@ -35,9 +34,9 @@
   <main>
     <section class="public-hero">
       <div>
-        <div class="eyebrow">WELCOME TO MAINA EMPIRE</div>
+        <div class="eyebrow">WELCOME TO VANMAN</div>
         <h1>Building opportunity. Delivering excellence.</h1>
-        <p>Maina Empire brings together practical business services across automation, logistics, marketing and a growing portfolio of ventures. Explore our divisions and tell us what your organisation needs.</p>
+        <p>Vanman brings together practical business services across automation, logistics, marketing and a growing portfolio of ventures. Explore our divisions and tell us what your organisation needs.</p>
         <div class="public-actions">
           <a class="btn primary" href="{{ url_for('portal_register') }}">Create a customer account</a>
           <a class="btn secondary" href="#services">Explore all services</a>
@@ -45,7 +44,7 @@
       </div>
       <aside class="public-card">
         <div class="eyebrow">HOW TO GET STARTED</div>
-        <h2>Work with Maina Empire</h2>
+        <h2>Work with Vanman</h2>
         <ol>
           <li>Create your customer account.</li>
           <li>Choose the division relevant to your needs.</li>
@@ -58,7 +57,7 @@
 
     <section class="public-section" id="divisions">
       <div class="eyebrow">OUR BUSINESS DIVISIONS</div>
-      <h2>Explore the Empire</h2>
+      <h2>Explore Vanman</h2>
       <div class="public-divisions">
         <article class="public-division">
           <div class="divisionicon">AI</div>
@@ -85,7 +84,7 @@
 
     <section class="public-section" id="services">
       <div class="eyebrow">OUR SERVICE CATALOGUE</div>
-      <h2>All Maina Empire services</h2>
+      <h2>All Vanman services</h2>
       <p>Explore the services offered across our four divisions. Submit an enquiry to discuss your requirements, availability, scope and quotation.</p>
       <div class="catalogue-search" role="search">
         <label for="service-search">Find a service</label>
@@ -168,7 +167,7 @@
           </ul>
         </article>
       </div>
-      <p class="catalogue-note">Service descriptions are an overview of Maina Empire's intended offering. Specific availability, deliverables, pricing, timelines, licences and service-provider arrangements are confirmed individually before a customer engagement is accepted.</p>
+      <p class="catalogue-note">Service descriptions are an overview of Vanman's intended offering. Specific availability, deliverables, pricing, timelines, licences and service-provider arrangements are confirmed individually before a customer engagement is accepted.</p>
       <div class="public-actions">
         <a class="btn primary" href="{{ url_for('portal_register') }}">Submit a service enquiry</a>
       </div>
@@ -183,7 +182,7 @@
       </div>
     </section>
   </main>
-  <footer class="public-footer">MAINA EMPIRE · BUILDING OPPORTUNITY. DELIVERING EXCELLENCE. · <a href="{{ url_for('privacy_notice') }}">Privacy notice</a></footer>
+  <footer class="public-footer">VANMAN · BUILDING OPPORTUNITY. DELIVERING EXCELLENCE. · <a href="{{ url_for('privacy_notice') }}">Privacy notice</a> · <a href="/admin">Team access</a></footer>
 </div>
 <script>
 (function () {

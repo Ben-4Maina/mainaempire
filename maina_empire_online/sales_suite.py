@@ -436,11 +436,11 @@ def prepare_outreach_batch():
         subject = prospect.organization + " - " + prospect.division + " enquiry"
         body = (
             greeting + "\n\n"
-            + "I am contacting you on behalf of Maina Empire regarding " + offer + ". "
+            + "I am contacting you on behalf of Vanman regarding " + offer + ". "
             + "We have reviewed publicly available business information and would welcome the opportunity to check whether this could be relevant to "
             + prospect.organization + ".\n\n"
             + "Would you be open to a short conversation? I can share a brief overview and discuss your requirements before recommending any work.\n\n"
-            + "Regards,\nMaina Empire\nBUILDING OPPORTUNITY. DELIVERING EXCELLENCE.\n\n"
+            + "Regards,\nVanman\nBUILDING OPPORTUNITY. DELIVERING EXCELLENCE.\n\n"
             + "If you do not wish to receive further marketing messages, use the unsubscribe link included with this email."
         )
         drafts.append(SalesEmailDraft(prospect_id=prospect.id, subject=subject, body=body))
@@ -498,7 +498,7 @@ def send_outreach_batch():
     day_start = utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
     sent_today = EmailEvent.query.filter(EmailEvent.status.in_(("SENT", "FAILED")), EmailEvent.created_at >= day_start).count()
     if sent_today + len(drafts) > 50:
-        flash("Daily outreach limit reached: Maina Empire may submit no more than 50 messages per UTC day through this tool.", "error")
+        flash("Daily outreach limit reached: Vanman may submit no more than 50 messages per UTC day through this tool.", "error")
         return redirect(url_for("sales_intelligence"))
 
     try:
@@ -575,10 +575,10 @@ def unsubscribe():
     prospect_list = SalesProspect.query.filter(func.lower(SalesProspect.email) == email).all()
     for prospect in prospect_list:
         prospect.consent_status = "OPTED_OUT"
-        prospect.consent_evidence = "Unsubscribed through Maina Empire email link"
+        prospect.consent_evidence = "Unsubscribed through Vanman email link"
         prospect.consent_recorded_at = None
     db.session.commit()
-    return "You have been unsubscribed from Maina Empire marketing emails.", 200
+    return "You have been unsubscribed from Vanman marketing emails.", 200
 
 @sales_suite.route("/sales-intelligence/<int:prospect_id>/activity", methods=["POST"])
 @admin_required

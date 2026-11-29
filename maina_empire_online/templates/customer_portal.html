@@ -1,13 +1,55 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Customer dashboard | Maina Empire</title><link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head>
-<body><main class="authcard" style="max-width:850px"><h1>MAINA EMPIRE</h1><h2>Welcome, {{ customer.name }}</h2><p>{{ customer.email }}</p><p><a href="{{ url_for('customer_notifications') }}">View request notifications</a></p>
-{% for category, message in get_flashed_messages(with_categories=true) %}<p class="{{ category }}">{{ message }}</p>{% endfor %}
-<h3>Your profile</h3><form method="post" action="{{ url_for('customer_profile_update') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Full name</label><input name="name" required maxlength="160" value="{{ customer.name }}"><label>Phone</label><input name="phone" maxlength="50" value="{{ customer.phone }}"><label>Organisation</label><input name="organization" maxlength="160" value="{{ customer.organization }}"><button type="submit">Save profile</button></form><h3>Request a service</h3><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-<label>Division</label><select name="division" required>{% for division in divisions %}<option value="{{ division }}">{{ division }}</option>{% endfor %}</select>
-<label>Service required</label><input name="service" required maxlength="160" placeholder="What service do you need?">
-<label>Describe what you need (at least 10 characters)</label><textarea name="description" required minlength="10" rows="4"></textarea>
-<label>Estimated budget in KSh (optional)</label><input type="number" name="budget_kes" min="0" step="0.01" value="0">
-<button type="submit">Submit service request</button></form>
-<h3>Your requests</h3>{% if requests %}<table><thead><tr><th>Reference</th><th>Division</th><th>Service</th><th>Status</th><th>Agreed price</th><th>Payment</th><th>Date</th></tr></thead><tbody>{% for item in requests %}<tr><td>{{ item.reference_code or ('#' ~ item.id) }}</td><td>{{ item.division }}</td><td>{{ item.service }}</td><td>{{ item.status }}</td><td>{% if item.quote %}KSh {{ "{:,.0f}".format(item.quote.amount_kes) }}{% else %}—{% endif %}</td><td>{% if item.quote and item.quote.status == 'PAID' %}PAID{% elif item.status == 'ACCEPTED' and item.quote %}<form method="post" action="{{ url_for('pay_service_request', request_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input name="phone_number" value="{{ customer.phone }}" placeholder="07XXXXXXXX" required><button type="submit">Pay with M-Pesa</button></form>{% elif item.quote %}AWAITING PAYMENT{% else %}—{% endif %}</td><td>{{ item.created_at.strftime('%d %b %Y') }}<details><summary>Updates & messages</summary>{% for event in item.events|sort(attribute='created_at') %}{% if event.visibility == 'CUSTOMER' %}<p>{{ event.created_at.strftime('%d %b %Y %H:%M') }} — {{ event.message }}</p>{% endif %}{% endfor %}<form method="post" action="{{ url_for('customer_request_message', request_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Add information</label><textarea name="message" required minlength="3" maxlength="1000" rows="2"></textarea><button type="submit">Send update</button></form></details></td></tr>{% endfor %}</tbody></table>{% else %}<p>You have not submitted any service requests yet.</p>{% endif %}
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your dashboard | Vanman</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<style>
+.customer-home{max-width:1100px;margin:2rem auto;padding:1.25rem}
+.customer-top{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap}
+.customer-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1rem;margin:1.5rem 0}
+.customer-stat{border:1px solid var(--border,#dce3ea);border-radius:14px;padding:1rem;background:var(--card-bg,#fff)}
+.customer-stat strong{display:block;font-size:1.8rem;margin-top:.35rem}
+.customer-section{background:var(--card-bg,#fff);border:1px solid var(--border,#dce3ea);border-radius:14px;padding:1.2rem;margin:1rem 0}
+.customer-section h2{margin-top:0}
+.customer-actions{display:flex;gap:.75rem;flex-wrap:wrap;margin:1rem 0}
+.customer-table-wrap{overflow-x:auto}
+.customer-home table{width:100%;border-collapse:collapse}
+.customer-home th,.customer-home td{text-align:left;padding:.7rem;border-bottom:1px solid var(--border,#dce3ea);vertical-align:top}
+.customer-home label{display:block;margin:.65rem 0 .25rem}
+.customer-home input,.customer-home select,.customer-home textarea{width:100%;max-width:100%;box-sizing:border-box}
+</style></head>
+<body>
+<main class="customer-home">
+<header class="customer-top">
+<div><div class="eyebrow">VANMAN CUSTOMER WORKSPACE</div><h1>Welcome, {{ customer.name }}</h1><p>{{ customer.email }}{% if customer.organization %} · {{ customer.organization }}{% endif %}</p></div>
+<div class="customer-actions">
+<a class="btn secondary" href="{{ url_for('customer_notifications') }}">Notifications{% if unread_notifications %} ({{ unread_notifications }}){% endif %}</a>
 <form method="post" action="{{ url_for('portal_logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit">Sign out</button></form>
-<p><a href="{{ url_for('portal_login') }}">Customer sign in</a></p></main></body></html>
+</div>
+</header>
+{% for category, message in get_flashed_messages(with_categories=true) %}<p class="alert {{ category }}" role="status">{{ message }}</p>{% endfor %}
+<section class="customer-stats" aria-label="Request summary">
+<div class="customer-stat"><span>All requests</span><strong>{{ requests|length }}</strong></div>
+<div class="customer-stat"><span>Open requests</span><strong>{{ open_requests }}</strong></div>
+<div class="customer-stat"><span>Completed</span><strong>{{ completed_requests }}</strong></div>
+<div class="customer-stat"><span>Unread notifications</span><strong>{{ unread_notifications }}</strong></div>
+</section>
+<section class="customer-section" id="new-request"><h2>Request a service</h2><p>Tell our team what you need. We will review your request and update its progress here.</p>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label for="division">Division</label><select id="division" name="division" required>{% for division in divisions %}<option value="{{ division }}">{{ division }}</option>{% endfor %}</select>
+<label for="service">Service required</label><input id="service" name="service" required maxlength="160" placeholder="What service do you need?">
+<label for="description">Describe what you need (at least 10 characters)</label><textarea id="description" name="description" required minlength="10" rows="4"></textarea>
+<label for="budget">Estimated budget in KSh (optional)</label><input id="budget" type="number" name="budget_kes" min="0" step="0.01" value="0">
+<button type="submit">Submit service request</button></form></section>
+<section class="customer-section"><h2>Your service requests</h2>
+{% if requests %}<div class="customer-table-wrap"><table><thead><tr><th>Reference</th><th>Division / service</th><th>Status</th><th>Agreed price & payment</th><th>Updates</th></tr></thead><tbody>
+{% for item in requests %}<tr><td>{{ item.reference_code or ('#' ~ item.id) }}<small>{{ item.created_at.strftime('%d %b %Y') }}</small></td><td>{{ item.division }}<br>{{ item.service }}</td><td>{{ item.status|replace('_',' ') }}</td><td>{% if item.quote %}KSh {{ "{:,.0f}".format(item.quote.amount_kes) }}{% if item.quote.status == 'PAID' %}<strong> · PAID</strong>{% elif item.status == 'ACCEPTED' %}<form method="post" action="{{ url_for('pay_service_request', request_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label for="phone-{{ item.id }}">M-Pesa phone</label><input id="phone-{{ item.id }}" name="phone_number" value="{{ customer.phone }}" placeholder="07XXXXXXXX" required><button type="submit">Pay with M-Pesa</button></form>{% else %}<small>Awaiting payment</small>{% endif %}{% else %}Not quoted yet{% endif %}</td><td><details><summary>View messages / send update</summary>{% for event in item.events|sort(attribute='created_at') %}{% if event.visibility == 'CUSTOMER' %}<p>{{ event.created_at.strftime('%d %b %Y %H:%M') }} — {{ event.message }}</p>{% endif %}{% endfor %}<form method="post" action="{{ url_for('customer_request_message', request_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label for="message-{{ item.id }}">Add information</label><textarea id="message-{{ item.id }}" name="message" required minlength="3" maxlength="1000" rows="2"></textarea><button type="submit">Send update</button></form></details></td></tr>{% endfor %}
+</tbody></table></div>{% else %}<p>You have not submitted any service requests yet. Use the form above to get started.</p>{% endif %}
+</section>
+<section class="customer-section"><h2>Your profile</h2><form method="post" action="{{ url_for('customer_profile_update') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label for="profile-name">Full name</label><input id="profile-name" name="name" required maxlength="160" value="{{ customer.name }}">
+<label for="profile-phone">Phone</label><input id="profile-phone" name="phone" maxlength="50" value="{{ customer.phone }}">
+<label for="profile-org">Organisation</label><input id="profile-org" name="organization" maxlength="160" value="{{ customer.organization }}">
+<button type="submit">Save profile</button></form></section>
+<footer><a href="{{ url_for('public_home') }}">Vanman public website</a> · <a href="{{ url_for('privacy_notice') }}">Privacy notice</a></footer>
+</main></body></html>
