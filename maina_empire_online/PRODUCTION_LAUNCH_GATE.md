@@ -1,4 +1,4 @@
-# Maina Empire production security, privacy and launch gate
+# Vanman production security, privacy and launch gate
 
 Do not declare commercial production readiness until every mandatory item is
 verified on the deployed production configuration. A checklist entry is not
