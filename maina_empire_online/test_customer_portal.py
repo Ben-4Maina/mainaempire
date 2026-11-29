@@ -515,3 +515,25 @@ def test_signed_in_customer_visiting_public_homepage_sees_customer_workspace(cli
     assert b"VANMAN CUSTOMER WORKSPACE" in page.data
     assert b"All requests" in page.data
     assert b"Request a service" in page.data
+
+
+def test_public_health_endpoint_reports_process_alive(client):
+    response = client.get("/healthz")
+    assert response.status_code == 200
+    assert response.get_json() == {"status": "ok"}
+
+
+def test_public_readiness_endpoint_confirms_database_available(client):
+    response = client.get("/readyz")
+    assert response.status_code == 200
+    assert response.get_json() == {"status": "ready", "database": "available"}
+
+
+def test_readiness_endpoint_returns_service_unavailable_when_database_fails(client, monkeypatch):
+    def fail_database_query(*args, **kwargs):
+        raise RuntimeError("simulated database outage")
+
+    monkeypatch.setattr(db.session, "execute", fail_database_query)
+    response = client.get("/readyz")
+    assert response.status_code == 503
+    assert response.get_json() == {"status": "not_ready", "database": "unavailable"}
