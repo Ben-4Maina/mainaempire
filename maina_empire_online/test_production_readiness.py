@@ -1,21 +1,73 @@
 import json
 
 import pytest
+from sqlalchemy.engine import make_url
 
 from app import app, db, User
+
+
+def _assert_safe_test_database(database_uri, testing):
+    """Refuse destructive schema setup unless this is unmistakably a test DB."""
+    if not testing:
+        raise RuntimeError("Refusing destructive tests: Flask TESTING must be enabled.")
+
+    try:
+        database_url = make_url(database_uri)
+    except (TypeError, ValueError) as exc:
+        raise RuntimeError("Refusing destructive tests: database URL is invalid.") from exc
+
+    database_name = (database_url.database or "").strip().lower()
+    is_sqlite_memory = database_url.get_backend_name() == "sqlite" and database_name == ":memory:"
+    has_test_name = database_name.endswith(("_test", "_testing"))
+    if not (is_sqlite_memory or has_test_name):
+        raise RuntimeError(
+            "Refusing destructive tests: database name must end in '_test' or "
+            "'_testing', or use SQLite :memory:. Never run this test suite "
+            "against production."
+        )
 
 
 @pytest.fixture()
 def production_client():
     app.config.update(TESTING=True, WTF_CSRF_ENABLED=False, SESSION_COOKIE_SECURE=False)
+    # This suite drops and recreates tables. Validate the target before either
+    # operation so a mistakenly configured production DATABASE_URL is rejected.
+    _assert_safe_test_database(
+        app.config.get("SQLALCHEMY_DATABASE_URI"),
+        app.config.get("TESTING", False),
+    )
     with app.app_context():
         db.drop_all()
         db.create_all()
-    with app.test_client() as client:
-        yield client
-    with app.app_context():
-        db.session.remove()
-        db.drop_all()
+    try:
+        with app.test_client() as client:
+            yield client
+    finally:
+        with app.app_context():
+            db.session.remove()
+            db.drop_all()
+
+
+def test_destructive_test_guard_rejects_production_database():
+    with pytest.raises(RuntimeError, match="database name must end"):
+        _assert_safe_test_database("postgresql://user:pass@host/vanman", True)
+
+
+def test_destructive_test_guard_rejects_when_testing_is_disabled():
+    with pytest.raises(RuntimeError, match="TESTING must be enabled"):
+        _assert_safe_test_database("postgresql://user:pass@host/vanman_test", False)
+
+
+@pytest.mark.parametrize(
+    "database_uri",
+    [
+        "postgresql://user:pass@host/vanman_test",
+        "postgresql://user:pass@host/vanman_testing",
+        "sqlite:///:memory:",
+    ],
+)
+def test_destructive_test_guard_accepts_isolated_test_database(database_uri):
+    _assert_safe_test_database(database_uri, True)
 
 
 def test_health_endpoint_is_lightweight_and_reports_ok(production_client):
