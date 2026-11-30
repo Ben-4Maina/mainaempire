@@ -13,7 +13,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from flask_wtf.csrf import CSRFProtect, generate_csrf
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
-from sqlalchemy import inspect, text, func
+from sqlalchemy import inspect, text, func, create_engine, MetaData, Table, Column, Integer, String, Text, DateTime, JSON, select, insert, delete
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 
 app = Flask(__name__)
@@ -25,6 +25,10 @@ database_url = os.environ.get("DATABASE_URL", "sqlite:///" + os.path.join(os.pat
 if database_url.startswith("postgres://"):
     database_url = database_url.replace("postgres://", "postgresql://", 1)
 app.config["SQLALCHEMY_DATABASE_URI"] = database_url
+research_database_url = os.environ.get("VANMAN_RESEARCH_DATABASE_URL", "").strip()
+if research_database_url.startswith("postgres://"):
+    research_database_url = research_database_url.replace("postgres://", "postgresql://", 1)
+app.config["VANMAN_RESEARCH_DATABASE_URL"] = research_database_url
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
@@ -37,6 +41,51 @@ app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)
 app.config["SESSION_REFRESH_EACH_REQUEST"] = False
 
 db = SQLAlchemy(app)
+
+# The research vault has its own engine and database URL. It never falls back
+# to the customer/operations database when the separate URL is absent.
+_research_engine = None
+_research_engine_url = None
+research_metadata = MetaData()
+research_records = Table(
+    "vanman_research_records", research_metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("record_type", String(40), nullable=False, index=True),
+    Column("division", String(100), nullable=False, index=True),
+    Column("title", String(240), nullable=False),
+    Column("content", Text, nullable=False),
+    Column("source", String(500), nullable=False, default=""),
+    Column("tags", JSON, nullable=False, default=list),
+    Column("created_by", String(80), nullable=False),
+    Column("created_at", DateTime, nullable=False, default=datetime.utcnow),
+)
+
+def _get_research_engine():
+    """Return a separate research engine, or None when not configured."""
+    global _research_engine, _research_engine_url
+    uri = app.config.get("VANMAN_RESEARCH_DATABASE_URL", "").strip()
+    if not uri:
+        return None
+    if uri != _research_engine_url:
+        if _research_engine is not None:
+            _research_engine.dispose()
+        _research_engine = create_engine(uri, pool_pre_ping=True, future=True)
+        _research_engine_url = uri
+    return _research_engine
+
+def initialise_research_store():
+    """Create only the research table in the explicitly configured research DB."""
+    try:
+        engine = _get_research_engine()
+        if engine is not None:
+            research_metadata.create_all(engine, checkfirst=True)
+        return engine is not None
+    except Exception:
+        # A research database outage must not prevent the core customer portal
+        # and operations application from starting.
+        app.logger.exception("Research database initialisation failed")
+        return False
+
 csrf = CSRFProtect(app)
 login_manager = LoginManager(app)
 login_manager.login_view = "login"
@@ -334,6 +383,80 @@ def sitemap_xml():
     xml = '<?xml version="1.0" encoding="UTF-8"?>' + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + entries + "</urlset>"
     return app.response_class(xml, mimetype="application/xml")
 
+
+@app.route("/research", methods=["GET", "POST"])
+@admin_required
+def research_vault():
+    try:
+        engine = _get_research_engine()
+    except Exception:
+        app.logger.exception("Research database connection configuration is invalid")
+        engine = None
+    if engine is None:
+        return render_template("research_vault.html", configured=False, records=[], query="", record_types=[], divisions=[])
+    if request.method == "POST":
+        record_type = request.form.get("record_type", "AI_RESEARCH").strip().upper()
+        division = request.form.get("division", "GROUP").strip()
+        title = request.form.get("title", "").strip()
+        content = request.form.get("content", "").strip()
+        source = request.form.get("source", "").strip()
+        raw_tags = request.form.get("tags", "")
+        tags = [tag.strip()[:40] for tag in raw_tags.split(",") if tag.strip()][:20]
+        allowed_types = {"AI_RESEARCH", "REPORT", "PROMPT", "ANALYSIS", "DOCUMENT", "BUSINESS_INTELLIGENCE", "MEETING_NOTE", "OTHER"}
+        allowed_divisions = {"GROUP", "Maina-AI", "Marketing", "Vanguard Logistics", "Subsidiary Portfolio", "Finance", "Operations", "Legal"}
+        if record_type not in allowed_types or division not in allowed_divisions:
+            flash("Choose a valid record type and division.", "error")
+        elif not title or len(title) > 240 or not content or len(content) > 200000 or len(source) > 500:
+            flash("Enter a title and content. Content must be 200,000 characters or fewer.", "error")
+        else:
+            try:
+                with engine.begin() as connection:
+                    result = connection.execute(insert(research_records).values(
+                        record_type=record_type, division=division, title=title,
+                        content=content, source=source, tags=tags,
+                        created_by=current_user.username, created_at=utcnow(),
+                    ))
+                audit("Research vault record created", "type=" + record_type + "; division=" + division)
+                flash("Research record saved to the separate research database.", "success")
+                return redirect(url_for("research_vault"))
+            except Exception:
+                app.logger.exception("Research vault write failed")
+                flash("The research database could not save this record. No customer database fallback was used.", "error")
+    query = request.args.get("q", "").strip()[:120]
+    statement = select(research_records).order_by(research_records.c.created_at.desc()).limit(100)
+    if query:
+        pattern = "%" + query.replace("%", "\\%").replace("_", "\\_") + "%"
+        statement = select(research_records).where(
+            research_records.c.title.ilike(pattern) | research_records.c.content.ilike(pattern)
+        ).order_by(research_records.c.created_at.desc()).limit(100)
+    try:
+        with engine.connect() as connection:
+            records = [dict(row._mapping) for row in connection.execute(statement).fetchall()]
+        return render_template("research_vault.html", configured=True, records=records, query=query,
+            record_types=["AI_RESEARCH", "REPORT", "PROMPT", "ANALYSIS", "DOCUMENT", "BUSINESS_INTELLIGENCE", "MEETING_NOTE", "OTHER"],
+            divisions=["GROUP", "Maina-AI", "Marketing", "Vanguard Logistics", "Subsidiary Portfolio", "Finance", "Operations", "Legal"])
+    except Exception:
+        app.logger.exception("Research vault read failed")
+        flash("The research database is unavailable. Existing customer and operations data remain separate.", "error")
+        return render_template("research_vault.html", configured=True, records=[], query=query,
+            record_types=["AI_RESEARCH", "REPORT", "PROMPT", "ANALYSIS", "DOCUMENT", "BUSINESS_INTELLIGENCE", "MEETING_NOTE", "OTHER"],
+            divisions=["GROUP", "Maina-AI", "Marketing", "Vanguard Logistics", "Subsidiary Portfolio", "Finance", "Operations", "Legal"])
+
+@app.route("/research/<int:record_id>", methods=["POST"])
+@admin_required
+def delete_research_record(record_id):
+    engine = _get_research_engine()
+    if engine is None:
+        abort(503)
+    try:
+        with engine.begin() as connection:
+            connection.execute(delete(research_records).where(research_records.c.id == record_id))
+        audit("Research vault record deleted", "record_id=" + str(record_id))
+        flash("Research record deleted.", "success")
+    except Exception:
+        app.logger.exception("Research vault delete failed")
+        flash("Could not delete the research record.", "error")
+    return redirect(url_for("research_vault"))
 
 @app.route("/dashboard")
 @login_required
@@ -1678,6 +1801,7 @@ app.register_blueprint(sales_suite)
 
 with app.app_context():
     db.create_all()
+    initialise_research_store()
     # Additive schema migration: create_all does not add columns to existing tables.
     customer_columns = {column["name"] for column in inspect(db.engine).get_columns("customer_account")}
     if "email_verified" not in customer_columns:
