@@ -4,7 +4,7 @@ All external services are disabled until their server-side environment settings 
 configured. Discovery uses OpenStreetMap Overpass public business/place data;
 AI uses an OpenAI-compatible chat-completions endpoint; Gmail uses OAuth.
 """
-import os, json, secrets, hashlib, hmac, urllib.parse, urllib.request, urllib.error, time, random
+import os, json, secrets, hashlib, hmac, urllib.parse, urllib.request, urllib.error
 from datetime import datetime
 from flask import Blueprint, request, redirect, url_for, flash, session, current_app, render_template
 from flask_login import current_user
@@ -52,12 +52,14 @@ STAGES = ("NEW", "RESEARCHED", "QUALIFIED", "CONTACTED", "REPLIED", "MEETING", "
 ACTIVITIES = ("NOTE", "CONTACTED", "REPLY", "MEETING", "PROPOSAL", "WON", "LOST")
 
 def _ai_request_timeout_seconds():
-    """Return a bounded Gemini request timeout below the Gunicorn worker timeout."""
+    """Keep Gemini calls below Gunicorn's default 30-second worker timeout."""
     try:
-        configured = int(os.environ.get("AI_REQUEST_TIMEOUT_SECONDS", "45"))
+        configured = int(os.environ.get("AI_REQUEST_TIMEOUT_SECONDS", "18"))
     except (TypeError, ValueError):
-        configured = 45
-    return min(max(configured, 10), 60)
+        configured = 18
+    # Leave time for Flask to handle the result and return a response before
+    # Gunicorn's default 30-second worker timeout is reached.
+    return min(max(configured, 5), 20)
 
 
 def _secret():
@@ -198,30 +200,16 @@ def analyse_prospect(prospect_id):
                                         {"role": "user", "content": prompt}]}).encode()
         req = urllib.request.Request(endpoint + "/chat/completions", data=body,
              headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
-        # Gemini responses can take longer than a short interactive API call.
-        # Keep the timeout configurable but bounded below the 120-second worker
-        # timeout so the application can return a controlled error.
+        # This is a synchronous web request handled by Gunicorn's default
+        # 30-second worker timeout. Make one bounded provider call and return a
+        # controlled timeout/error instead of retrying inside the web worker.
         request_timeout = _ai_request_timeout_seconds()
         current_app.logger.info(
             "Starting Gemini prospect analysis with request timeout %s seconds",
             request_timeout,
         )
-        # Retry transient provider HTTP responses only; do not multiply long
-        # socket timeouts and risk exhausting the web worker.
-        for attempt in range(4):
-            try:
-                with urllib.request.urlopen(req, timeout=request_timeout) as response:
-                    result = json.loads(response.read(500_000).decode())
-                break
-            except urllib.error.HTTPError as retry_error:
-                if retry_error.code not in (429, 500, 502, 503, 504) or attempt == 3:
-                    raise
-                retry_after = retry_error.headers.get("Retry-After")
-                try:
-                    delay = float(retry_after) if retry_after else (2 ** attempt) + random.random()
-                except (TypeError, ValueError):
-                    delay = (2 ** attempt) + random.random()
-                time.sleep(min(max(delay, 1), 15))
+        with urllib.request.urlopen(req, timeout=request_timeout) as response:
+            result = json.loads(response.read(500_000).decode())
         analysis = result["choices"][0]["message"]["content"]
         prospect.research_notes = (prospect.research_notes + "\n\nAI analysis (review before use):\n" + analysis)[:10000]
         db.session.commit()
