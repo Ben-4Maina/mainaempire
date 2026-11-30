@@ -14,6 +14,10 @@ def research_admin_client(tmp_path, monkeypatch):
     assert initialise_research_store() is True
     username = "research-admin-" + uuid.uuid4().hex[:8]
     with app.app_context():
+        # Other tests may drop the isolated CI schema during teardown; recreate
+        # the primary test tables before creating the temporary admin account.
+        # CI supplies a dedicated disposable database for this test suite.
+        db.create_all()
         admin = User(username=username, role="admin")
         admin.set_password("TestAdminPassword123!")
         db.session.add(admin)
