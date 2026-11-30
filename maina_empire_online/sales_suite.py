@@ -62,17 +62,18 @@ def _ai_request_timeout_seconds():
     return min(max(configured, 5), 20)
 
 
-def _ai_chat_completion(req, timeout_seconds):
-    """Call the configured chat-completions API with bounded transient retry.
-
-    Two short attempts fit inside the synchronous Gunicorn request budget.
-    Only transient gateway/server failures are retried; auth, quota, model,
-    and request errors are returned immediately.
-    """
-    attempt_timeout = min(max(int(timeout_seconds), 5), 8)
-    for attempt in range(2):
+def _ai_chat_completion(req, timeout_seconds, fallback_req=None):
+    """Try the primary model, then an optional configured fallback within a fixed budget."""
+    # Reserve enough time for Flask/Gunicorn to return a controlled response.
+    # At most three short calls: primary, one primary retry, then fallback.
+    attempt_timeout = min(max(int(timeout_seconds), 5), 5)
+    requests_to_try = [(req, "primary"), (req, "primary_retry")]
+    if fallback_req is not None:
+        requests_to_try.append((fallback_req, "fallback"))
+    last_error = None
+    for index, (current_req, label) in enumerate(requests_to_try):
         try:
-            with urllib.request.urlopen(req, timeout=attempt_timeout) as response:
+            with urllib.request.urlopen(current_req, timeout=attempt_timeout) as response:
                 raw = response.read(500_000)
             try:
                 payload = json.loads(raw.decode("utf-8"))
@@ -88,16 +89,31 @@ def _ai_chat_completion(req, timeout_seconds):
             content = message.get("content") if isinstance(message, dict) else None
             if not isinstance(content, str) or not content.strip():
                 raise ValueError("AI provider returned empty or unsupported analysis content.")
+            if label == "fallback":
+                current_app.logger.warning("AI fallback model completed prospect analysis successfully")
             return content.strip()
         except urllib.error.HTTPError as exc:
-            if exc.code in (500, 502, 503, 504) and attempt == 0:
+            last_error = exc
+            if exc.code not in (500, 502, 503, 504):
+                raise
+            if label == "primary":
                 current_app.logger.warning(
-                    "AI provider returned transient HTTP %s; retrying once within bounded request budget",
+                    "AI primary model returned transient HTTP %s; one bounded retry will follow",
                     exc.code,
                 )
                 time.sleep(1)
-                continue
-            raise
+            elif label == "primary_retry" and fallback_req is not None:
+                current_app.logger.warning(
+                    "AI primary model remained unavailable (HTTP %s); trying configured fallback model",
+                    exc.code,
+                )
+            elif label == "primary_retry":
+                raise
+            elif label == "fallback":
+                current_app.logger.error("AI fallback model also returned HTTP %s", exc.code)
+                raise
+    if last_error is not None:
+        raise last_error
     raise RuntimeError("AI provider request did not complete.")
 
 
@@ -237,17 +253,30 @@ def analyse_prospect(prospect_id):
         body = json.dumps({"model": model, "temperature": 0.2,
                            "messages": [{"role": "system", "content": "You are a cautious B2B research assistant."},
                                         {"role": "user", "content": prompt}]}).encode()
-        req = urllib.request.Request(endpoint + "/chat/completions", data=body,
-             headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
-        # This is a synchronous web request handled by Gunicorn's default
-        # 30-second worker timeout. Make one bounded provider call and return a
-        # controlled timeout/error instead of retrying inside the web worker.
+        headers = {"Authorization": "Bearer " + key, "Content-Type": "application/json"}
+        req = urllib.request.Request(endpoint + "/chat/completions", data=body, headers=headers)
+        fallback_model = os.environ.get("AI_FALLBACK_MODEL", "").strip()
+        fallback_req = None
+        if fallback_model and fallback_model != model:
+            fallback_body = json.dumps({
+                "model": fallback_model,
+                "temperature": 0.2,
+                "messages": [
+                    {"role": "system", "content": "You are a cautious B2B research assistant."},
+                    {"role": "user", "content": prompt},
+                ],
+            }).encode()
+            fallback_req = urllib.request.Request(
+                endpoint + "/chat/completions", data=fallback_body, headers=headers
+            )
+        # Three short attempts at most: primary, primary retry, optional fallback.
+        # Each attempt is capped at five seconds to stay below Gunicorn's worker timeout.
         request_timeout = _ai_request_timeout_seconds()
         current_app.logger.info(
             "Starting Gemini prospect analysis with request timeout %s seconds",
             request_timeout,
         )
-        analysis = _ai_chat_completion(req, request_timeout)
+        analysis = _ai_chat_completion(req, request_timeout, fallback_req=fallback_req)
         prospect.research_notes = (prospect.research_notes + "\n\nAI analysis (review before use):\n" + analysis)[:10000]
         db.session.commit()
         audit("AI prospect analysis completed", f"Prospect #{prospect.id}; provider configured")
@@ -268,7 +297,7 @@ def analyse_prospect(prospect_id):
         elif exc.code in (500, 502, 503, 504):
             flash(
                 "AI provider is temporarily unavailable (HTTP " + str(exc.code)
-                + "). Vanman retried once safely. Wait briefly and try again; check provider status if it continues.",
+                + "). Vanman tried the configured recovery path. If this continues, check Gemini availability/quota or configure AI_FALLBACK_MODEL in Render.",
                 "error",
             )
         elif exc.code in (400, 405, 413, 415, 422):

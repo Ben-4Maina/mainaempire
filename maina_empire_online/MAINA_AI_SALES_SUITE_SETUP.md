@@ -17,6 +17,7 @@ Configure these Render environment variables using an OpenAI-compatible chat-com
 - `AI_API_BASE_URL`: provider API base, for example the provider's versioned API base (the application appends `/chat/completions`).
 - `AI_API_KEY`: provider key. Add it only in Render, never in GitHub or chat.
 - `AI_MODEL`: exact model identifier supported by the provider.
+- `AI_FALLBACK_MODEL` (optional): a second model identifier supported by the same provider/API key. Configure a Gemini model with access enabled in the same Google AI project. If the primary model returns a transient 500/502/503/504 twice, Vanman tries this fallback once. Do not set it to the same value as `AI_MODEL`. This is best-effort failover, not a guarantee against provider-wide outages or quota/authentication errors.
 
 Analysis is advisory. It stores the model response in the prospect's research notes. Verify facts and do not treat model output as evidence of consent.
 
