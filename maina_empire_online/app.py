@@ -1082,7 +1082,8 @@ def customer_portal():
         customer_id=account.id, is_read=False).count()
     return render_template("customer_portal.html", customer=account, requests=requests,
         divisions=divisions, open_requests=open_requests,
-        completed_requests=completed_requests, unread_notifications=unread_notifications)
+        completed_requests=completed_requests, unread_notifications=unread_notifications,
+        manual_payment_number=os.environ.get("VANMAN_MANUAL_MPESA_NUMBER", "").strip())
 
 
 @app.route("/service-requests", methods=["GET", "POST"])
