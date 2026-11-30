@@ -1875,6 +1875,7 @@ def system_check():
         ("Maina-AI", ["AI_API_BASE_URL", "AI_API_KEY", "AI_MODEL"]),
         ("Gmail", ["GMAIL_OAUTH_CLIENT_JSON", "GMAIL_OAUTH_REDIRECT_URI", "GMAIL_TOKEN_ENCRYPTION_KEY"]),
         ("M-Pesa", ["MPESA_CONSUMER_KEY", "MPESA_CONSUMER_SECRET", "MPESA_SHORTCODE", "MPESA_PASSKEY", "MPESA_ENV"]),
+        ("Manual M-Pesa Send Money", ["VANMAN_MANUAL_MPESA_NUMBER"]),
         ("Security", ["SECRET_KEY", "SALES_UNSUBSCRIBE_SECRET"]),
         ("Owner access", ["OWNER_USERNAME"]),
     ]
