@@ -75,10 +75,16 @@ def _get_research_engine():
 
 def initialise_research_store():
     """Create only the research table in the explicitly configured research DB."""
-    engine = _get_research_engine()
-    if engine is not None:
-        research_metadata.create_all(engine, checkfirst=True)
-    return engine is not None
+    try:
+        engine = _get_research_engine()
+        if engine is not None:
+            research_metadata.create_all(engine, checkfirst=True)
+        return engine is not None
+    except Exception:
+        # A research database outage must not prevent the core customer portal
+        # and operations application from starting.
+        app.logger.exception("Research database initialisation failed")
+        return False
 
 csrf = CSRFProtect(app)
 login_manager = LoginManager(app)
@@ -381,7 +387,11 @@ def sitemap_xml():
 @app.route("/research", methods=["GET", "POST"])
 @admin_required
 def research_vault():
-    engine = _get_research_engine()
+    try:
+        engine = _get_research_engine()
+    except Exception:
+        app.logger.exception("Research database connection configuration is invalid")
+        engine = None
     if engine is None:
         return render_template("research_vault.html", configured=False, records=[], query="", record_types=[], divisions=[])
     if request.method == "POST":
