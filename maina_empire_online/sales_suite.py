@@ -62,14 +62,16 @@ def _ai_request_timeout_seconds():
     return min(max(configured, 5), 20)
 
 
-def _ai_chat_completion(req, timeout_seconds, fallback_req=None):
-    """Try the primary model, then an optional configured fallback within a fixed budget."""
-    # Reserve enough time for Flask/Gunicorn to return a controlled response.
-    # At most three short calls: primary, one primary retry, then fallback.
+def _ai_chat_completion(req, timeout_seconds, fallback_req=None, openrouter_req=None):
+    """Try Gemini, its configured model fallback, then independent OpenRouter backup."""
+    # Four calls at five seconds maximum plus one one-second retry pause stay
+    # within the normal Gunicorn worker budget.
     attempt_timeout = min(max(int(timeout_seconds), 5), 5)
-    requests_to_try = [(req, "primary"), (req, "primary_retry")]
+    requests_to_try = [(req, "gemini_primary"), (req, "gemini_primary_retry")]
     if fallback_req is not None:
-        requests_to_try.append((fallback_req, "fallback"))
+        requests_to_try.append((fallback_req, "gemini_model_fallback"))
+    if openrouter_req is not None:
+        requests_to_try.append((openrouter_req, "openrouter_fallback"))
     last_error = None
     for index, (current_req, label) in enumerate(requests_to_try):
         try:
@@ -86,61 +88,66 @@ def _ai_chat_completion(req, timeout_seconds, fallback_req=None):
                 raise ValueError("AI provider response did not contain any choices.")
             first = choices[0]
             message = first.get("message") if isinstance(first, dict) else None
-            content = message.get("content") if isinstance(message, dict) else None
-            if not isinstance(content, str) or not content.strip():
+            response_content = message.get("content") if isinstance(message, dict) else None
+            if isinstance(response_content, list):
+                # Some OpenAI-compatible providers return text content blocks.
+                response_content = "".join(
+                    part.get("text", "") for part in response_content
+                    if isinstance(part, dict) and isinstance(part.get("text"), str)
+                )
+            if not isinstance(response_content, str) or not response_content.strip():
                 raise ValueError("AI provider returned empty or unsupported analysis content.")
-            if label == "fallback":
-                current_app.logger.warning("AI fallback model completed prospect analysis successfully")
-            return content.strip()
+            if label != "gemini_primary":
+                current_app.logger.warning("AI recovery provider completed prospect analysis: %s", label)
+            return response_content.strip()
         except urllib.error.HTTPError as exc:
             last_error = exc
-            if exc.code not in (500, 502, 503, 504):
-                raise
-            if label == "primary":
+            has_next = index < len(requests_to_try) - 1
+            if label == "gemini_primary" and exc.code in (500, 502, 503, 504):
                 current_app.logger.warning(
-                    "AI primary model returned transient HTTP %s; one bounded retry will follow",
-                    exc.code,
+                    "Gemini primary returned transient HTTP %s; one bounded retry will follow", exc.code
                 )
                 time.sleep(1)
-            elif label == "primary_retry" and fallback_req is not None:
+                continue
+            if label == "gemini_primary_retry":
                 current_app.logger.warning(
-                    "AI primary model remained unavailable (HTTP %s); trying configured fallback model",
-                    exc.code,
+                    "Gemini primary retry failed with HTTP %s; moving to configured recovery providers", exc.code
                 )
-            elif label == "primary_retry":
-                raise
-            elif label == "fallback":
-                current_app.logger.error("AI fallback model also returned HTTP %s", exc.code)
-                raise
+            elif label == "gemini_model_fallback":
+                current_app.logger.warning(
+                    "Gemini model fallback failed with HTTP %s; moving to independent provider if configured", exc.code
+                )
+            elif label == "openrouter_fallback":
+                current_app.logger.error("OpenRouter fallback returned HTTP %s", exc.code)
+            if has_next:
+                continue
+            raise
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            # A socket timeout or connection-level failure is transient too.
-            # Keep the same strict attempt budget and never log request headers/keys.
             last_error = exc
             reason = getattr(exc, "reason", exc)
             error_type = type(reason).__name__
-            if label == "primary":
+            has_next = index < len(requests_to_try) - 1
+            if label == "gemini_primary":
                 current_app.logger.warning(
-                    "AI primary model connection failed (%s); one bounded retry will follow",
-                    error_type,
+                    "Gemini primary connection failed (%s); one bounded retry will follow", error_type
                 )
                 time.sleep(1)
-            elif label == "primary_retry" and fallback_req is not None:
+            elif label == "gemini_primary_retry":
                 current_app.logger.warning(
-                    "AI primary model connection failed again (%s); trying configured fallback model",
-                    error_type,
+                    "Gemini primary retry connection failed (%s); moving to configured recovery providers", error_type
                 )
-            elif label == "primary_retry":
-                raise
-            elif label == "fallback":
-                current_app.logger.error(
-                    "AI fallback model connection also failed (%s)",
-                    error_type,
+            elif label == "gemini_model_fallback":
+                current_app.logger.warning(
+                    "Gemini model fallback connection failed (%s); moving to independent provider if configured", error_type
                 )
-                raise
+            else:
+                current_app.logger.error("OpenRouter fallback connection failed (%s)", error_type)
+            if has_next:
+                continue
+            raise
     if last_error is not None:
         raise last_error
     raise RuntimeError("AI provider request did not complete.")
-
 
 def _secret():
     return os.environ.get("SALES_UNSUBSCRIBE_SECRET") or app.config.get("SECRET_KEY", "")
@@ -250,11 +257,7 @@ def analyse_prospect(prospect_id):
         ) if not value
     ]
     if missing_settings:
-        # Log presence only; never log API keys or other secret values.
-        current_app.logger.error(
-            "AI configuration missing or empty: %s",
-            ", ".join(missing_settings),
-        )
+        current_app.logger.error("AI configuration missing or empty: %s", ", ".join(missing_settings))
         flash(
             "AI configuration is missing or empty in the running service: "
             + ", ".join(missing_settings)
@@ -275,90 +278,110 @@ def analyse_prospect(prospect_id):
                       "source_url": prospect.source_url, "notes": prospect.research_notes})
     )
     try:
-        body = json.dumps({"model": model, "temperature": 0.2,
-                           "messages": [{"role": "system", "content": "You are a cautious B2B research assistant."},
-                                        {"role": "user", "content": prompt}]}).encode()
-        headers = {"Authorization": "Bearer " + key, "Content-Type": "application/json"}
-        req = urllib.request.Request(endpoint + "/chat/completions", data=body, headers=headers)
+        messages = [
+            {"role": "system", "content": "You are a cautious B2B research assistant."},
+            {"role": "user", "content": prompt},
+        ]
+
+        def make_chat_request(base_url, api_key, selected_model, extra_headers=None):
+            body = json.dumps({
+                "model": selected_model,
+                "temperature": 0.2,
+                "messages": messages,
+            }).encode()
+            headers = {"Authorization": "Bearer " + api_key, "Content-Type": "application/json"}
+            if extra_headers:
+                headers.update(extra_headers)
+            return urllib.request.Request(
+                base_url.rstrip("/") + "/chat/completions", data=body, headers=headers
+            )
+
+        req = make_chat_request(endpoint, key, model)
         fallback_model = os.environ.get("AI_FALLBACK_MODEL", "").strip()
         fallback_req = None
         if fallback_model and fallback_model != model:
-            fallback_body = json.dumps({
-                "model": fallback_model,
-                "temperature": 0.2,
-                "messages": [
-                    {"role": "system", "content": "You are a cautious B2B research assistant."},
-                    {"role": "user", "content": prompt},
-                ],
-            }).encode()
-            fallback_req = urllib.request.Request(
-                endpoint + "/chat/completions", data=fallback_body, headers=headers
+            fallback_req = make_chat_request(endpoint, key, fallback_model)
+
+        # OpenRouter is an independent provider, with its own key and model.
+        # Its optional configuration never replaces or exposes the Gemini key.
+        openrouter_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
+        openrouter_model = os.environ.get("OPENROUTER_MODEL", "").strip()
+        openrouter_base = os.environ.get(
+            "OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1"
+        ).strip().rstrip("/")
+        openrouter_req = None
+        if openrouter_key and openrouter_model:
+            openrouter_parts = urllib.parse.urlsplit(openrouter_base)
+            if openrouter_parts.scheme == "https" and openrouter_parts.netloc:
+                openrouter_req = make_chat_request(
+                    openrouter_base,
+                    openrouter_key,
+                    openrouter_model,
+                    {
+                        "HTTP-Referer": "https://mainaempire.onrender.com",
+                        "X-Title": "Vanman",
+                    },
+                )
+            else:
+                current_app.logger.warning(
+                    "OpenRouter backup is configured but OPENROUTER_BASE_URL is not a valid HTTPS URL"
+                )
+        elif openrouter_key or openrouter_model:
+            current_app.logger.warning(
+                "OpenRouter backup is incomplete; set both OPENROUTER_API_KEY and OPENROUTER_MODEL"
             )
-        # Three short attempts at most: primary, primary retry, optional fallback.
-        # Each attempt is capped at five seconds to stay below Gunicorn's worker timeout.
+
         request_timeout = _ai_request_timeout_seconds()
         current_app.logger.info(
-            "Starting Gemini prospect analysis with request timeout %s seconds",
-            request_timeout,
+            "Starting prospect analysis; Gemini primary, Gemini model fallback=%s, OpenRouter backup=%s; timeout=%s seconds",
+            bool(fallback_req), bool(openrouter_req), request_timeout,
         )
-        analysis = _ai_chat_completion(req, request_timeout, fallback_req=fallback_req)
+        analysis = _ai_chat_completion(
+            req, request_timeout, fallback_req=fallback_req, openrouter_req=openrouter_req
+        )
         prospect.research_notes = (prospect.research_notes + "\n\nAI analysis (review before use):\n" + analysis)[:10000]
         db.session.commit()
-        audit("AI prospect analysis completed", f"Prospect #{prospect.id}; provider configured")
+        audit("AI prospect analysis completed", "Provider configured; result reviewed before use")
         flash("AI analysis saved. Review and verify every claim before relying on it.", "success")
     except urllib.error.HTTPError as exc:
         db.session.rollback()
-        # Provider error bodies are deliberately not logged; they can contain
-        # request details. Status codes are enough to guide safe remediation.
-        current_app.logger.error("AI provider returned HTTP %s during prospect analysis", exc.code)
+        current_app.logger.error("Configured AI providers returned final HTTP %s during prospect analysis", exc.code)
         if exc.code == 401:
-            flash("AI provider rejected the API key (HTTP 401). Check the Gemini API key in Render; do not paste it into chat.", "error")
+            flash("An AI provider rejected its API key (HTTP 401). Check the relevant provider key privately in Render.", "error")
         elif exc.code == 403:
-            flash("AI provider denied access (HTTP 403). Check API-key permissions and provider project access.", "error")
+            flash("An AI provider denied access (HTTP 403). Check provider permissions and model access.", "error")
         elif exc.code == 404:
-            flash("AI model or endpoint was not found (HTTP 404). Check AI_API_BASE_URL and AI_MODEL.", "error")
+            flash("An AI model or endpoint was not found (HTTP 404). Check the configured model IDs and provider endpoints.", "error")
         elif exc.code == 429:
-            flash("AI provider rate limit or quota reached (HTTP 429). Check provider quota and retry later.", "error")
+            flash("An AI provider rate limit or quota was reached (HTTP 429). Wait and retry or check provider limits.", "error")
         elif exc.code in (500, 502, 503, 504):
-            flash(
-                "AI provider is temporarily unavailable (HTTP " + str(exc.code)
-                + "). Vanman tried the configured recovery path. If this continues, check Gemini availability/quota or configure AI_FALLBACK_MODEL in Render.",
-                "error",
-            )
+            flash("The configured AI providers are temporarily unavailable. Check provider status/quota and retry later.", "error")
         elif exc.code in (400, 405, 413, 415, 422):
-            flash(
-                "AI provider rejected the analysis request (HTTP " + str(exc.code)
-                + "). Check the model name, endpoint compatibility, and request format.",
-                "error",
-            )
+            flash("The configured AI providers rejected the analysis request (HTTP " + str(exc.code) + "). Check model compatibility and request format.", "error")
         else:
-            flash("AI provider returned HTTP " + str(exc.code) + ". Check provider status and configuration.", "error")
+            flash("An AI provider returned HTTP " + str(exc.code) + ". Check provider status and configuration.", "error")
     except urllib.error.URLError as exc:
         db.session.rollback()
-        # Log only the exception class and bounded reason text. Never log the
-        # request URL, headers, API key, or provider response body.
         reason = getattr(exc, "reason", "unspecified")
         current_app.logger.warning(
-            "AI provider connection failed during prospect analysis (%s): %s",
-            type(reason).__name__,
-            str(reason)[:300],
+            "Configured AI providers could not connect (%s): %s",
+            type(reason).__name__, str(reason)[:300],
         )
-        flash("AI provider connection failed. Check the Render logs for the safe network error detail.", "error")
+        flash("AI providers could not connect. Check the Render logs for the safe network error detail.", "error")
     except (TimeoutError, OSError) as exc:
         db.session.rollback()
         current_app.logger.warning(
-            "AI provider request timed out or failed at the socket layer (%s)",
-            type(exc).__name__,
+            "Configured AI providers timed out or failed at the socket layer (%s)", type(exc).__name__
         )
-        flash("AI provider timed out or the connection was interrupted. Wait briefly and retry.", "error")
+        flash("AI providers timed out or the connection was interrupted. Wait briefly and retry.", "error")
     except ValueError as exc:
         db.session.rollback()
         current_app.logger.warning("AI provider returned an unusable response: %s", str(exc)[:240])
-        flash("AI provider responded, but its result was invalid or incomplete. Check the model/endpoint compatibility and retry.", "error")
+        flash("An AI provider responded, but its result was invalid or incomplete. Check model compatibility and retry.", "error")
     except Exception:
         db.session.rollback()
-        current_app.logger.exception("AI prospect analysis failed")
-        flash("AI analysis failed. Check provider settings and application logs.", "error")
+        current_app.logger.exception("AI prospect analysis failed unexpectedly")
+        flash("AI analysis could not complete. Check the server logs for the error category.", "error")
     return redirect(url_for("sales_intelligence"))
 
 @sales_suite.route("/sales-intelligence/gmail/connect")
