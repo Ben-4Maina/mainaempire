@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Manual M-Pesa verification | Vanman</title><link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head>
+<body><main class="container"><h1>Manual M-Pesa Send Money submissions</h1>
+<p>Payment number configured: <strong>{{ payment_number or 'Not configured' }}</strong></p>
+<p>Open each receipt in the official M-Pesa account or statement. Approve only after independently confirming receipt, amount and sender. Never approve based only on the customer's screenshot or submitted code.</p>
+{% for category, message in get_flashed_messages(with_categories=true) %}<p class="alert {{ category }}" role="status">{{ message }}</p>{% endfor %}
+{% if submissions %}<div style="overflow-x:auto"><table><thead><tr><th>Submitted</th><th>Customer / request</th><th>Amount</th><th>Sender</th><th>Receipt</th><th>Status</th><th>Review</th></tr></thead><tbody>
+{% for item in submissions %}<tr><td>{{ item.created_at.strftime('%d %b %Y %H:%M') }}</td><td>{{ item.customer.name }}<br>Request #{{ item.quote.request_id }}</td><td>KSh {{ "{:,.2f}".format(item.amount_kes) }}</td><td>{{ item.sender_phone }}</td><td>{{ item.receipt_number }}</td><td>{{ item.status }}</td><td>{% if item.status == 'PENDING' %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="submission_id" value="{{ item.id }}"><button name="action" value="APPROVE" type="submit">Verify and approve</button><input name="review_note" maxlength="240" placeholder="Reason if rejecting"><button name="action" value="REJECT" type="submit">Reject</button></form>{% else %}{{ item.review_note }}{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>{% else %}<p>No manual payment submissions yet.</p>{% endif %}
+<p><a href="{{ url_for('service_requests') }}">Back to service requests</a></p></main></body></html>
