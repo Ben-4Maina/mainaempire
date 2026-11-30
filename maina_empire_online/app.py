@@ -825,6 +825,33 @@ def portal_reset_password(token):
     return render_template("portal_reset_password.html")
 
 
+@app.route("/portal/change-password", methods=["GET", "POST"])
+@limiter.limit("5 per hour", methods=["POST"])
+def customer_change_password():
+    account = current_customer()
+    if not account:
+        return redirect(url_for("portal_login"))
+    if request.method == "POST":
+        current_password = request.form.get("current_password", "")
+        new_password = request.form.get("new_password", "")
+        confirm = request.form.get("confirm", "")
+        if not account.check_password(current_password):
+            flash("Your current password is incorrect.", "error")
+        elif len(new_password) < 12:
+            flash("Use a new password with at least 12 characters.", "error")
+        elif new_password != confirm:
+            flash("The new passwords do not match.", "error")
+        elif account.check_password(new_password):
+            flash("Choose a password different from your current password.", "error")
+        else:
+            account.set_password(new_password)
+            db.session.commit()
+            session.clear()
+            flash("Your password has been changed. Please sign in again.", "success")
+            return redirect(url_for("portal_login"))
+    return render_template("portal_change_password.html")
+
+
 @app.route("/portal/profile", methods=["POST"])
 def customer_profile_update():
     account = current_customer()

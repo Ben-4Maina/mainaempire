@@ -537,3 +537,54 @@ def test_readiness_endpoint_returns_service_unavailable_when_database_fails(clie
     response = client.get("/readyz")
     assert response.status_code == 503
     assert response.get_json() == {"status": "not_ready", "database": "unavailable"}
+
+
+def test_remember_me_keeps_customer_signed_in_across_browser_client(client):
+    register(client)
+    client.post("/portal/logout")
+    response = client.post("/portal/login", data={
+        "email": "customer@example.com",
+        "password": "StrongTestPassword123!",
+        "remember_me": "on",
+    })
+    assert response.status_code == 302
+    with client.session_transaction() as customer_session:
+        assert customer_session.permanent is True
+
+    cookie = client.get_cookie(app.config["SESSION_COOKIE_NAME"])
+    assert cookie is not None
+    returning_client = app.test_client()
+    returning_client.set_cookie(app.config["SESSION_COOKIE_NAME"], cookie.value)
+    dashboard = returning_client.get("/portal")
+    assert dashboard.status_code == 200
+    assert b"Welcome, Test Customer" in dashboard.data
+
+
+def test_customer_can_change_password_and_must_sign_in_again(client):
+    register(client)
+    response = client.post("/portal/change-password", data={
+        "current_password": "StrongTestPassword123!",
+        "new_password": "NewStrongPassword456!",
+        "confirm": "NewStrongPassword456!",
+    }, follow_redirects=False)
+    assert response.status_code == 302
+    assert "/portal/login" in response.headers["Location"]
+    with app.app_context():
+        account = CustomerAccount.query.filter_by(email="customer@example.com").one()
+        assert account.check_password("NewStrongPassword456!")
+        assert not account.check_password("StrongTestPassword123!")
+    assert client.get("/portal", follow_redirects=False).status_code == 302
+
+
+def test_customer_cannot_change_password_with_wrong_current_password(client):
+    register(client)
+    response = client.post("/portal/change-password", data={
+        "current_password": "incorrect-current-password",
+        "new_password": "NewStrongPassword456!",
+        "confirm": "NewStrongPassword456!",
+    }, follow_redirects=True)
+    assert response.status_code == 200
+    assert b"current password is incorrect" in response.data
+    with app.app_context():
+        account = CustomerAccount.query.filter_by(email="customer@example.com").one()
+        assert account.check_password("StrongTestPassword123!")
