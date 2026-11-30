@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Research vault · Vanman{% endblock %}
+{% block heading %}Research & knowledge vault{% endblock %}
+{% block content %}
+<div class="welcome"><div><div class="eyebrow">SEPARATE KNOWLEDGE DATABASE</div><h1>Vanman Research Vault</h1><p>Store AI research, reports, prompts, analysis, documents and business intelligence away from customer and operations records.</p></div></div>
+{% for category, message in get_flashed_messages(with_categories=true) %}<div class="notice {{ category }}" role="status">{{ message }}</div>{% endfor %}
+{% if not configured %}
+<div class="panel"><h2>Research database not connected</h2><p>The vault is intentionally disabled until a separate database is provisioned and its connection is configured.</p><p>Create a new PostgreSQL database for Vanman research, then add its connection string to the Render environment as <code>VANMAN_RESEARCH_DATABASE_URL</code>. Do not reuse the customer database URL.</p><p>After saving the setting, redeploy or restart the service. The app will create only the research-vault table in that separate database.</p></div>
+{% else %}
+<div class="panel"><div class="panelhead"><div><div class="eyebrow">NEW KNOWLEDGE</div><h2>Save a research record</h2></div></div>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label for="record_type">Record type</label><select id="record_type" name="record_type" required>{% for item in record_types %}<option value="{{ item }}">{{ item|replace("_"," ")|title }}</option>{% endfor %}</select>
+<label for="division">Division</label><select id="division" name="division" required>{% for item in divisions %}<option value="{{ item }}">{{ item }}</option>{% endfor %}</select>
+<label for="title">Title</label><input id="title" name="title" maxlength="240" required>
+<label for="content">Research, findings or document text</label><textarea id="content" name="content" rows="8" maxlength="200000" required></textarea>
+<label for="source">Source URL or reference (optional)</label><input id="source" name="source" maxlength="500" type="text">
+<label for="tags">Tags (comma-separated)</label><input id="tags" name="tags" maxlength="800" placeholder="Gemini, market research, automation">
+<button type="submit">Save to research database</button></form></div>
+<div class="panel"><div class="panelhead"><div><div class="eyebrow">KNOWLEDGE LIBRARY</div><h2>Saved records</h2></div></div>
+<form method="get"><label for="q">Search title and content</label><input id="q" name="q" value="{{ query }}" maxlength="120" placeholder="Search the research vault"><button type="submit">Search</button></form>
+{% if records %}<div class="tablewrap"><table><thead><tr><th>Title / content</th><th>Type / division</th><th>Saved by</th><th>Date</th><th>Action</th></tr></thead><tbody>{% for item in records %}
+<tr><td><b>{{ item.title }}</b><p>{{ item.content[:500] }}{% if item.content|length > 500 %}…{% endif %}</p>{% if item.source %}<small>Source: {{ item.source }}</small>{% endif %}{% if item.tags %}<small>Tags: {{ item.tags|join(", ") }}</small>{% endif %}</td><td>{{ item.record_type|replace("_"," ")|title }}<br>{{ item.division }}</td><td>{{ item.created_by }}</td><td>{{ item.created_at.strftime("%d %b %Y") if item.created_at else "" }}</td><td><form method="post" action="{{ url_for("delete_research_record", record_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit">Delete</button></form></td></tr>
+{% endfor %}</tbody></table></div>{% else %}<p>No research records found. Save the first record above.</p>{% endif %}</div>
+{% endif %}
+{% endblock %}
