@@ -4,7 +4,7 @@ All external services are disabled until their server-side environment settings 
 configured. Discovery uses OpenStreetMap Overpass public business/place data;
 AI uses an OpenAI-compatible chat-completions endpoint; Gmail uses OAuth.
 """
-import os, json, secrets, hashlib, hmac, urllib.parse, urllib.request, urllib.error
+import os, json, secrets, hashlib, hmac, urllib.parse, urllib.request, urllib.error, time
 from datetime import datetime
 from flask import Blueprint, request, redirect, url_for, flash, session, current_app, render_template
 from flask_login import current_user
@@ -60,6 +60,45 @@ def _ai_request_timeout_seconds():
     # Leave time for Flask to handle the result and return a response before
     # Gunicorn's default 30-second worker timeout is reached.
     return min(max(configured, 5), 20)
+
+
+def _ai_chat_completion(req, timeout_seconds):
+    """Call the configured chat-completions API with bounded transient retry.
+
+    Two short attempts fit inside the synchronous Gunicorn request budget.
+    Only transient gateway/server failures are retried; auth, quota, model,
+    and request errors are returned immediately.
+    """
+    attempt_timeout = min(max(int(timeout_seconds), 5), 8)
+    for attempt in range(2):
+        try:
+            with urllib.request.urlopen(req, timeout=attempt_timeout) as response:
+                raw = response.read(500_000)
+            try:
+                payload = json.loads(raw.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise ValueError("AI provider returned an invalid JSON response.") from exc
+            if not isinstance(payload, dict):
+                raise ValueError("AI provider response was not a JSON object.")
+            choices = payload.get("choices")
+            if not isinstance(choices, list) or not choices:
+                raise ValueError("AI provider response did not contain any choices.")
+            first = choices[0]
+            message = first.get("message") if isinstance(first, dict) else None
+            content = message.get("content") if isinstance(message, dict) else None
+            if not isinstance(content, str) or not content.strip():
+                raise ValueError("AI provider returned empty or unsupported analysis content.")
+            return content.strip()
+        except urllib.error.HTTPError as exc:
+            if exc.code in (500, 502, 503, 504) and attempt == 0:
+                current_app.logger.warning(
+                    "AI provider returned transient HTTP %s; retrying once within bounded request budget",
+                    exc.code,
+                )
+                time.sleep(1)
+                continue
+            raise
+    raise RuntimeError("AI provider request did not complete.")
 
 
 def _secret():
@@ -208,9 +247,7 @@ def analyse_prospect(prospect_id):
             "Starting Gemini prospect analysis with request timeout %s seconds",
             request_timeout,
         )
-        with urllib.request.urlopen(req, timeout=request_timeout) as response:
-            result = json.loads(response.read(500_000).decode())
-        analysis = result["choices"][0]["message"]["content"]
+        analysis = _ai_chat_completion(req, request_timeout)
         prospect.research_notes = (prospect.research_notes + "\n\nAI analysis (review before use):\n" + analysis)[:10000]
         db.session.commit()
         audit("AI prospect analysis completed", f"Prospect #{prospect.id}; provider configured")
@@ -228,6 +265,18 @@ def analyse_prospect(prospect_id):
             flash("AI model or endpoint was not found (HTTP 404). Check AI_API_BASE_URL and AI_MODEL.", "error")
         elif exc.code == 429:
             flash("AI provider rate limit or quota reached (HTTP 429). Check provider quota and retry later.", "error")
+        elif exc.code in (500, 502, 503, 504):
+            flash(
+                "AI provider is temporarily unavailable (HTTP " + str(exc.code)
+                + "). Vanman retried once safely. Wait briefly and try again; check provider status if it continues.",
+                "error",
+            )
+        elif exc.code in (400, 405, 413, 415, 422):
+            flash(
+                "AI provider rejected the analysis request (HTTP " + str(exc.code)
+                + "). Check the model name, endpoint compatibility, and request format.",
+                "error",
+            )
         else:
             flash("AI provider returned HTTP " + str(exc.code) + ". Check provider status and configuration.", "error")
     except urllib.error.URLError as exc:
@@ -241,13 +290,17 @@ def analyse_prospect(prospect_id):
             str(reason)[:300],
         )
         flash("AI provider connection failed. Check the Render logs for the safe network error detail.", "error")
-    except TimeoutError as exc:
+    except (TimeoutError, OSError) as exc:
         db.session.rollback()
         current_app.logger.warning(
-            "AI provider request timed out during prospect analysis (%s)",
+            "AI provider request timed out or failed at the socket layer (%s)",
             type(exc).__name__,
         )
-        flash("AI provider request timed out. Retry later or check provider availability.", "error")
+        flash("AI provider timed out or the connection was interrupted. Wait briefly and retry.", "error")
+    except ValueError as exc:
+        db.session.rollback()
+        current_app.logger.warning("AI provider returned an unusable response: %s", str(exc)[:240])
+        flash("AI provider responded, but its result was invalid or incomplete. Check the model/endpoint compatibility and retry.", "error")
     except Exception:
         db.session.rollback()
         current_app.logger.exception("AI prospect analysis failed")
