@@ -26,9 +26,9 @@ def research_admin_client(tmp_path, monkeypatch):
     response = client.post("/login", data={"username": username, "password": "TestAdminPassword123!"})
     assert response.status_code == 302
     yield client
-    with app.app_context():
-        User.query.filter_by(username=username).delete()
-        db.session.commit()
+    # The login and audit trail intentionally reference this temporary user.
+    # CI uses a disposable test database, so leave the row for the suite teardown
+    # rather than violating the audit_log foreign-key constraint.
     if app_module._research_engine is not None:
         app_module._research_engine.dispose()
         app_module._research_engine = None
