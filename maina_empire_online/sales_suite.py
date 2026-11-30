@@ -112,6 +112,31 @@ def _ai_chat_completion(req, timeout_seconds, fallback_req=None):
             elif label == "fallback":
                 current_app.logger.error("AI fallback model also returned HTTP %s", exc.code)
                 raise
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            # A socket timeout or connection-level failure is transient too.
+            # Keep the same strict attempt budget and never log request headers/keys.
+            last_error = exc
+            reason = getattr(exc, "reason", exc)
+            error_type = type(reason).__name__
+            if label == "primary":
+                current_app.logger.warning(
+                    "AI primary model connection failed (%s); one bounded retry will follow",
+                    error_type,
+                )
+                time.sleep(1)
+            elif label == "primary_retry" and fallback_req is not None:
+                current_app.logger.warning(
+                    "AI primary model connection failed again (%s); trying configured fallback model",
+                    error_type,
+                )
+            elif label == "primary_retry":
+                raise
+            elif label == "fallback":
+                current_app.logger.error(
+                    "AI fallback model connection also failed (%s)",
+                    error_type,
+                )
+                raise
     if last_error is not None:
         raise last_error
     raise RuntimeError("AI provider request did not complete.")
