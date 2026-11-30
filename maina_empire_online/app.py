@@ -761,6 +761,22 @@ class MpesaPaymentAttempt(db.Model):
     updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow, nullable=False)
     quote = db.relationship('ServiceQuote', backref=db.backref('payment_attempts', lazy=True))
 
+class ManualMpesaSubmission(db.Model):
+    """Customer-submitted Send Money receipt awaiting independent admin verification."""
+    id = db.Column(db.Integer, primary_key=True)
+    quote_id = db.Column(db.Integer, db.ForeignKey('service_quote.id'), nullable=False, index=True)
+    customer_id = db.Column(db.Integer, db.ForeignKey('customer_account.id'), nullable=False, index=True)
+    sender_phone = db.Column(db.String(12), nullable=False)
+    receipt_number = db.Column(db.String(40), nullable=False, unique=True, index=True)
+    amount_kes = db.Column(db.Numeric(14, 2), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default='PENDING', index=True)
+    reviewed_by = db.Column(db.Integer, db.ForeignKey('user.id'))
+    review_note = db.Column(db.String(240), nullable=False, default='')
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+    reviewed_at = db.Column(db.DateTime)
+    quote = db.relationship('ServiceQuote', backref=db.backref('manual_mpesa_submissions', lazy=True))
+    customer = db.relationship('CustomerAccount')
+
 def _customer_token_serializer():
     return URLSafeTimedSerializer(app.config["SECRET_KEY"], salt="maina-empire-customer-account-v1")
 
@@ -1066,7 +1082,8 @@ def customer_portal():
         customer_id=account.id, is_read=False).count()
     return render_template("customer_portal.html", customer=account, requests=requests,
         divisions=divisions, open_requests=open_requests,
-        completed_requests=completed_requests, unread_notifications=unread_notifications)
+        completed_requests=completed_requests, unread_notifications=unread_notifications,
+        manual_payment_number=os.environ.get("VANMAN_MANUAL_MPESA_NUMBER", "").strip())
 
 
 @app.route("/service-requests", methods=["GET", "POST"])
@@ -1525,6 +1542,83 @@ def pay_service_request(request_id):
         db.session.rollback(); flash(str(exc), 'error')
     return redirect(url_for('customer_portal'))
 
+@app.route('/portal/service-requests/<int:request_id>/manual-mpesa', methods=['POST'])
+def submit_manual_mpesa_payment(request_id):
+    account = current_customer()
+    if not account:
+        return redirect(url_for('portal_login'))
+    item = ServiceRequest.query.filter_by(id=request_id, customer_id=account.id).first_or_404()
+    quote = ServiceQuote.query.filter_by(request_id=item.id).first()
+    if item.status != 'ACCEPTED' or not quote or quote.status != 'UNPAID':
+        flash('This request is not currently ready for payment.', 'error')
+        return redirect(url_for('customer_portal'))
+    try:
+        sender_phone = _kenyan_phone(request.form.get('sender_phone', ''))
+        receipt = re.sub(r'[^A-Za-z0-9]', '', request.form.get('receipt_number', '').upper())
+        if not re.fullmatch(r'[A-Z0-9]{8,20}', receipt):
+            raise ValueError('Enter the M-Pesa transaction code exactly as shown in your confirmation message.')
+        submitted_amount = money(request.form.get('amount_kes', ''))
+        if submitted_amount != quote.amount_kes:
+            raise ValueError('The submitted amount must match the agreed service price.')
+        if ManualMpesaSubmission.query.filter_by(receipt_number=receipt).first():
+            raise ValueError('That M-Pesa transaction code has already been submitted.')
+        db.session.add(ManualMpesaSubmission(
+            quote_id=quote.id, customer_id=account.id, sender_phone=sender_phone,
+            receipt_number=receipt, amount_kes=submitted_amount, status='PENDING'
+        ))
+        db.session.commit()
+        flash('Payment details submitted for verification. Your request remains unpaid until an administrator confirms the transaction.', 'success')
+    except ValueError as exc:
+        db.session.rollback()
+        flash(str(exc), 'error')
+    return redirect(url_for('customer_portal'))
+
+@app.route('/admin/manual-mpesa-payments', methods=['GET', 'POST'])
+@admin_required
+def admin_manual_mpesa_payments():
+    if request.method == 'POST':
+        submission = db.get_or_404(ManualMpesaSubmission, request.form.get('submission_id', type=int))
+        action = request.form.get('action', '').strip().upper()
+        if submission.status != 'PENDING':
+            flash('This submission has already been reviewed.', 'error')
+        elif action == 'APPROVE':
+            duplicate = ManualMpesaSubmission.query.filter(
+                ManualMpesaSubmission.id != submission.id,
+                ManualMpesaSubmission.receipt_number == submission.receipt_number,
+                ManualMpesaSubmission.status == 'APPROVED'
+            ).first()
+            if duplicate or submission.quote.status != 'UNPAID' or submission.amount_kes != submission.quote.amount_kes:
+                flash('Cannot approve: receipt may be duplicated or quote/amount no longer matches. Reconcile manually.', 'error')
+            else:
+                submission.status = 'APPROVED'
+                submission.reviewed_by = current_user.id
+                submission.reviewed_at = utcnow()
+                submission.review_note = 'Administrator independently verified the transaction.'
+                submission.quote.status = 'PAID'
+                db.session.add(ServiceRequestEvent(
+                    request_id=submission.quote.request_id, actor_type='ADMIN',
+                    actor_id=current_user.id, visibility='CUSTOMER',
+                    message='Your M-Pesa payment was verified by Vanman.',
+                    new_status=submission.quote.service_request.status
+                ))
+                db.session.commit()
+                audit('Manual M-Pesa payment verified', 'Submission #%s; request #%s' % (submission.id, submission.quote.request_id))
+                flash('Payment marked paid after administrator verification.', 'success')
+        elif action == 'REJECT':
+            submission.status = 'REJECTED'
+            submission.reviewed_by = current_user.id
+            submission.reviewed_at = utcnow()
+            submission.review_note = (request.form.get('review_note', '').strip() or 'Not verified')[:240]
+            db.session.commit()
+            audit('Manual M-Pesa submission rejected', 'Submission #%s' % submission.id)
+            flash('Submission rejected; the service request remains unpaid.', 'success')
+        else:
+            flash('Choose a valid review action.', 'error')
+        return redirect(url_for('admin_manual_mpesa_payments'))
+    submissions = ManualMpesaSubmission.query.order_by(ManualMpesaSubmission.created_at.desc()).limit(300).all()
+    return render_template('manual_mpesa_review.html', submissions=submissions,
+        payment_number=os.environ.get('VANMAN_MANUAL_MPESA_NUMBER', '').strip())
+
 @app.route('/payments/mpesa/callback', methods=['POST'])
 @csrf.exempt
 def mpesa_callback():
@@ -1781,6 +1875,7 @@ def system_check():
         ("Maina-AI", ["AI_API_BASE_URL", "AI_API_KEY", "AI_MODEL"]),
         ("Gmail", ["GMAIL_OAUTH_CLIENT_JSON", "GMAIL_OAUTH_REDIRECT_URI", "GMAIL_TOKEN_ENCRYPTION_KEY"]),
         ("M-Pesa", ["MPESA_CONSUMER_KEY", "MPESA_CONSUMER_SECRET", "MPESA_SHORTCODE", "MPESA_PASSKEY", "MPESA_ENV"]),
+        ("Manual M-Pesa Send Money", ["VANMAN_MANUAL_MPESA_NUMBER"]),
         ("Security", ["SECRET_KEY", "SALES_UNSUBSCRIBE_SECRET"]),
         ("Owner access", ["OWNER_USERNAME"]),
     ]
