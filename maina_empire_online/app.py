@@ -1505,10 +1505,13 @@ def integration_status():
         except Exception:
             gmail_encryption_ok = False
     gmail_redirect = os.environ.get("GMAIL_OAUTH_REDIRECT_URI", "").strip()
-    gmail_redirect_parts = _urlsplit(gmail_redirect) if gmail_redirect else None
+    gmail_public_base = os.environ.get(
+        "VANMAN_PUBLIC_URL", "https://mainaepire.onrender.com"
+    ).strip().rstrip("/")
+    gmail_expected_redirect = gmail_public_base + "/sales-intelligence/gmail/callback"
     gmail_redirect_ok = bool(
-        gmail_redirect_parts and gmail_redirect_parts.scheme == "https"
-        and gmail_redirect_parts.netloc
+        gmail_public_base.startswith("https://")
+        and gmail_redirect == gmail_expected_redirect
     )
     gmail_ready = gmail_client_ok and gmail_encryption_ok and gmail_redirect_ok
 
