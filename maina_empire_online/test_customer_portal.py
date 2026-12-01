@@ -3,6 +3,7 @@ import pytest
 
 from app import app, db, limiter, User, CustomerAccount, ServiceRequest, ServiceQuote, SalesProspect, SalesEmailDraft, Order, CustomerChatMessage, _customer_token_serializer
 from sales_suite import SalesActivity, EmailSuppression
+from test_db_safety import assert_isolated_test_database
 
 
 @pytest.fixture()
@@ -15,6 +16,7 @@ def client(monkeypatch):
         WTF_CSRF_ENABLED=False,
         SESSION_COOKIE_SECURE=False,
     )
+    assert_isolated_test_database(app.config.get("SQLALCHEMY_DATABASE_URI"), app.config.get("TESTING", False))
     with app.app_context():
         db.drop_all()
         db.create_all()
