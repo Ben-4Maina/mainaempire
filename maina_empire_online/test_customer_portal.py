@@ -1,7 +1,7 @@
 from io import BytesIO
 import pytest
 
-from app import app, db, limiter, User, CustomerAccount, ServiceRequest, ServiceQuote, AutomaticDeliveryJob, SalesProspect, SalesEmailDraft, Order, CustomerChatMessage, _customer_token_serializer
+from app import app, db, limiter, User, CustomerAccount, ServiceRequest, ServiceQuote, AutomaticDeliveryJob, _enqueue_automatic_delivery, SalesProspect, SalesEmailDraft, Order, CustomerChatMessage, _customer_token_serializer
 from sales_suite import SalesActivity, EmailSuppression
 from test_db_safety import assert_isolated_test_database
 
@@ -722,3 +722,50 @@ def test_customer_can_download_only_own_generated_paid_deliverable(client):
 
     denied = client.get(f"/portal/requests/{other_request_id}/download")
     assert denied.status_code == 404
+
+
+
+def test_verified_paid_catalogue_order_is_queued_once_when_enabled(client, monkeypatch):
+    monkeypatch.setenv("VANMAN_AUTOMATIC_DELIVERY_ENABLED", "1")
+    with app.app_context():
+        customer = CustomerAccount(
+            name="Auto Customer", email="auto@example.com", password_hash="unused",
+        )
+        db.session.add(customer)
+        db.session.flush()
+        item = ServiceRequest(
+            customer_id=customer.id, division="Maina-AI",
+            service="AI Business Assessment", description="Business details",
+            budget_kes=0, status="ACCEPTED",
+        )
+        db.session.add(item)
+        db.session.flush()
+        db.session.add(ServiceQuote(request_id=item.id, amount_kes=2500, status="PAID"))
+        db.session.flush()
+        assert _enqueue_automatic_delivery(item) is True
+        db.session.commit()
+        assert _enqueue_automatic_delivery(item) is False
+        db.session.commit()
+        assert AutomaticDeliveryJob.query.filter_by(request_id=item.id).count() == 1
+
+
+def test_automatic_delivery_stays_disabled_by_default(client, monkeypatch):
+    monkeypatch.delenv("VANMAN_AUTOMATIC_DELIVERY_ENABLED", raising=False)
+    with app.app_context():
+        customer = CustomerAccount(
+            name="Manual Customer", email="manual@example.com", password_hash="unused",
+        )
+        db.session.add(customer)
+        db.session.flush()
+        item = ServiceRequest(
+            customer_id=customer.id, division="Maina-AI",
+            service="AI Business Assessment", description="Business details",
+            budget_kes=0, status="ACCEPTED",
+        )
+        db.session.add(item)
+        db.session.flush()
+        db.session.add(ServiceQuote(request_id=item.id, amount_kes=2500, status="PAID"))
+        db.session.flush()
+        assert _enqueue_automatic_delivery(item) is False
+        db.session.commit()
+        assert AutomaticDeliveryJob.query.filter_by(request_id=item.id).count() == 0
