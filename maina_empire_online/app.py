@@ -845,25 +845,17 @@ def portal_register():
         elif password != confirm:
             flash("The passwords do not match.", "error")
         elif CustomerAccount.query.filter_by(email=email).first():
-            flash("An account with that email already exists. Please sign in or request a verification link.", "error")
+            flash("An account with that email already exists. Please sign in.", "error")
         else:
             account = CustomerAccount(name=name, email=email,
                 phone=request.form.get("phone", "").strip(),
                 organization=request.form.get("organization", "").strip(),
-                email_verified=False)
+                email_verified=True,
+                email_verified_at=utcnow())
             account.set_password(password)
             db.session.add(account)
             db.session.commit()
-            token = _customer_token_serializer().dumps({"account_id": account.id, "email": account.email})
-            verify_url = _customer_account_email_link("customer_verify_email", account, token)
-            try:
-                _send_customer_account_email(account.email, "Verify your Vanman account",
-                    "Welcome to Vanman. Verify your email address using this link (valid for 24 hours):\n\n" + verify_url +
-                    "\n\nIf you did not create this account, you can ignore this message.")
-                flash("Account created. Check your email for a verification link before signing in.", "success")
-            except Exception:
-                app.logger.exception("Customer verification email delivery failed")
-                flash("Your account was created but verification email delivery is not ready. Please try resending later or contact support.", "error")
+            flash("Your Vanman customer account has been created. You can now sign in.", "success")
             return redirect(url_for("portal_login"))
     return render_template("portal_register.html")
 
@@ -893,20 +885,9 @@ def customer_verify_email(token):
 @limiter.limit("5 per hour", methods=["POST"])
 def portal_resend_verification():
     if request.method == "POST":
-        email = request.form.get("email", "").strip().lower()
-        account = CustomerAccount.query.filter_by(email=email).first()
-        # Use the same response whether or not the address exists.
-        if account and account.active and not account.email_verified:
-            token = _customer_token_serializer().dumps({"account_id": account.id, "email": account.email})
-            verify_url = _customer_account_email_link("customer_verify_email", account, token)
-            try:
-                _send_customer_account_email(account.email, "Verify your Vanman account",
-                    "Use this link to verify your email address (valid for 24 hours):\n\n" + verify_url)
-            except Exception:
-                app.logger.exception("Customer verification resend failed")
-        flash("If an unverified account exists for that address, a verification email has been sent.", "success")
+        flash("Email verification is no longer required. Please sign in with your email and password.", "success")
         return redirect(url_for("portal_login"))
-    return render_template("portal_resend_verification.html")
+    return redirect(url_for("portal_login"))
 
 
 @app.route("/portal/forgot-password", methods=["GET", "POST"])
@@ -1019,9 +1000,11 @@ def portal_login():
         email = request.form.get("email", "").strip().lower()
         account = CustomerAccount.query.filter_by(email=email).first()
         if account and account.active and account.check_password(request.form.get("password", "")):
+            # Email verification is disabled; normal password authentication still applies.
             if not account.email_verified:
-                flash("Please verify your email before signing in. You can request a new verification link below.", "error")
-                return redirect(url_for("portal_resend_verification"))
+                account.email_verified = True
+                account.email_verified_at = utcnow()
+                db.session.commit()
             session.clear()
             session["customer_account_id"] = account.id
             remember = request.form.get("remember_me") == "on"
