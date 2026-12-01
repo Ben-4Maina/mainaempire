@@ -390,13 +390,17 @@ def gmail_connect():
     try:
         from google_auth_oauthlib.flow import Flow
         client = _gmail_credentials()
+        # Persist the PKCE verifier in the signed Flask session so the callback
+        # can prove possession when exchanging Google's authorization code.
+        code_verifier = secrets.token_urlsafe(64)
         flow = Flow.from_client_config({"web": client}, scopes=[
             "https://www.googleapis.com/auth/gmail.compose",
             "https://www.googleapis.com/auth/gmail.send",
-        ])
+        ], code_verifier=code_verifier)
         flow.redirect_uri = os.environ.get("GMAIL_OAUTH_REDIRECT_URI") or url_for("sales_suite.gmail_callback", _external=True)
         auth_url, state = flow.authorization_url(access_type="offline", include_granted_scopes="true", prompt="consent")
         session["gmail_oauth_state"] = state
+        session["gmail_oauth_code_verifier"] = code_verifier
         return redirect(auth_url)
     except Exception as exc:
         current_app.logger.exception("Gmail OAuth start failed")
@@ -409,13 +413,16 @@ def gmail_callback():
     try:
         from google_auth_oauthlib.flow import Flow
         state = session.pop("gmail_oauth_state", None)
+        code_verifier = session.pop("gmail_oauth_code_verifier", None)
         if not state or not secrets.compare_digest(state, request.args.get("state", "")):
             raise RuntimeError("Invalid Gmail authorisation state.")
+        if not code_verifier:
+            raise RuntimeError("Missing Gmail OAuth PKCE verifier; restart the connection flow.")
         client = _gmail_credentials()
         flow = Flow.from_client_config({"web": client}, scopes=[
             "https://www.googleapis.com/auth/gmail.compose",
             "https://www.googleapis.com/auth/gmail.send",
-        ], state=state)
+        ], state=state, code_verifier=code_verifier)
         flow.redirect_uri = os.environ.get("GMAIL_OAUTH_REDIRECT_URI") or url_for("sales_suite.gmail_callback", _external=True)
         flow.fetch_token(authorization_response=request.url)
         creds = flow.credentials
