@@ -20,6 +20,8 @@ CHECKS = [
     ("/privacy", "privacy notice"),
     ("/robots.txt", "robots.txt"),
     ("/sitemap.xml", "sitemap"),
+    ("/static/style.css", "stylesheet asset"),
+    ("/static/favicon.svg", "favicon asset"),
 ]
 REQUIRED_HEADERS = {
     "X-Content-Type-Options": "nosniff",
@@ -63,7 +65,17 @@ def main():
             failures += 1
             continue
 
-        if path == "/healthz":
+        if path == "/static/style.css":
+            if len(body) <= 1000 or headers.get_content_type() != "text/css":
+                print("FAIL  stylesheet is empty, truncated, or has the wrong content type")
+                failures += 1
+                continue
+        elif path == "/static/favicon.svg":
+            if b"<svg" not in body or headers.get_content_type() != "image/svg+xml":
+                print("FAIL  favicon is empty, invalid, or has the wrong content type")
+                failures += 1
+                continue
+        elif path == "/healthz":
             try:
                 payload = json.loads(body.decode("utf-8"))
             except (UnicodeDecodeError, ValueError):
