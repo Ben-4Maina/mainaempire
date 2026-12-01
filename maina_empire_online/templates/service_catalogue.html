@@ -1,0 +1,5 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vanman services</title><link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head>
+<body><main class="authcard" style="max-width:900px"><h1>VANMAN SERVICES</h1><p>Choose a service and tell us what you need. We will confirm the quotation and payment instructions in your customer dashboard.</p><p><a href="{{ url_for('customer_portal') }}">← Back to dashboard</a></p>
+<div class="service-grid">{% for slug, service in services.items() %}<article class="panel"><h2>{{ service.name }}</h2><p>{{ service.summary }}</p><a class="btn primary" href="{{ url_for('automatic_services.service_order_form', slug=slug) }}">Request this service</a></article>{% endfor %}</div>
+</main></body></html>
