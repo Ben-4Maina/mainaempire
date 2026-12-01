@@ -31,7 +31,7 @@ def clear_integration_environment(monkeypatch):
     for name in (
         "AI_API_BASE_URL", "AI_API_KEY", "AI_MODEL",
         "GMAIL_OAUTH_CLIENT_JSON", "GMAIL_TOKEN_ENCRYPTION_KEY",
-        "GMAIL_OAUTH_REDIRECT_URI", "MPESA_ENV", "MPESA_CONSUMER_KEY",
+        "GMAIL_OAUTH_REDIRECT_URI", "VANMAN_PUBLIC_URL", "MPESA_ENV", "MPESA_CONSUMER_KEY",
         "MPESA_CONSUMER_SECRET", "MPESA_SHORTCODE", "MPESA_PASSKEY",
     ):
         monkeypatch.delenv(name, raising=False)
