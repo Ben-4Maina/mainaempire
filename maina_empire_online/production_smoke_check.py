@@ -104,16 +104,21 @@ def main():
                 failures += 1
                 continue
 
-        print("PASS  {} ({})".format(label, path))
-        passed += 1
         if path == "/":
-            for header, expected in REQUIRED_HEADERS.items():
-                if headers.get(header) != expected:
+            missing_headers = [
+                header for header, expected in REQUIRED_HEADERS.items()
+                if headers.get(header) != expected
+            ]
+            if missing_headers:
+                for header in missing_headers:
                     print("FAIL  missing or incorrect security header: {}".format(header))
-                    failures += 1
-        if path == "/":
+                failures += len(missing_headers)
+                continue
             if parsed.scheme == "https" and not headers.get("Strict-Transport-Security"):
                 print("WARN  HSTS header not observed on homepage response")
+
+        print("PASS  {} ({})".format(label, path))
+        passed += 1
 
     print("\n{} passed; {} failed.".format(passed, failures))
     return 1 if failures else 0
