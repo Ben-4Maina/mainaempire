@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Automatic delivery monitor | Vanman{% endblock %}
+{% block heading %}Automatic delivery monitor{% endblock %}
+{% block content %}
+<div class="pagehead"><div><h1>Automatic delivery monitor</h1><p>Monitor paid Maina-AI jobs processed by the separate background worker.</p></div></div>
+{% if enabled %}<p class="alert success">Automatic delivery trigger is enabled by server configuration.</p>{% else %}<p class="alert warning">Automatic delivery is disabled. Paid orders will not be automatically queued until the worker is deployed and VANMAN_AUTOMATIC_DELIVERY_ENABLED=1 is configured.</p>{% endif %}
+<div class="stats-grid">
+{% for status, count in counts.items() %}<div class="stat-card"><span>{{ status|replace('_',' ') }}</span><strong>{{ count }}</strong></div>{% endfor %}
+</div>
+<section class="panel"><h2>Recent jobs</h2>
+{% for job in jobs %}
+<article class="request-card">
+<h3>{{ job.service_request.reference_code or ('#' ~ job.request_id) }} — {{ job.service_request.service }}</h3>
+<p><strong>{{ job.service_request.customer.name }}</strong> · {{ job.status }} · Attempts {{ job.attempts }}/{{ job.max_attempts }}</p>
+<p>Payment: {{ job.service_request.quote.status if job.service_request.quote else 'NO QUOTE' }} · Created {{ job.created_at.strftime('%d %b %Y %H:%M') }}</p>
+{% if job.error_code %}<p class="alert error">{{ job.error_code }} — {{ job.error_message }}</p>{% endif %}
+{% if job.status == 'GENERATED' %}<p><a href="{{ url_for('automatic_services.download_deliverable', request_id=job.request_id) }}">Open customer download route</a></p>{% endif %}
+</article>
+{% else %}<p>No automatic delivery jobs have been created.</p>{% endfor %}
+</section>
+{% endblock %}
