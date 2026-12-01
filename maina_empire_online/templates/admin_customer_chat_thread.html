@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Chat with {{ customer.name }} · Vanman{% endblock %}
+{% block heading %}Customer conversation{% endblock %}
+{% block content %}
+<style>.admin-chat-log{display:flex;flex-direction:column;gap:.75rem;max-height:65vh;overflow:auto;padding:1rem;background:#f8fafc;border:1px solid #dce3ea;border-radius:14px}.admin-chat-message{max-width:82%;padding:.8rem 1rem;border-radius:12px;background:#eef2f7;white-space:pre-wrap;overflow-wrap:anywhere}.admin-chat-message.customer{align-self:flex-start}.admin-chat-message.admin{align-self:flex-end;background:#e2f2e9}.admin-chat-message.auto{align-self:flex-start;background:#fff;border:1px dashed #cbd5e1}.admin-chat-message small{display:block;margin-top:.4rem;color:#64748b}</style>
+<div class="pagehead"><div><h1>{{ customer.name }}</h1><p>{{ customer.email }}{% if customer.organization %} · {{ customer.organization }}{% endif %}</p></div><a class="btn secondary" href="{{ url_for('admin_customer_chat') }}">Back to inbox</a></div>
+<div class="admin-chat-log" aria-live="polite">{% for item in messages %}<article class="admin-chat-message {{ item.sender_type|lower }}"><strong>{% if item.sender_type == 'CUSTOMER' %}Customer{% elif item.sender_type == 'ADMIN' %}Vanman admin{% else %}Automated reply{% endif %}</strong><div>{{ item.message }}</div><small>{{ item.created_at.strftime('%d %b %Y %H:%M') }}</small></article>{% else %}<p>No messages yet.</p>{% endfor %}</div>
+<section class="panel" style="margin-top:1rem"><h2>Reply to customer</h2><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label for="message">Message</label><textarea id="message" name="message" required minlength="2" maxlength="2000" rows="4"></textarea><button type="submit">Send reply</button></form></section>
+{% endblock %}
