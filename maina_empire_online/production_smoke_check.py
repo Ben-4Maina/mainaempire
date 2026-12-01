@@ -7,6 +7,7 @@ change records, send messages, or initiate payments.
 import argparse
 import json
 import sys
+import xml.etree.ElementTree as ET
 from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin, urlsplit
 from urllib.request import Request, urlopen
@@ -65,13 +66,22 @@ def main():
             failures += 1
             continue
 
-        if path == "/static/style.css":
-            if len(body) <= 1000 or headers.get_content_type() != "text/css":
-                print("FAIL  stylesheet is empty, truncated, or has the wrong content type")
+        if path == "/":
+            if b'href="/static/style.css"' not in body or b'href="/static/favicon.svg"' not in body:
+                print("FAIL  homepage does not reference the expected stylesheet and favicon")
+                failures += 1
+                continue
+        elif path == "/static/style.css":
+            if not body.strip() or b":root" not in body or b"body" not in body or headers.get_content_type() != "text/css":
+                print("FAIL  stylesheet is empty, invalid, or has the wrong content type")
                 failures += 1
                 continue
         elif path == "/static/favicon.svg":
-            if b"<svg" not in body or headers.get_content_type() != "image/svg+xml":
+            try:
+                favicon_root = ET.fromstring(body)
+            except ET.ParseError:
+                favicon_root = None
+            if favicon_root is None or favicon_root.tag.rsplit("}", 1)[-1] != "svg" or headers.get_content_type() != "image/svg+xml":
                 print("FAIL  favicon is empty, invalid, or has the wrong content type")
                 failures += 1
                 continue
@@ -105,7 +115,7 @@ def main():
             if parsed.scheme == "https" and not headers.get("Strict-Transport-Security"):
                 print("WARN  HSTS header not observed on homepage response")
 
-    print("\n{} passed; {} failed.".format(len(CHECKS) - failures, failures))
+    print("\n{} passed; {} failed.".format(passed, failures))
     return 1 if failures else 0
 
 
