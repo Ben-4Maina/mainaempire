@@ -672,7 +672,7 @@ class CustomerAccount(db.Model):
     organization = db.Column(db.String(160), default="")
     password_hash = db.Column(db.String(255), nullable=False)
     active = db.Column(db.Boolean, default=True, nullable=False)
-    email_verified = db.Column(db.Boolean, default=True, nullable=False)
+    email_verified = db.Column(db.Boolean, default=False, nullable=False)
     email_verified_at = db.Column(db.DateTime)
     created_at = db.Column(db.DateTime, default=utcnow)
 
@@ -928,10 +928,10 @@ def portal_resend_verification():
                 _send_customer_account_email(
                     account.email,
                     "Verify your Vanman customer account",
-                    "Hello " + account.name + ",\\n\\n"
-                    "Use this link to verify your Vanman customer account:\\n"
+                    "Hello " + account.name + ",\n\n"
+                    "Use this link to verify your Vanman customer account:\n"
                     + verification_link
-                    + "\\n\\nThis link expires in 24 hours."
+                    + "\n\nThis link expires in 24 hours."
                 )
             except Exception:
                 app.logger.exception("Customer verification resend failed")
