@@ -1,5 +1,5 @@
 
-import os, secrets, hashlib, hmac, csv, io, base64, json, re
+import os, secrets, hashlib, hmac, csv, io, base64, json, re, threading
 import urllib.request, urllib.error
 from zoneinfo import ZoneInfo
 from datetime import datetime, date, timedelta
@@ -2177,6 +2177,42 @@ with app.app_context():
     if "sales_stage" not in prospect_columns:
         db.session.execute(text("ALTER TABLE sales_prospect ADD COLUMN sales_stage VARCHAR(30) NOT NULL DEFAULT 'NEW'"))
         db.session.commit()
+
+
+# Optional no-extra-service fulfilment runner. Disabled unless explicitly enabled.
+_inline_delivery_start_lock = threading.Lock()
+_inline_delivery_started = False
+
+
+def _start_inline_delivery_worker():
+    """Start one durable-queue consumer thread in this web process."""
+    global _inline_delivery_started
+    if os.environ.get("VANMAN_INLINE_DELIVERY_WORKER", "").strip() != "1":
+        return
+    with _inline_delivery_start_lock:
+        if _inline_delivery_started:
+            return
+        _inline_delivery_started = True
+
+        def _run():
+            try:
+                from automatic_delivery_worker import run_worker
+                run_worker()
+            except Exception:
+                app.logger.exception("Inline automatic-delivery worker stopped")
+
+        thread = threading.Thread(
+            target=_run, name="vanman-inline-delivery", daemon=True
+        )
+        thread.start()
+
+
+@app.before_request
+def _ensure_inline_delivery_worker():
+    # Starting on the first web request avoids running a thread during build,
+    # migrations, CLI commands, or a preloaded Gunicorn master process.
+    _start_inline_delivery_worker()
+
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=False)
