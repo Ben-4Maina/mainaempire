@@ -1,7 +1,7 @@
 from io import BytesIO
 import pytest
 
-from app import app, db, limiter, User, CustomerAccount, ServiceRequest, ServiceQuote, SalesProspect, SalesEmailDraft, Order, CustomerChatMessage, _customer_token_serializer
+from app import app, db, limiter, User, CustomerAccount, ServiceRequest, ServiceQuote, AutomaticDeliveryJob, SalesProspect, SalesEmailDraft, Order, CustomerChatMessage, _customer_token_serializer
 from sales_suite import SalesActivity, EmailSuppression
 from test_db_safety import assert_isolated_test_database
 
@@ -669,3 +669,56 @@ def test_resend_verification_does_not_reveal_unknown_accounts(client):
     known = client.post("/portal/resend-verification", data={"email": "unknown@example.com"}, follow_redirects=True)
     assert known.status_code == 200
     assert b"If an unverified account exists" in known.data
+
+
+
+def test_customer_can_download_only_own_generated_paid_deliverable(client):
+    register(client)
+    with app.app_context():
+        account = CustomerAccount.query.filter_by(email="customer@example.com").one()
+        item = ServiceRequest(
+            customer_id=account.id, division="Maina-AI",
+            service="AI Business Assessment", description="Test requirements",
+            budget_kes=0, status="COMPLETED",
+        )
+        db.session.add(item)
+        db.session.flush()
+        quote = ServiceQuote(request_id=item.id, amount_kes=1000, status="PAID")
+        job = AutomaticDeliveryJob(
+            request_id=item.id, status="GENERATED",
+            output_text="# Business assessment\n\n" + ("Verified test content. " * 30),
+        )
+        db.session.add_all([quote, job])
+        db.session.commit()
+        request_id = item.id
+
+    response = client.get(f"/portal/requests/{request_id}/download")
+    assert response.status_code == 200
+    assert "attachment;" in response.headers.get("Content-Disposition", "")
+    assert b"Business assessment" in response.data
+
+    with app.app_context():
+        other = CustomerAccount(
+            name="Other Customer", email="other@example.com", password_hash="unused",
+        )
+        db.session.add(other)
+        db.session.flush()
+        other_item = ServiceRequest(
+            customer_id=other.id, division="Maina-AI",
+            service="Private assessment", description="Private requirements",
+            budget_kes=0, status="COMPLETED",
+        )
+        db.session.add(other_item)
+        db.session.flush()
+        db.session.add_all([
+            ServiceQuote(request_id=other_item.id, amount_kes=1000, status="PAID"),
+            AutomaticDeliveryJob(
+                request_id=other_item.id, status="GENERATED",
+                output_text="Private customer deliverable " * 30,
+            ),
+        ])
+        db.session.commit()
+        other_request_id = other_item.id
+
+    denied = client.get(f"/portal/requests/{other_request_id}/download")
+    assert denied.status_code == 404
