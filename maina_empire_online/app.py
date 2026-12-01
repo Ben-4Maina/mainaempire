@@ -820,6 +820,24 @@ class ServiceDelivery(db.Model):
     service_request = db.relationship("ServiceRequest", backref=db.backref("delivery", uselist=False))
 
 
+class AutomaticDeliveryJob(db.Model):
+    """Durable, idempotent job consumed by the separate Render background worker."""
+    id = db.Column(db.Integer, primary_key=True)
+    request_id = db.Column(db.Integer, db.ForeignKey("service_request.id"), nullable=False, unique=True, index=True)
+    status = db.Column(db.String(24), nullable=False, default="QUEUED", index=True)
+    attempts = db.Column(db.Integer, nullable=False, default=0)
+    max_attempts = db.Column(db.Integer, nullable=False, default=3)
+    output_text = db.Column(db.Text, nullable=False, default="")
+    error_code = db.Column(db.String(80), nullable=False, default="")
+    error_message = db.Column(db.String(500), nullable=False, default="")
+    next_attempt_at = db.Column(db.DateTime, nullable=False, default=utcnow, index=True)
+    started_at = db.Column(db.DateTime)
+    completed_at = db.Column(db.DateTime)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    updated_at = db.Column(db.DateTime, nullable=False, default=utcnow, onupdate=utcnow)
+    service_request = db.relationship("ServiceRequest", backref=db.backref("automatic_job", uselist=False))
+
+
 class MpesaPaymentAttempt(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     quote_id = db.Column(db.Integer, db.ForeignKey('service_quote.id'), nullable=False, index=True)
