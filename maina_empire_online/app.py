@@ -672,7 +672,7 @@ class CustomerAccount(db.Model):
     organization = db.Column(db.String(160), default="")
     password_hash = db.Column(db.String(255), nullable=False)
     active = db.Column(db.Boolean, default=True, nullable=False)
-    email_verified = db.Column(db.Boolean, default=True, nullable=False)
+    email_verified = db.Column(db.Boolean, default=False, nullable=False)
     email_verified_at = db.Column(db.DateTime)
     created_at = db.Column(db.DateTime, default=utcnow)
 
@@ -861,12 +861,30 @@ def portal_register():
             account = CustomerAccount(name=name, email=email,
                 phone=request.form.get("phone", "").strip(),
                 organization=request.form.get("organization", "").strip(),
-                email_verified=True,
-                email_verified_at=utcnow())
+                email_verified=False,
+                email_verified_at=None)
             account.set_password(password)
             db.session.add(account)
             db.session.commit()
-            flash("Your Vanman customer account has been created. You can now sign in.", "success")
+            token = _customer_token_serializer().dumps({
+                "account_id": account.id, "email": account.email
+            })
+            verification_link = _customer_account_email_link(
+                "customer_verify_email", account, token
+            )
+            try:
+                _send_customer_account_email(
+                    account.email,
+                    "Verify your Vanman customer account",
+                    "Hello " + account.name + ",\n\n"
+                    "Please verify your email address to activate your Vanman customer account:\n"
+                    + verification_link
+                    + "\n\nThis link expires in 24 hours. If you did not create this account, ignore this email."
+                )
+                flash("Your account was created. Check your email for the verification link before signing in.", "success")
+            except Exception:
+                app.logger.exception("Customer verification email could not be sent")
+                flash("Your account was created but email verification could not be sent. Please try resending after email service is available.", "warning")
             return redirect(url_for("portal_login"))
     return render_template("portal_register.html")
 
@@ -896,9 +914,30 @@ def customer_verify_email(token):
 @limiter.limit("5 per hour", methods=["POST"])
 def portal_resend_verification():
     if request.method == "POST":
-        flash("Email verification is no longer required. Please sign in with your email and password.", "success")
+        email = request.form.get("email", "").strip().lower()
+        account = CustomerAccount.query.filter_by(email=email, active=True).first()
+        # Keep the response identical for unknown and known addresses.
+        if account and not account.email_verified:
+            token = _customer_token_serializer().dumps({
+                "account_id": account.id, "email": account.email
+            })
+            verification_link = _customer_account_email_link(
+                "customer_verify_email", account, token
+            )
+            try:
+                _send_customer_account_email(
+                    account.email,
+                    "Verify your Vanman customer account",
+                    "Hello " + account.name + ",\n\n"
+                    "Use this link to verify your Vanman customer account:\n"
+                    + verification_link
+                    + "\n\nThis link expires in 24 hours."
+                )
+            except Exception:
+                app.logger.exception("Customer verification resend failed")
+        flash("If an unverified account exists for that address, a verification link has been sent.", "success")
         return redirect(url_for("portal_login"))
-    return redirect(url_for("portal_login"))
+    return render_template("portal_resend_verification.html")
 
 
 @app.route("/portal/forgot-password", methods=["GET", "POST"])
@@ -1011,11 +1050,9 @@ def portal_login():
         email = request.form.get("email", "").strip().lower()
         account = CustomerAccount.query.filter_by(email=email).first()
         if account and account.active and account.check_password(request.form.get("password", "")):
-            # Email verification is disabled; normal password authentication still applies.
             if not account.email_verified:
-                account.email_verified = True
-                account.email_verified_at = utcnow()
-                db.session.commit()
+                flash("Please verify your email address before signing in. You can request a new link below.", "error")
+                return redirect(url_for("portal_resend_verification"))
             session.clear()
             session["customer_account_id"] = account.id
             remember = request.form.get("remember_me") == "on"

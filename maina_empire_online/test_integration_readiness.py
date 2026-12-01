@@ -4,11 +4,13 @@ import pytest
 from cryptography.fernet import Fernet
 
 from app import app, db, User
+from test_db_safety import assert_isolated_test_database
 
 
 @pytest.fixture()
 def integration_admin(monkeypatch):
     app.config.update(TESTING=True, WTF_CSRF_ENABLED=False, SESSION_COOKIE_SECURE=False)
+    assert_isolated_test_database(app.config.get("SQLALCHEMY_DATABASE_URI"), app.config.get("TESTING", False))
     with app.app_context():
         db.drop_all()
         db.create_all()
