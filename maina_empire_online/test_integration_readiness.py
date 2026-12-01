@@ -67,7 +67,7 @@ def test_integration_status_accepts_valid_provider_configuration(integration_adm
         "web": {"client_id": "client-id", "client_secret": "client-secret"}
     }))
     monkeypatch.setenv("GMAIL_TOKEN_ENCRYPTION_KEY", Fernet.generate_key().decode())
-    monkeypatch.setenv("GMAIL_OAUTH_REDIRECT_URI", "https://mainaempire.onrender.com/sales-intelligence/gmail/callback")
+    monkeypatch.setenv("GMAIL_OAUTH_REDIRECT_URI", "https://mainaepire.onrender.com/sales-intelligence/gmail/callback")
     monkeypatch.setenv("MPESA_ENV", "sandbox")
     monkeypatch.setenv("MPESA_CONSUMER_KEY", "sandbox-key")
     monkeypatch.setenv("MPESA_CONSUMER_SECRET", "sandbox-secret")
@@ -92,7 +92,7 @@ def test_integration_status_rejects_http_ai_endpoint_and_invalid_fernet_key(inte
         "web": {"client_id": "client-id", "client_secret": "client-secret"}
     }))
     monkeypatch.setenv("GMAIL_TOKEN_ENCRYPTION_KEY", "not-a-fernet-key")
-    monkeypatch.setenv("GMAIL_OAUTH_REDIRECT_URI", "https://mainaempire.onrender.com/sales-intelligence/gmail/callback")
+    monkeypatch.setenv("GMAIL_OAUTH_REDIRECT_URI", "https://mainaepire.onrender.com/sales-intelligence/gmail/callback")
 
     payload = integration_admin.get("/admin/integrations/status").get_json()
     assert payload["gemini_ai"]["configured"] is False
