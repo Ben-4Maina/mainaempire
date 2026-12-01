@@ -1,12 +1,14 @@
 import pytest
 
 from app import app, db, User, CustomerAccount, ServiceRequest, CustomerNotification, ServiceRequestEvent, ServiceQuote, ServiceDelivery
+from test_support import assert_safe_test_database
 
 
 @pytest.fixture()
 def operations_client(monkeypatch):
     monkeypatch.setattr("app._send_customer_account_email", lambda *args, **kwargs: None)
     app.config.update(TESTING=True, WTF_CSRF_ENABLED=False, SESSION_COOKIE_SECURE=False)
+    assert_safe_test_database(app.config.get("SQLALCHEMY_DATABASE_URI"), app.config.get("TESTING", False))
     with app.app_context():
         db.drop_all()
         db.create_all()
