@@ -98,3 +98,56 @@ def test_integration_status_rejects_http_ai_endpoint_and_invalid_fernet_key(inte
     assert payload["gemini_ai"]["configured"] is False
     assert payload["gmail"]["configured"] is False
     assert payload["gmail"]["token_encryption_key_valid"] is False
+
+
+def test_integration_status_reports_production_mpesa_mode_without_secrets(integration_admin, monkeypatch):
+    clear_integration_environment(monkeypatch)
+    monkeypatch.setenv("AI_API_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai")
+    monkeypatch.setenv("AI_API_KEY", "production-test-key")
+    monkeypatch.setenv("AI_MODEL", "gemini-2.5-flash")
+    monkeypatch.setenv("GMAIL_OAUTH_CLIENT_JSON", json.dumps({
+        "web": {"client_id": "client-id", "client_secret": "do-not-return-this-secret"}
+    }))
+    monkeypatch.setenv("GMAIL_TOKEN_ENCRYPTION_KEY", Fernet.generate_key().decode())
+    monkeypatch.setenv("GMAIL_OAUTH_REDIRECT_URI", "https://mainaepire.onrender.com/sales-intelligence/gmail/callback")
+    monkeypatch.setenv("MPESA_ENV", "production")
+    monkeypatch.setenv("MPESA_CONSUMER_KEY", "production-consumer-key")
+    monkeypatch.setenv("MPESA_CONSUMER_SECRET", "production-consumer-secret")
+    monkeypatch.setenv("MPESA_SHORTCODE", "123456")
+    monkeypatch.setenv("MPESA_PASSKEY", "production-passkey")
+
+    response = integration_admin.get("/admin/integrations/status")
+    payload = response.get_json()
+
+    assert response.status_code == 200
+    assert payload["mpesa"]["configured"] is True
+    assert payload["mpesa"]["environment"] == "production"
+    assert b"production-consumer-secret" not in response.data
+    assert b"do-not-return-this-secret" not in response.data
+
+
+def test_integration_status_rejects_noncanonical_gmail_redirect(integration_admin, monkeypatch):
+    clear_integration_environment(monkeypatch)
+    monkeypatch.setenv("GMAIL_OAUTH_CLIENT_JSON", json.dumps({
+        "web": {"client_id": "client-id", "client_secret": "client-secret"}
+    }))
+    monkeypatch.setenv("GMAIL_TOKEN_ENCRYPTION_KEY", Fernet.generate_key().decode())
+    monkeypatch.setenv(
+        "GMAIL_OAUTH_REDIRECT_URI",
+        "https://mainaepire.onrender.com/sales-intelligence/gmail/callback/",
+    )
+
+    payload = integration_admin.get("/admin/integrations/status").get_json()
+
+    assert payload["gmail"]["https_redirect_configured"] is False
+    assert payload["gmail"]["configured"] is False
+
+
+def test_public_health_and_database_readiness_endpoints(integration_admin):
+    health = integration_admin.get("/healthz")
+    readiness = integration_admin.get("/readyz")
+
+    assert health.status_code == 200
+    assert health.get_json()["status"] == "ok"
+    assert readiness.status_code == 200
+    assert readiness.get_json() == {"status": "ready", "database": "available"}
