@@ -1458,6 +1458,16 @@ def complete_service_delivery(delivery_id):
     return redirect(url_for("delivery_centre"))
 
 
+@app.route("/admin/automatic-deliveries")
+@admin_required
+def automatic_delivery_monitor():
+    jobs = AutomaticDeliveryJob.query.order_by(AutomaticDeliveryJob.created_at.desc()).limit(200).all()
+    counts = {status: AutomaticDeliveryJob.query.filter_by(status=status).count()
+              for status in ("QUEUED", "PROCESSING", "RETRY", "GENERATED", "FAILED", "BLOCKED")}
+    enabled = os.environ.get("VANMAN_AUTOMATIC_DELIVERY_ENABLED", "").strip() == "1"
+    return render_template("automatic_delivery_monitor.html", jobs=jobs, counts=counts, enabled=enabled)
+
+
 @app.route("/portal/requests/<int:request_id>/message", methods=["POST"])
 @limiter.limit("10 per hour", methods=["POST"])
 def customer_request_message(request_id):
@@ -1707,6 +1717,41 @@ def _mpesa_token(base, config):
     if not result.get('access_token'): raise RuntimeError('Safaricom did not issue an access token.')
     return result['access_token']
 
+def _enqueue_automatic_delivery(item):
+    """Queue one job only after a quote is independently recorded as PAID."""
+    if os.environ.get("VANMAN_AUTOMATIC_DELIVERY_ENABLED", "").strip() != "1":
+        return False
+    if item.division != "Maina-AI" or not item.quote or item.quote.status != "PAID":
+        return False
+    allowed = {
+        "AI Business Assessment",
+        "Social Media Content Package",
+        "Business Research Report",
+        "Customer Support FAQ Package",
+        "Business Automation Plan",
+    }
+    if item.service not in allowed:
+        return False
+    existing = AutomaticDeliveryJob.query.filter_by(request_id=item.id).first()
+    if existing:
+        return False
+    db.session.add(AutomaticDeliveryJob(
+        request_id=item.id, status="QUEUED", next_attempt_at=utcnow()
+    ))
+    db.session.add(ServiceRequestEvent(
+        request_id=item.id, actor_type="SYSTEM", visibility="CUSTOMER",
+        message="Payment is verified. Your order has been added to Vanman's automatic processing queue.",
+        old_status=item.status, new_status=item.status,
+    ))
+    db.session.add(CustomerNotification(
+        customer_id=item.customer_id, request_id=item.id,
+        event_key="automatic-job-queued-" + str(item.id),
+        title="Automatic processing started",
+        message="Your payment is verified and your " + item.service + " is queued for automatic preparation.",
+    ))
+    return True
+
+
 def _kenyan_phone(value):
     digits = re.sub(r'\D', '', value or '')
     if len(digits) == 10 and digits.startswith('0'): digits = '254' + digits[1:]
@@ -1801,6 +1846,7 @@ def admin_manual_mpesa_payments():
                 submission.reviewed_at = utcnow()
                 submission.review_note = 'Administrator independently verified the transaction.'
                 submission.quote.status = 'PAID'
+                _enqueue_automatic_delivery(submission.quote.service_request)
                 db.session.add(ServiceRequestEvent(
                     request_id=submission.quote.request_id, actor_type='ADMIN',
                     actor_id=current_user.id, visibility='CUSTOMER',
@@ -1856,6 +1902,7 @@ def mpesa_callback():
         _notify_service_customer(service_item, "Payment confirmed",
             "Safaricom has confirmed payment for your service request.",
             "payment-confirmed-" + str(attempt.id))
+        _enqueue_automatic_delivery(service_item)
         db.session.commit()
     except Exception:
         db.session.rollback(); app.logger.exception('M-Pesa callback verification failed')
