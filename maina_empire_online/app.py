@@ -211,6 +211,49 @@ class AuditLog(db.Model):
     details = db.Column(db.String(500), default="")
     created_at = db.Column(db.DateTime, default=utcnow)
 
+def _configured_admin_password():
+    """Read the owner-managed admin secret; never store it in source control."""
+    password = os.environ.get("VANMAN_ADMIN_PASSWORD", "")
+    if not password:
+        return None
+    categories = sum(bool(re.search(pattern, password)) for pattern in (
+        r"[a-z]", r"[A-Z]", r"[0-9]", r"[^A-Za-z0-9]"
+    ))
+    if len(password) < 16 or categories < 3:
+        raise RuntimeError(
+            "VANMAN_ADMIN_PASSWORD must be at least 16 characters and use at least "
+            "three of lowercase, uppercase, numbers and symbols."
+        )
+    configured_username = os.environ.get("VANMAN_ADMIN_USERNAME", "Maina").strip()
+    if configured_username != "Maina":
+        raise RuntimeError("VANMAN_ADMIN_USERNAME must be exactly Maina.")
+    return password
+
+
+def _sync_configured_admin():
+    """Make Maina the sole active administrator when owner credentials are configured."""
+    password = _configured_admin_password()
+    if not password:
+        return False
+    admin = User.query.filter(func.lower(User.username) == "maina").first()
+    if admin is None:
+        admin = User.query.filter_by(role="admin").order_by(User.id.asc()).first()
+        if admin is not None:
+            admin.username = "Maina"
+        else:
+            admin = User(username="Maina", role="admin", active=True)
+            db.session.add(admin)
+            db.session.flush()
+    admin.username = "Maina"
+    admin.role = "admin"
+    admin.active = True
+    if not admin.check_password(password):
+        admin.set_password(password)
+    for other in User.query.filter(User.role == "admin", User.id != admin.id).all():
+        other.role = "staff"
+    db.session.commit()
+    return True
+
 def admin_required(fn):
     @wraps(fn)
     @login_required
@@ -276,7 +319,22 @@ def setup():
         username = request.form.get("username","").strip()
         password = request.form.get("password","")
         confirm = request.form.get("confirm","")
-        if len(username) < 3 or len(password) < 12:
+        configured_password = _configured_admin_password()
+        if configured_password:
+            if password != configured_password:
+                flash("Use the administrator password configured by the owner.", "error")
+            elif password != confirm:
+                flash("Passwords do not match.", "error")
+            else:
+                user = User(username="Maina", role="admin")
+                user.set_password(password)
+                db.session.add(user); db.session.commit()
+                _sync_configured_admin()
+                user = User.query.filter_by(username="Maina").one()
+                login_user(user)
+                audit("Initial administrator created", "Maina")
+                return redirect(url_for("dashboard"))
+        elif len(username) < 3 or len(password) < 12:
             flash("Use a username of at least 3 characters and a password of at least 12 characters.", "error")
         elif password != confirm:
             flash("Passwords do not match.", "error")
@@ -295,7 +353,11 @@ def login():
     if current_user.is_authenticated: return redirect(url_for("dashboard"))
     if request.method == "POST":
         user = User.query.filter_by(username=request.form.get("username","").strip()).first()
-        if user and user.active and user.check_password(request.form.get("password","")):
+        configured_password = _configured_admin_password()
+        admin_identity_ok = (
+            not configured_password or not user or user.role != "admin" or user.username == "Maina"
+        )
+        if user and user.active and admin_identity_ok and user.check_password(request.form.get("password","")):
             login_user(user); session.permanent = False
             audit("Signed in", user.username)
             next_url = request.args.get("next", "")
@@ -2022,6 +2084,7 @@ app.register_blueprint(sales_suite)
 
 with app.app_context():
     db.create_all()
+    _sync_configured_admin()
     initialise_research_store()
     # Additive schema migration: create_all does not add columns to existing tables.
     customer_columns = {column["name"] for column in inspect(db.engine).get_columns("customer_account")}
