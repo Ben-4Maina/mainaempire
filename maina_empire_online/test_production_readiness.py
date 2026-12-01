@@ -126,3 +126,21 @@ def test_authenticated_responses_are_not_cacheable(production_client):
     assert response.status_code == 200
     assert response.headers.get("Cache-Control") == "private, no-store"
     assert response.headers.get("Pragma") == "no-cache"
+
+
+def test_static_assets_are_served_with_content(production_client):
+    css = production_client.get("/static/style.css")
+    assert css.status_code == 200
+    assert css.mimetype == "text/css"
+    assert len(css.data) > 1000
+
+    favicon = production_client.get("/static/favicon.svg")
+    assert favicon.status_code == 200
+    assert favicon.mimetype == "image/svg+xml"
+    assert b"<svg" in favicon.data
+
+
+def test_base_template_references_the_svg_favicon(production_client):
+    response = production_client.get("/")
+    assert response.status_code == 200
+    assert b'href="/static/favicon.svg"' in response.data
