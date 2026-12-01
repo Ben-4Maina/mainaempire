@@ -1,7 +1,7 @@
 from io import BytesIO
 import pytest
 
-from app import app, db, limiter, User, CustomerAccount, ServiceRequest, ServiceQuote, SalesProspect, SalesEmailDraft, Order, CustomerChatMessage
+from app import app, db, limiter, User, CustomerAccount, ServiceRequest, ServiceQuote, SalesProspect, SalesEmailDraft, Order, CustomerChatMessage, _customer_token_serializer
 from sales_suite import SalesActivity, EmailSuppression
 
 
@@ -630,3 +630,39 @@ def test_customer_chat_is_private_between_accounts(client):
     assert page.status_code == 200
     assert b"Private message for the first account" not in page.data
     assert b"First Customer" not in page.data
+
+
+def test_customer_email_verification_is_required_and_token_activates_account(client):
+    response = client.post("/portal/register", data={
+        "name": "Verify Customer", "email": "verify@example.com", "phone": "",
+        "organization": "", "password": "StrongTestPassword123!",
+        "confirm": "StrongTestPassword123!",
+    }, follow_redirects=True)
+    assert response.status_code == 200
+    with app.app_context():
+        account = CustomerAccount.query.filter_by(email="verify@example.com").one()
+        assert account.email_verified is False
+        token = _customer_token_serializer().dumps({
+            "account_id": account.id, "email": account.email
+        })
+    blocked = client.post("/portal/login", data={
+        "email": "verify@example.com", "password": "StrongTestPassword123!"
+    }, follow_redirects=False)
+    assert blocked.status_code == 302
+    verified = client.get("/portal/verify-email/" + token, follow_redirects=True)
+    assert verified.status_code == 200
+    with app.app_context():
+        account = CustomerAccount.query.filter_by(email="verify@example.com").one()
+        assert account.email_verified is True
+        assert account.email_verified_at is not None
+    login = client.post("/portal/login", data={
+        "email": "verify@example.com", "password": "StrongTestPassword123!"
+    }, follow_redirects=False)
+    assert login.status_code == 302
+    assert login.headers["Location"].endswith("/portal")
+
+
+def test_resend_verification_does_not_reveal_unknown_accounts(client):
+    known = client.post("/portal/resend-verification", data={"email": "unknown@example.com"}, follow_redirects=True)
+    assert known.status_code == 200
+    assert b"If an unverified account exists" in known.data
