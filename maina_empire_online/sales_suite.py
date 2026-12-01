@@ -181,6 +181,27 @@ def _fernet():
         raise RuntimeError("GMAIL_TOKEN_ENCRYPTION_KEY is not configured.")
     return Fernet(key.encode())
 
+def _gmail_redirect_uri():
+    """Return the one canonical public Gmail callback URL.
+
+    A stale or malformed GMAIL_OAUTH_REDIRECT_URI must never be sent to Google.
+    Set VANMAN_PUBLIC_URL only when the production hostname changes.
+    """
+    public_base = os.environ.get(
+        "VANMAN_PUBLIC_URL", "https://mainaepire.onrender.com"
+    ).strip().rstrip("/")
+    parsed = urllib.parse.urlsplit(public_base)
+    if parsed.scheme != "https" or not parsed.netloc or parsed.path or parsed.query or parsed.fragment:
+        raise RuntimeError("VANMAN_PUBLIC_URL must be an HTTPS origin without a path.")
+    expected = public_base + "/sales-intelligence/gmail/callback"
+    configured = os.environ.get("GMAIL_OAUTH_REDIRECT_URI", "").strip()
+    if configured and configured != expected:
+        current_app.logger.warning(
+            "Ignoring GMAIL_OAUTH_REDIRECT_URI because it does not match the canonical Vanman callback."
+        )
+    return expected
+
+
 def _gmail_service():
     from google.oauth2.credentials import Credentials
     from googleapiclient.discovery import build
@@ -397,7 +418,7 @@ def gmail_connect():
             "https://www.googleapis.com/auth/gmail.compose",
             "https://www.googleapis.com/auth/gmail.send",
         ], code_verifier=code_verifier)
-        flow.redirect_uri = os.environ.get("GMAIL_OAUTH_REDIRECT_URI") or url_for("sales_suite.gmail_callback", _external=True)
+        flow.redirect_uri = _gmail_redirect_uri()
         auth_url, state = flow.authorization_url(access_type="offline", include_granted_scopes="true", prompt="consent")
         session["gmail_oauth_state"] = state
         session["gmail_oauth_code_verifier"] = code_verifier
@@ -423,7 +444,7 @@ def gmail_callback():
             "https://www.googleapis.com/auth/gmail.compose",
             "https://www.googleapis.com/auth/gmail.send",
         ], state=state, code_verifier=code_verifier)
-        flow.redirect_uri = os.environ.get("GMAIL_OAUTH_REDIRECT_URI") or url_for("sales_suite.gmail_callback", _external=True)
+        flow.redirect_uri = _gmail_redirect_uri()
         flow.fetch_token(authorization_response=request.url)
         creds = flow.credentials
         token_data = json.dumps({"token": creds.token, "refresh_token": creds.refresh_token,
