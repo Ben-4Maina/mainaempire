@@ -14,11 +14,13 @@ def test_configured_maina_is_the_only_admin(monkeypatch):
     with app.app_context():
         db.drop_all()
         db.create_all()
+        maina = User(username="Maina", role="staff")
+        maina.set_password("FormerStaffPassword123!")
         old_admin = User(username="old-admin", role="admin")
         old_admin.set_password("OldStrongPassword123!")
         second_admin = User(username="second-admin", role="admin")
         second_admin.set_password("SecondStrongPassword123!")
-        db.session.add_all([old_admin, second_admin])
+        db.session.add_all([maina, old_admin, second_admin])
         db.session.commit()
 
         assert _sync_configured_admin() is True
