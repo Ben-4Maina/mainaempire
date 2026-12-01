@@ -165,12 +165,13 @@ def test_customer_registration_preserves_admin_session(client):
         "confirm": "StrongTestPassword123!",
     }, follow_redirects=True)
     assert response.status_code == 200
-    # Verification was intentionally removed: registration creates a verified account
-    # and redirects to the customer login page, even while an admin is signed in.
-    assert b"customer account has been created" in response.data.lower()
+    # Registration creates an unverified account and redirects to login.
+    # The login template does not render the registration flash message, so
+    # assert the persisted account state rather than presentation text.
     with app.app_context():
         account = CustomerAccount.query.filter_by(email="second@example.com").one()
-        assert account.email_verified is True
+        assert account.email_verified is False
+        assert account.email_verified_at is None
     # Registering a customer must not sign out the existing administrator.
     admin_page = client.get("/admin", follow_redirects=True)
     assert admin_page.status_code == 200
