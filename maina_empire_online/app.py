@@ -722,6 +722,17 @@ class CustomerNotification(db.Model):
     created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
     customer = db.relationship("CustomerAccount", backref=db.backref("notifications", lazy=True, cascade="all, delete-orphan"))
 
+class CustomerChatMessage(db.Model):
+    """Private, persistent customer/admin chat message."""
+    id = db.Column(db.Integer, primary_key=True)
+    customer_id = db.Column(db.Integer, db.ForeignKey("customer_account.id"), nullable=False, index=True)
+    sender_type = db.Column(db.String(12), nullable=False, index=True)
+    sender_id = db.Column(db.Integer)
+    message = db.Column(db.Text, nullable=False)
+    is_read = db.Column(db.Boolean, nullable=False, default=False, index=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow, index=True)
+    customer = db.relationship("CustomerAccount", backref=db.backref("chat_messages", lazy=True, cascade="all, delete-orphan"))
+
 class ServiceQuote(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     request_id = db.Column(db.Integer, db.ForeignKey('service_request.id'), nullable=False, unique=True, index=True)
@@ -1351,6 +1362,98 @@ def customer_request_message(request_id):
         flash("Your additional information was sent to the team.", "success")
     return redirect(url_for("customer_portal"))
 
+
+def _customer_chat_auto_reply(message):
+    """Conservative rule-based acknowledgement; never invents prices or commitments."""
+    text_value = (message or "").casefold()
+    if any(word in text_value for word in ("quote", "quotation", "price", "cost", "budget")):
+        return ("Thank you for your quotation enquiry. A Vanman administrator will review your "
+                "requirements and respond here with any questions and a formal quotation. "
+                "This automatic reply is not a price offer.")
+    if any(word in text_value for word in ("payment", "mpesa", "m-pesa", "receipt")):
+        return ("Thank you for the payment message. Our administrator will check the payment "
+                "records before confirming receipt. Please do not treat this automatic reply "
+                "as payment confirmation.")
+    if any(word in text_value for word in ("human", "admin", "person", "call me", "speak")):
+        return ("Your message has been added to the Vanman team inbox for administrator follow-up.")
+    return ("Thank you for contacting Vanman. Your message has been saved and our team can "
+            "review it here. We will reply in this chat; this is an automatic acknowledgement.")
+
+
+@app.route("/portal/chat", methods=["GET", "POST"])
+@limiter.limit("20 per hour", methods=["POST"])
+def customer_chat():
+    account = current_customer()
+    if not account:
+        return redirect(url_for("portal_login"))
+    if request.method == "POST":
+        message = request.form.get("message", "").strip()
+        if len(message) < 2 or len(message) > 2000:
+            flash("Enter a message between 2 and 2,000 characters.", "error")
+        else:
+            db.session.add(CustomerChatMessage(customer_id=account.id, sender_type="CUSTOMER", sender_id=account.id, message=message))
+            db.session.flush()
+            db.session.add(CustomerChatMessage(customer_id=account.id, sender_type="AUTO", message=_customer_chat_auto_reply(message), is_read=True))
+            db.session.commit()
+            flash("Your message was sent to Vanman.", "success")
+        return redirect(url_for("customer_chat"))
+    incoming = CustomerChatMessage.query.filter(
+        CustomerChatMessage.customer_id == account.id,
+        CustomerChatMessage.sender_type.in_(("ADMIN", "AUTO")),
+        CustomerChatMessage.is_read.is_(False)
+    ).all()
+    for message in incoming:
+        message.is_read = True
+    if incoming:
+        db.session.commit()
+    messages = CustomerChatMessage.query.filter_by(customer_id=account.id).order_by(
+        CustomerChatMessage.created_at.asc(), CustomerChatMessage.id.asc()
+    ).limit(300).all()
+    return render_template("customer_chat.html", customer=account, messages=messages)
+
+
+@app.route("/admin/customer-chat")
+@admin_required
+def admin_customer_chat():
+    recent_messages = CustomerChatMessage.query.order_by(CustomerChatMessage.created_at.desc()).limit(1000).all()
+    latest = {}
+    unread = {}
+    for message in recent_messages:
+        latest.setdefault(message.customer_id, message)
+        if message.sender_type == "CUSTOMER" and not message.is_read:
+            unread[message.customer_id] = unread.get(message.customer_id, 0) + 1
+    accounts = {account.id: account for account in CustomerAccount.query.filter(CustomerAccount.id.in_(list(latest.keys()) or [-1])).all()}
+    conversations = [(accounts[cid], latest[cid], unread.get(cid, 0)) for cid in latest if cid in accounts]
+    conversations.sort(key=lambda row: row[1].created_at, reverse=True)
+    return render_template("admin_customer_chat.html", conversations=conversations)
+
+
+@app.route("/admin/customer-chat/<int:customer_id>", methods=["GET", "POST"])
+@admin_required
+def admin_customer_chat_thread(customer_id):
+    account = db.get_or_404(CustomerAccount, customer_id)
+    if request.method == "POST":
+        message = request.form.get("message", "").strip()
+        if len(message) < 2 or len(message) > 2000:
+            flash("Enter a message between 2 and 2,000 characters.", "error")
+        else:
+            db.session.add(CustomerChatMessage(customer_id=account.id, sender_type="ADMIN", sender_id=current_user.id, message=message))
+            db.session.add(CustomerNotification(customer_id=account.id, title="New message from Vanman",
+                message="Vanman has replied to your customer chat.",
+                event_key="customer-chat-admin-" + str(account.id) + "-" + secrets.token_hex(8)))
+            db.session.commit()
+            audit("Customer chat reply sent", "Customer account #%s" % account.id)
+            flash("Your reply was sent to the customer.", "success")
+        return redirect(url_for("admin_customer_chat_thread", customer_id=account.id))
+    unread_messages = CustomerChatMessage.query.filter_by(customer_id=account.id, sender_type="CUSTOMER", is_read=False).all()
+    for message in unread_messages:
+        message.is_read = True
+    if unread_messages:
+        db.session.commit()
+    messages = CustomerChatMessage.query.filter_by(customer_id=account.id).order_by(
+        CustomerChatMessage.created_at.asc(), CustomerChatMessage.id.asc()
+    ).limit(300).all()
+    return render_template("admin_customer_chat_thread.html", customer=account, messages=messages)
 
 @app.route("/portal/notifications")
 def customer_notifications():

@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat with Vanman | Customer workspace</title><link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<style>
+.chat-shell{max-width:900px;margin:2rem auto;padding:1rem}.chat-card{background:#fff;border:1px solid #dce3ea;border-radius:16px;padding:1.2rem}
+.chat-log{display:flex;flex-direction:column;gap:.8rem;max-height:60vh;overflow:auto;padding:.5rem 0 1rem}
+.chat-message{max-width:82%;padding:.8rem 1rem;border-radius:14px;background:#f0f3f7;white-space:pre-wrap;overflow-wrap:anywhere}
+.chat-message.customer{align-self:flex-end;background:#e2f2e9}.chat-message.admin{align-self:flex-start;background:#eaf0ff}.chat-message.auto{align-self:flex-start;background:#f5f5f5;border:1px dashed #cbd5e1}
+.chat-message small{display:block;margin-top:.4rem;color:#64748b}.chat-head{display:flex;justify-content:space-between;gap:1rem;align-items:center;flex-wrap:wrap}
+</style></head><body><main class="chat-shell">
+<header class="chat-head"><div><div class="eyebrow">VANMAN CUSTOMER SUPPORT</div><h1>Your conversation</h1><p>{{ customer.name }} · Private chat with Vanman</p></div><a class="btn secondary" href="{{ url_for('customer_portal') }}">Back to workspace</a></header>
+{% for category,message in get_flashed_messages(with_categories=true) %}<p class="alert {{ category }}" role="status">{{ message }}</p>{% endfor %}
+<section class="chat-card"><div class="chat-log" aria-live="polite">
+{% for item in messages %}<article class="chat-message {{ item.sender_type|lower }}"><strong>{% if item.sender_type == 'CUSTOMER' %}You{% elif item.sender_type == 'ADMIN' %}Vanman team{% else %}Vanman automated reply{% endif %}</strong><div>{{ item.message }}</div><small>{{ item.created_at.strftime('%d %b %Y, %H:%M') }}</small></article>
+{% else %}<p>No messages yet. Send a message to start your conversation with Vanman.</p>{% endfor %}
+</div><form class="chat-form" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label for="message">Your message</label><textarea id="message" name="message" required minlength="2" maxlength="2000" rows="4" placeholder="Ask a question, request a quotation, or send an update..."></textarea><p><small>Automated replies acknowledge messages. A Vanman administrator reviews quotations, prices and payment questions. No price or payment is confirmed automatically.</small></p><button type="submit">Send message</button></form></section>
+</main></body></html>

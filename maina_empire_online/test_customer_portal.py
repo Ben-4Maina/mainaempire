@@ -1,7 +1,7 @@
 from io import BytesIO
 import pytest
 
-from app import app, db, limiter, User, CustomerAccount, ServiceRequest, ServiceQuote, SalesProspect, SalesEmailDraft, Order
+from app import app, db, limiter, User, CustomerAccount, ServiceRequest, ServiceQuote, SalesProspect, SalesEmailDraft, Order, CustomerChatMessage
 from sales_suite import SalesActivity, EmailSuppression
 
 
@@ -163,10 +163,16 @@ def test_customer_registration_preserves_admin_session(client):
         "confirm": "StrongTestPassword123!",
     }, follow_redirects=True)
     assert response.status_code == 200
-    assert b"Check your email" in response.data
+    # Verification was intentionally removed: registration creates a verified account
+    # and redirects to the customer login page, even while an admin is signed in.
+    assert b"customer account has been created" in response.data.lower()
     with app.app_context():
         account = CustomerAccount.query.filter_by(email="second@example.com").one()
-        assert account.email_verified is False
+        assert account.email_verified is True
+    # Registering a customer must not sign out the existing administrator.
+    admin_page = client.get("/admin", follow_redirects=True)
+    assert admin_page.status_code == 200
+    assert b"Administrator" in admin_page.data or b"Dashboard" in admin_page.data
 
     # Registration does not clear or replace the administrator's Flask-Login session.
     # Signed-in staff are now intentionally redirected from the public homepage
@@ -588,3 +594,39 @@ def test_customer_cannot_change_password_with_wrong_current_password(client):
     with app.app_context():
         account = CustomerAccount.query.filter_by(email="customer@example.com").one()
         assert account.check_password("StrongTestPassword123!")
+
+
+def test_customer_chat_saves_messages_and_sends_safe_automatic_acknowledgement(client):
+    register(client)
+    response = client.post("/portal/chat", data={"message": "Please send me a quotation and price for automation."}, follow_redirects=True)
+    assert response.status_code == 200
+    assert b"not a price offer" in response.data
+    with app.app_context():
+        rows = CustomerChatMessage.query.order_by(CustomerChatMessage.id.asc()).all()
+        assert [row.sender_type for row in rows] == ["CUSTOMER", "AUTO"]
+        assert "formal quotation" in rows[1].message
+
+def test_admin_can_read_and_reply_to_customer_chat(client):
+    register(client)
+    client.post("/portal/chat", data={"message": "I need help with my service request."})
+    client.post("/portal/logout")
+    admin_login(client)
+    with app.app_context():
+        customer_id = CustomerAccount.query.filter_by(email="customer@example.com").one().id
+    inbox = client.get("/admin/customer-chat")
+    assert inbox.status_code == 200 and b"Test Customer" in inbox.data
+    thread = client.post("/admin/customer-chat/%s" % customer_id, data={"message": "Our team will review your requirements."}, follow_redirects=True)
+    assert thread.status_code == 200 and b"Our team will review your requirements" in thread.data
+    with app.app_context():
+        assert CustomerChatMessage.query.filter_by(customer_id=customer_id, sender_type="CUSTOMER").one().is_read is True
+        assert CustomerChatMessage.query.filter_by(customer_id=customer_id, sender_type="ADMIN").one().is_read is False
+
+def test_customer_chat_is_private_between_accounts(client):
+    register(client, email="first@example.com", name="First Customer")
+    client.post("/portal/chat", data={"message": "Private message for the first account."})
+    client.post("/portal/logout")
+    register(client, email="second@example.com", name="Second Customer")
+    page = client.get("/portal/chat")
+    assert page.status_code == 200
+    assert b"Private message for the first account" not in page.data
+    assert b"First Customer" not in page.data
