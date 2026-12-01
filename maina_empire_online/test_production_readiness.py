@@ -1,4 +1,5 @@
 import json
+import xml.etree.ElementTree as ET
 
 import pytest
 from sqlalchemy.engine import make_url
@@ -132,15 +133,19 @@ def test_static_assets_are_served_with_content(production_client):
     css = production_client.get("/static/style.css")
     assert css.status_code == 200
     assert css.mimetype == "text/css"
-    assert len(css.data) > 1000
+    assert css.data.strip()
+    assert b":root" in css.data
+    assert b"body" in css.data
 
     favicon = production_client.get("/static/favicon.svg")
     assert favicon.status_code == 200
     assert favicon.mimetype == "image/svg+xml"
-    assert b"<svg" in favicon.data
+    root = ET.fromstring(favicon.data)
+    assert root.tag.rsplit("}", 1)[-1] == "svg"
 
 
-def test_base_template_references_the_svg_favicon(production_client):
+def test_public_homepage_references_the_svg_favicon(production_client):
     response = production_client.get("/")
     assert response.status_code == 200
     assert b'href="/static/favicon.svg"' in response.data
+    assert b'href="/static/style.css"' in response.data
