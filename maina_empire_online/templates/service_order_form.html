@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ service.name }} | Vanman</title><link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head>
+<body><main class="authcard" style="max-width:760px"><h1>{{ service.name }}</h1><p>{{ service.summary }}</p><p><a href="{{ url_for('automatic_services.service_catalogue') }}">← All services</a></p>
+{% for category, message in get_flashed_messages(with_categories=true) %}<p class="alert {{ category }}" role="alert">{{ message }}</p>{% endfor %}
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{% for key, label, required, max_length in service.fields %}<label for="{{ key }}">{{ label }}{% if required %} *{% endif %}</label><textarea id="{{ key }}" name="{{ key }}" rows="3" maxlength="{{ max_length }}" {% if required %}required{% endif %}></textarea>{% endfor %}
+<p><small>Submitting this form creates a request, not a paid order. Vanman will confirm the price. Paid work must not start until payment is independently verified.</small></p><button type="submit">Submit service request</button></form></main></body></html>

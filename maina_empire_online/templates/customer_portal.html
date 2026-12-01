@@ -23,6 +23,7 @@
 <header class="customer-top">
 <div><div class="eyebrow">VANMAN CUSTOMER WORKSPACE</div><h1>Welcome, {{ customer.name }}</h1><p>{{ customer.email }}{% if customer.organization %} · {{ customer.organization }}{% endif %}</p></div>
 <div class="customer-actions">
+<a class="btn secondary" href="{{ url_for('automatic_services.service_catalogue') }}">Browse services</a>
 <a class="btn secondary" href="{{ url_for('customer_chat') }}">Chat with Vanman</a>
 <a class="btn secondary" href="{{ url_for('customer_notifications') }}">Notifications{% if unread_notifications %} ({{ unread_notifications }}){% endif %}</a>
 <form method="post" action="{{ url_for('portal_logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit">Sign out</button></form>
