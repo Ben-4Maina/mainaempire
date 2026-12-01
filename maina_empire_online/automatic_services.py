@@ -1,8 +1,9 @@
 """Customer-facing catalogue and structured order forms for Vanman Maina-AI services."""
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from io import BytesIO
+from flask import Blueprint, abort, flash, redirect, render_template, request, url_for, send_file
 from app import (
     db, ServiceRequest, ServiceRequestEvent, CustomerNotification,
-    current_customer, money, utcnow,
+    current_customer, money, utcnow, ServiceQuote, AutomaticDeliveryJob,
 )
 
 automatic_services = Blueprint("automatic_services", __name__)
@@ -127,3 +128,30 @@ def service_order_form(slug):
         return redirect(url_for("customer_portal"))
 
     return render_template("service_order_form.html", service=service, slug=slug)
+
+
+
+@automatic_services.get("/portal/requests/<int:request_id>/download")
+def download_deliverable(request_id):
+    """Stream a generated deliverable only to its owning customer or an admin."""
+    account = current_customer()
+    from flask_login import current_user
+    from app import ServiceRequest, User
+
+    item = db.get_or_404(ServiceRequest, request_id)
+    is_admin = bool(current_user.is_authenticated and current_user.role == "admin")
+    if not is_admin and (not account or item.customer_id != account.id):
+        abort(404)
+    quote = ServiceQuote.query.filter_by(request_id=item.id).first()
+    job = AutomaticDeliveryJob.query.filter_by(request_id=item.id).first()
+    if not quote or quote.status != "PAID" or not job or job.status != "GENERATED" or not job.output_text:
+        abort(404)
+    content = ("# " + item.service + "\n\nOrder reference: " + (item.reference_code or str(item.id))
+               + "\n\n" + job.output_text).encode("utf-8")
+    return send_file(
+        BytesIO(content),
+        mimetype="text/markdown; charset=utf-8",
+        as_attachment=True,
+        download_name="vanman-" + str(item.id) + "-deliverable.md",
+        max_age=0,
+    )

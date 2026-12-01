@@ -150,10 +150,22 @@ def process_one_job():
         job.error_message = ""
         job.completed_at = utcnow()
         job.updated_at = utcnow()
+        old_status = item.status
+        item.status = "COMPLETED"
+        delivery = item.delivery
+        if delivery is None:
+            delivery = ServiceDelivery(
+                request_id=item.id, division=item.division,
+                workflow_summary="Automatically generated Maina-AI customer deliverable.",
+            )
+            db.session.add(delivery)
+        delivery.status = "COMPLETED"
+        delivery.delivery_notes = "Generated deliverable stored securely in Vanman and made available in the customer's dashboard."
+        delivery.completed_at = utcnow()
         db.session.add(ServiceRequestEvent(
             request_id=item.id, actor_type="SYSTEM", visibility="CUSTOMER",
-            message="Vanman has generated your service content. Your secure downloadable file is being prepared.",
-            old_status=item.status, new_status=item.status,
+            message="Your " + item.service + " has been generated and is ready to download from your Vanman dashboard.",
+            old_status=old_status, new_status="COMPLETED",
         ))
         db.session.add(CustomerNotification(
             customer_id=item.customer_id, request_id=item.id,

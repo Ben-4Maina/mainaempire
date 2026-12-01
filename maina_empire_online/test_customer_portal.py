@@ -1,7 +1,7 @@
 from io import BytesIO
 import pytest
 
-from app import app, db, limiter, User, CustomerAccount, ServiceRequest, ServiceQuote, SalesProspect, SalesEmailDraft, Order, CustomerChatMessage, _customer_token_serializer
+from app import app, db, limiter, User, CustomerAccount, ServiceRequest, ServiceQuote, AutomaticDeliveryJob, _enqueue_automatic_delivery, SalesProspect, SalesEmailDraft, Order, CustomerChatMessage, _customer_token_serializer
 from sales_suite import SalesActivity, EmailSuppression
 from test_db_safety import assert_isolated_test_database
 
@@ -669,3 +669,103 @@ def test_resend_verification_does_not_reveal_unknown_accounts(client):
     known = client.post("/portal/resend-verification", data={"email": "unknown@example.com"}, follow_redirects=True)
     assert known.status_code == 200
     assert b"If an unverified account exists" in known.data
+
+
+
+def test_customer_can_download_only_own_generated_paid_deliverable(client):
+    register(client)
+    with app.app_context():
+        account = CustomerAccount.query.filter_by(email="customer@example.com").one()
+        item = ServiceRequest(
+            customer_id=account.id, division="Maina-AI",
+            service="AI Business Assessment", description="Test requirements",
+            budget_kes=0, status="COMPLETED",
+        )
+        db.session.add(item)
+        db.session.flush()
+        quote = ServiceQuote(request_id=item.id, amount_kes=1000, status="PAID")
+        job = AutomaticDeliveryJob(
+            request_id=item.id, status="GENERATED",
+            output_text="# Business assessment\n\n" + ("Verified test content. " * 30),
+        )
+        db.session.add_all([quote, job])
+        db.session.commit()
+        request_id = item.id
+
+    response = client.get(f"/portal/requests/{request_id}/download")
+    assert response.status_code == 200
+    assert "attachment;" in response.headers.get("Content-Disposition", "")
+    assert b"Business assessment" in response.data
+
+    with app.app_context():
+        other = CustomerAccount(
+            name="Other Customer", email="other@example.com", password_hash="unused",
+        )
+        db.session.add(other)
+        db.session.flush()
+        other_item = ServiceRequest(
+            customer_id=other.id, division="Maina-AI",
+            service="Private assessment", description="Private requirements",
+            budget_kes=0, status="COMPLETED",
+        )
+        db.session.add(other_item)
+        db.session.flush()
+        db.session.add_all([
+            ServiceQuote(request_id=other_item.id, amount_kes=1000, status="PAID"),
+            AutomaticDeliveryJob(
+                request_id=other_item.id, status="GENERATED",
+                output_text="Private customer deliverable " * 30,
+            ),
+        ])
+        db.session.commit()
+        other_request_id = other_item.id
+
+    denied = client.get(f"/portal/requests/{other_request_id}/download")
+    assert denied.status_code == 404
+
+
+
+def test_verified_paid_catalogue_order_is_queued_once_when_enabled(client, monkeypatch):
+    monkeypatch.setenv("VANMAN_AUTOMATIC_DELIVERY_ENABLED", "1")
+    with app.app_context():
+        customer = CustomerAccount(
+            name="Auto Customer", email="auto@example.com", password_hash="unused",
+        )
+        db.session.add(customer)
+        db.session.flush()
+        item = ServiceRequest(
+            customer_id=customer.id, division="Maina-AI",
+            service="AI Business Assessment", description="Business details",
+            budget_kes=0, status="ACCEPTED",
+        )
+        db.session.add(item)
+        db.session.flush()
+        db.session.add(ServiceQuote(request_id=item.id, amount_kes=2500, status="PAID"))
+        db.session.flush()
+        assert _enqueue_automatic_delivery(item) is True
+        db.session.commit()
+        assert _enqueue_automatic_delivery(item) is False
+        db.session.commit()
+        assert AutomaticDeliveryJob.query.filter_by(request_id=item.id).count() == 1
+
+
+def test_automatic_delivery_stays_disabled_by_default(client, monkeypatch):
+    monkeypatch.delenv("VANMAN_AUTOMATIC_DELIVERY_ENABLED", raising=False)
+    with app.app_context():
+        customer = CustomerAccount(
+            name="Manual Customer", email="manual@example.com", password_hash="unused",
+        )
+        db.session.add(customer)
+        db.session.flush()
+        item = ServiceRequest(
+            customer_id=customer.id, division="Maina-AI",
+            service="AI Business Assessment", description="Business details",
+            budget_kes=0, status="ACCEPTED",
+        )
+        db.session.add(item)
+        db.session.flush()
+        db.session.add(ServiceQuote(request_id=item.id, amount_kes=2500, status="PAID"))
+        db.session.flush()
+        assert _enqueue_automatic_delivery(item) is False
+        db.session.commit()
+        assert AutomaticDeliveryJob.query.filter_by(request_id=item.id).count() == 0
