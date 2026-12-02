@@ -149,10 +149,17 @@ def service_order_form(slug):
 
 @automatic_services.get("/portal/requests/<int:request_id>/download")
 def download_deliverable(request_id):
-    """Stream a generated deliverable only to its owning customer or an admin."""
+    """Stream a generated deliverable as a customer-private PDF."""
     account = current_customer()
     from flask_login import current_user
-    from app import ServiceRequest, User
+    from reportlab.lib import colors
+    from reportlab.lib.enums import TA_CENTER
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
+    from xml.sax.saxutils import escape
+    import re
 
     item = db.get_or_404(ServiceRequest, request_id)
     is_admin = bool(current_user.is_authenticated and current_user.role == "admin")
@@ -162,12 +169,59 @@ def download_deliverable(request_id):
     job = AutomaticDeliveryJob.query.filter_by(request_id=item.id).first()
     if not quote or quote.status != "PAID" or not job or job.status != "GENERATED" or not job.output_text:
         abort(404)
-    content = ("# " + item.service + "\n\nOrder reference: " + (item.reference_code or str(item.id))
-               + "\n\n" + job.output_text).encode("utf-8")
-    return send_file(
-        BytesIO(content),
-        mimetype="text/markdown; charset=utf-8",
-        as_attachment=True,
-        download_name="vanman-" + str(item.id) + "-deliverable.md",
-        max_age=0,
+
+    buffer = BytesIO()
+    document = SimpleDocTemplate(
+        buffer, pagesize=A4, rightMargin=20 * mm, leftMargin=20 * mm,
+        topMargin=20 * mm, bottomMargin=20 * mm,
+        title="Vanman - " + item.service,
+        author="Vanman",
     )
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(
+        name="VanmanTitle", parent=styles["Title"], alignment=TA_CENTER,
+        textColor=colors.HexColor("#17365D"), spaceAfter=8 * mm,
+    ))
+    styles.add(ParagraphStyle(
+        name="VanmanHeading", parent=styles["Heading2"],
+        textColor=colors.HexColor("#17365D"), spaceBefore=5 * mm, spaceAfter=2 * mm,
+    ))
+    styles.add(ParagraphStyle(
+        name="VanmanBody", parent=styles["BodyText"], leading=15, spaceAfter=3 * mm,
+    ))
+    story = [
+        Paragraph("VANMAN", styles["VanmanTitle"]),
+        Paragraph(escape(item.service), styles["Heading1"]),
+        Paragraph("Order reference: " + escape(item.reference_code or str(item.id)), styles["BodyText"]),
+        Spacer(1, 5 * mm),
+    ]
+
+    # Convert the model's plain Markdown-like text to safe, readable PDF paragraphs.
+    for raw_line in job.output_text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        line = raw_line.strip()
+        if not line:
+            story.append(Spacer(1, 2 * mm))
+            continue
+        if line.startswith("### "):
+            story.append(Paragraph(escape(line[4:]), styles["Heading3"]))
+        elif line.startswith("## "):
+            story.append(Paragraph(escape(line[3:]), styles["VanmanHeading"]))
+        elif line.startswith("# "):
+            story.append(Paragraph(escape(line[2:]), styles["VanmanHeading"]))
+        elif re.match(r"^[-*]\\s+", line):
+            story.append(Paragraph("&bull; " + escape(re.sub(r"^[-*]\\s+", "", line)), styles["VanmanBody"]))
+        else:
+            # Escape user/AI text before passing it to ReportLab's paragraph parser.
+            safe_line = escape(line)
+            safe_line = re.sub(r"\\*\\*(.+?)\\*\\*", r"<b>\\1</b>", safe_line)
+            story.append(Paragraph(safe_line, styles["VanmanBody"]))
+
+    document.build(story)
+    buffer.seek(0)
+    response = send_file(
+        buffer, mimetype="application/pdf", as_attachment=True,
+        download_name="vanman-" + str(item.id) + "-deliverable.pdf", max_age=0,
+    )
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
