@@ -19,7 +19,7 @@ from flask_login import current_user, login_user, logout_user
 from flask_wtf.csrf import generate_csrf
 from sqlalchemy import func
 
-from app import app, db, User, utcnow
+from app import app, db, User, utcnow, limiter
 
 business_os = Blueprint("business_os", __name__, url_prefix="/business-os")
 
@@ -176,6 +176,7 @@ def home():
 
 
 @business_os.route("/register", methods=["GET", "POST"])
+@limiter.limit("5 per hour", methods=["POST"])
 def register():
     if request.method == "POST":
         name = request.form.get("business_name", "").strip()
@@ -216,6 +217,7 @@ def register():
 
 
 @business_os.route("/sign-in", methods=["GET", "POST"])
+@limiter.limit("5 per minute", methods=["POST"])
 def sign_in():
     if request.method == "POST":
         username = request.form.get("username", "").strip()
