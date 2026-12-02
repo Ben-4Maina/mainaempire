@@ -38,13 +38,7 @@ def register(client, email="customer@example.com", name="Test Customer"):
         "password": "StrongTestPassword123!",
         "confirm": "StrongTestPassword123!",
     }, follow_redirects=True)
-    # Legacy portal workflow tests use a verified test account. Verification
-    # itself is covered separately and is never bypassed by production code.
     if not existed:
-        with app.app_context():
-            account = CustomerAccount.query.filter_by(email=email).one()
-            account.email_verified = True
-            db.session.commit()
         response = client.post("/portal/login", data={
             "email": email, "password": "StrongTestPassword123!"
         }, follow_redirects=True)
@@ -165,13 +159,12 @@ def test_customer_registration_preserves_admin_session(client):
         "confirm": "StrongTestPassword123!",
     }, follow_redirects=True)
     assert response.status_code == 200
-    # Registration creates an unverified account and redirects to login.
-    # The login template does not render the registration flash message, so
-    # assert the persisted account state rather than presentation text.
+    # Registration no longer requires email verification and preserves the
+    # administrator's existing authenticated session.
     with app.app_context():
         account = CustomerAccount.query.filter_by(email="second@example.com").one()
-        assert account.email_verified is False
-        assert account.email_verified_at is None
+        assert account.active is True
+        assert account.check_password("StrongTestPassword123!")
     # Registering a customer must not sign out the existing administrator.
     admin_page = client.get("/admin", follow_redirects=True)
     assert admin_page.status_code == 200
@@ -514,6 +507,22 @@ def test_homepage_has_no_admin_button_in_main_navigation_and_links_to_separate_a
     assert b'href="/admin"' in response.data
 
 
+def test_public_homepage_shows_approved_services_and_business_os_plans(client):
+    response = client.get("/")
+    assert response.status_code == 200
+    for label in (
+        b"Business profile", b"KSh 2,500", b"Social media content",
+        b"KSh 3,000", b"Marketing strategy", b"KSh 5,000",
+        b"Business automation consultation", b"KSh 7,500",
+        b"Proposal / quotation writing", b"Starter", b"Growth",
+        b"Professional", b"Enterprise", b"50% deposit",
+        b"remaining 50%", b"2–3 working days",
+    ):
+        assert label in response.data
+    assert b"AI sales intelligence" not in response.data
+    assert b"Logistics coordination" not in response.data
+
+
 def test_signed_in_customer_visiting_public_homepage_sees_customer_workspace(client):
     register(client)
     response = client.get("/", follow_redirects=False)
@@ -635,40 +644,24 @@ def test_customer_chat_is_private_between_accounts(client):
     assert b"First Customer" not in page.data
 
 
-def test_customer_email_verification_is_required_and_token_activates_account(client):
+def test_customer_can_register_and_sign_in_without_email_verification(client):
     response = client.post("/portal/register", data={
-        "name": "Verify Customer", "email": "verify@example.com", "phone": "",
+        "name": "New Customer", "email": "new@example.com", "phone": "",
         "organization": "", "password": "StrongTestPassword123!",
         "confirm": "StrongTestPassword123!",
     }, follow_redirects=True)
     assert response.status_code == 200
-    with app.app_context():
-        account = CustomerAccount.query.filter_by(email="verify@example.com").one()
-        assert account.email_verified is False
-        token = _customer_token_serializer().dumps({
-            "account_id": account.id, "email": account.email
-        })
-    blocked = client.post("/portal/login", data={
-        "email": "verify@example.com", "password": "StrongTestPassword123!"
-    }, follow_redirects=False)
-    assert blocked.status_code == 302
-    verified = client.get("/portal/verify-email/" + token, follow_redirects=True)
-    assert verified.status_code == 200
-    with app.app_context():
-        account = CustomerAccount.query.filter_by(email="verify@example.com").one()
-        assert account.email_verified is True
-        assert account.email_verified_at is not None
     login = client.post("/portal/login", data={
-        "email": "verify@example.com", "password": "StrongTestPassword123!"
+        "email": "new@example.com", "password": "StrongTestPassword123!"
     }, follow_redirects=False)
     assert login.status_code == 302
     assert login.headers["Location"].endswith("/portal")
 
 
-def test_resend_verification_does_not_reveal_unknown_accounts(client):
-    known = client.post("/portal/resend-verification", data={"email": "unknown@example.com"}, follow_redirects=True)
-    assert known.status_code == 200
-    assert b"If an unverified account exists" in known.data
+def test_email_verification_endpoints_are_removed(client):
+    assert client.get("/portal/verify-email/obsolete-token").status_code == 404
+    assert client.get("/portal/resend-verification").status_code == 404
+    assert client.post("/portal/resend-verification", data={"email": "unknown@example.com"}).status_code == 404
 
 
 

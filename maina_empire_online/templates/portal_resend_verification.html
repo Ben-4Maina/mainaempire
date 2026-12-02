@@ -1,5 +1,0 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Verify email | Vanman</title><link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head>
-<body><main class="authcard"><h1>VANMAN</h1><h2>Resend verification email</h2><p>Enter your account email to request another verification link.</p>
-{% for category, message in get_flashed_messages(with_categories=true) %}<p class="{{ category }}">{{ message }}</p>{% endfor %}
-<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Email address</label><input type="email" name="email" required maxlength="180" autocomplete="email"><button type="submit">Resend verification link</button></form><p><a href="{{ url_for('portal_login') }}">Back to sign in</a></p></main></body></html>
