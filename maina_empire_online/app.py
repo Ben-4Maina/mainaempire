@@ -1194,6 +1194,25 @@ def _notify_service_customer(item, title, message, event_key):
     return notice
 
 
+@app.route("/portal/requests/<int:request_id>/quotation")
+def customer_quotation(request_id):
+    """Render a printable quotation for its customer or an authenticated admin."""
+    item = db.get_or_404(ServiceRequest, request_id)
+    account = current_customer()
+    is_admin = bool(current_user.is_authenticated and getattr(current_user, "role", "") == "admin")
+    if not is_admin and (not account or item.customer_id != account.id):
+        abort(404)
+    quote = ServiceQuote.query.filter_by(request_id=item.id).first_or_404()
+    if item.status not in ("ACCEPTED", "IN_PROGRESS", "COMPLETED") and quote.status != "PAID":
+        abort(404)
+    issued_at = quote.created_at or item.created_at
+    expires_at = issued_at + timedelta(days=7)
+    return render_template(
+        "customer_quotation.html", item=item, quote=quote,
+        issued_at=issued_at, expires_at=expires_at,
+    )
+
+
 @app.route("/admin/operations")
 @admin_required
 def operations_dashboard():
