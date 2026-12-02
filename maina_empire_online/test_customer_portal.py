@@ -688,7 +688,8 @@ def test_customer_can_download_only_own_generated_paid_deliverable(client):
     response = client.get(f"/portal/requests/{request_id}/download")
     assert response.status_code == 200
     assert "attachment;" in response.headers.get("Content-Disposition", "")
-    assert b"Business assessment" in response.data
+    assert response.mimetype == "application/pdf"
+    assert response.data.startswith(b"%PDF-")
 
     with app.app_context():
         other = CustomerAccount(
