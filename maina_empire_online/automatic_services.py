@@ -130,7 +130,7 @@ def service_order_form(slug):
         db.session.flush()
         db.session.add(ServiceRequestEvent(
             request_id=item.id, actor_type="SYSTEM", visibility="CUSTOMER",
-            message="Your " + service["name"] + " request was received. Listed price: KSh " + format(service["price_kes"]) + ". Vanman will confirm scope and the 50% deposit instructions before work begins.",
+            message="Your " + service["name"] + " request was received. Listed price: KSh " + str(service["price_kes"]) + ". Vanman will confirm scope and the 50% deposit instructions before work begins.",
             new_status="RECEIVED",
         ))
         db.session.add(CustomerNotification(
