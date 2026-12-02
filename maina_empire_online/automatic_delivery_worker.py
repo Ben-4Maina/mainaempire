@@ -20,6 +20,39 @@ from app import (
 
 POLL_SECONDS = max(3, min(int(os.environ.get("VANMAN_DELIVERY_POLL_SECONDS", "10")), 60))
 MAX_OUTPUT_CHARS = 80000
+STALE_JOB_MINUTES = max(5, min(int(os.environ.get("VANMAN_DELIVERY_STALE_MINUTES", "15")), 120))
+
+
+def recover_stale_jobs():
+    """Requeue jobs left PROCESSING after a worker crash or forced restart."""
+    cutoff = utcnow() - timedelta(minutes=STALE_JOB_MINUTES)
+    stale_jobs = (AutomaticDeliveryJob.query.filter(
+        AutomaticDeliveryJob.status == "PROCESSING",
+        AutomaticDeliveryJob.started_at.isnot(None),
+        AutomaticDeliveryJob.started_at <= cutoff,
+    ).order_by(AutomaticDeliveryJob.started_at.asc())
+      .with_for_update(skip_locked=True).all())
+    if not stale_jobs:
+        return 0
+
+    for job in stale_jobs:
+        item = db.session.get(ServiceRequest, job.request_id)
+        job.error_code = "WORKER_INTERRUPTED"
+        job.error_message = "The previous worker stopped before finishing this job."
+        job.started_at = None
+        if job.attempts < job.max_attempts and item is not None:
+            job.status = "RETRY"
+            job.next_attempt_at = utcnow()
+        else:
+            job.status = "FAILED"
+            if item is not None:
+                _notify_failure(
+                    job, item,
+                    "Automatic processing was interrupted. Vanman has recorded the issue and will follow up.",
+                )
+        job.updated_at = utcnow()
+    db.session.commit()
+    return len(stale_jobs)
 
 
 def _build_prompt(item):
@@ -164,6 +197,7 @@ def _notify_failure(job, item, message):
 
 
 def process_one_job():
+    recover_stale_jobs()
     now = utcnow()
     job = (AutomaticDeliveryJob.query.filter(
         AutomaticDeliveryJob.status.in_(("QUEUED", "RETRY")),
