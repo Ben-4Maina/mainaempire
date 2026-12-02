@@ -35,9 +35,9 @@ MODULES = {
 }
 
 PLANS = {
-    "starter": {"name": "Starter", "price": 999, "users": 2},
-    "business": {"name": "Business", "price": 2499, "users": 5},
-    "professional": {"name": "Professional", "price": 4999, "users": 15},
+    "starter": {"name": "Starter", "price": 1000, "users": 2},
+    "business": {"name": "Business", "price": 2500, "users": 5},
+    "professional": {"name": "Professional", "price": 5000, "users": 15},
     "enterprise": {"name": "Enterprise", "price": None, "users": None},
 }
 
@@ -369,3 +369,8 @@ def assistant():
         app.logger.exception("Business OS AI assistant request failed")
         flash("The AI assistant could not complete the request. Your business records were not changed.")
     return redirect(url_for("business_os.home"))
+
+
+# Add the customer-facing growth tools as a separate, tenant-scoped blueprint.
+from business_os_plus import business_os_growth
+app.register_blueprint(business_os_growth)
