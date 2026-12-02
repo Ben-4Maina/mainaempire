@@ -34,8 +34,9 @@ def journey_clients(monkeypatch):
         admin.set_password("TestAdminPassword123!")
         db.session.add(admin)
         db.session.commit()
-    with app.test_client() as customer, app.test_client() as administrator:
-        yield customer, administrator
+    customer = app.test_client()
+    administrator = app.test_client()
+    yield customer, administrator
     with app.app_context():
         db.session.remove()
         db.drop_all()
