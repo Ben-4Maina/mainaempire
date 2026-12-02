@@ -1,12 +1,13 @@
 import pytest
 
-from app import app, db, User
+from app import app, db, User, limiter
 from business_os import BusinessOSWorkspace, BusinessOSMembership, BusinessOSRecord
 from test_db_safety import assert_isolated_test_database
 
 
 @pytest.fixture()
 def client():
+    limiter._storage.reset()
     app.config.update(TESTING=True, WTF_CSRF_ENABLED=False, SESSION_COOKIE_SECURE=False, RATELIMIT_ENABLED=False)
     assert_isolated_test_database(
         app.config.get("SQLALCHEMY_DATABASE_URI"),

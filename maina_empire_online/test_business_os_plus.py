@@ -1,5 +1,5 @@
 import pytest
-from app import app, db, User
+from app import app, db, User, limiter
 from business_os import BusinessOSWorkspace, BusinessOSMembership
 from business_os_plus import (
     BusinessOSStorefront, BusinessOSBooking, BusinessOSSupportTicket,
@@ -9,6 +9,7 @@ from test_db_safety import assert_isolated_test_database
 
 @pytest.fixture()
 def client():
+    limiter._storage.reset()
     app.config.update(TESTING=True, WTF_CSRF_ENABLED=False, SESSION_COOKIE_SECURE=False, RATELIMIT_ENABLED=False)
     assert_isolated_test_database(app.config.get("SQLALCHEMY_DATABASE_URI"), app.config.get("TESTING", False))
     with app.app_context():
@@ -111,7 +112,7 @@ def test_plan_prices_are_updated_to_requested_amounts(client):
 
 # Additional tests for the extended catalogue and retention workflows.
 import pytest
-from app import app, db
+from app import app, db, limiter
 from business_os import BusinessOSWorkspace
 from business_os_plus import (
     BusinessOSProduct, BusinessOSProductEnquiry, BusinessOSSupportTicket,
@@ -122,6 +123,7 @@ from test_db_safety import assert_isolated_test_database
 
 @pytest.fixture()
 def growth_client():
+    limiter._storage.reset()
     app.config.update(TESTING=True, WTF_CSRF_ENABLED=False, SESSION_COOKIE_SECURE=False, RATELIMIT_ENABLED=False)
     assert_isolated_test_database(app.config.get("SQLALCHEMY_DATABASE_URI"), app.config.get("TESTING", False))
     with app.app_context():
