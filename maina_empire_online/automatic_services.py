@@ -9,60 +9,76 @@ from app import (
 automatic_services = Blueprint("automatic_services", __name__)
 
 SERVICE_CATALOGUE = {
-    "business-assessment": {
-        "name": "AI Business Assessment",
-        "summary": "A structured assessment of your business, opportunities and practical improvement priorities.",
+    "business-profile": {
+        "name": "Business Profile",
+        "price_kes": 2500,
+        "summary": "A professionally structured, downloadable business profile draft, scoped for up to 3 pages after final formatting.",
+        "delivery_mode": "automatic_draft",
         "fields": [
             ("business_name", "Business name", True, 160),
-            ("industry", "Industry", True, 120),
-            ("location", "Business location", False, 160),
-            ("business_stage", "Business stage and size", True, 240),
-            ("challenges", "Main business challenges and goals", True, 2000),
+            ("industry", "Industry and main products or services", True, 500),
+            ("location", "Business location", True, 160),
+            ("about", "Business background, history and strengths", True, 2000),
+            ("audience", "Target customers", True, 800),
+            ("contact", "Official contact details and website", False, 500),
         ],
     },
     "social-content": {
-        "name": "Social Media Content Package",
-        "summary": "A seven-day content plan with platform-specific ideas, captions and promotional messages.",
+        "name": "Social Media Content",
+        "price_kes": 3000,
+        "summary": "12 captions and post ideas for one platform, arranged into a two-week content plan.",
+        "delivery_mode": "automatic_draft",
         "fields": [
             ("business_name", "Business name", True, 160),
             ("industry", "What does your business sell or provide?", True, 500),
-            ("platforms", "Platforms (e.g. Instagram, Facebook, TikTok)", True, 240),
+            ("platform", "One platform (Instagram, Facebook, TikTok, etc.)", True, 120),
             ("audience", "Target customers", True, 500),
-            ("promotion", "Current offer, campaign or call to action", False, 1000),
+            ("offers", "Current offers, prices or calls to action (only verified details)", False, 1000),
             ("brand_tone", "Preferred brand tone", False, 160),
         ],
     },
-    "business-research": {
-        "name": "Business Research Report",
-        "summary": "A structured research report that distinguishes sourced facts from assumptions and information needing verification.",
-        "fields": [
-            ("research_topic", "Research question or topic", True, 1000),
-            ("market", "Country, town or market to cover", True, 240),
-            ("purpose", "How will you use this research?", True, 500),
-            ("scope", "Specific questions to answer", True, 2000),
-            ("sources", "Any preferred sources or links", False, 1000),
-        ],
-    },
-    "customer-faq": {
-        "name": "Customer Support FAQ Package",
-        "summary": "Frequently asked questions and ready-to-use customer response templates based on your business information.",
+    "marketing-strategy": {
+        "name": "Marketing Strategy",
+        "price_kes": 5000,
+        "summary": "Target audience, recommended channels, a practical marketing plan and a 30-day action calendar.",
+        "delivery_mode": "automatic_draft",
         "fields": [
             ("business_name", "Business name", True, 160),
-            ("products", "Products or services", True, 1200),
-            ("policies", "Prices, opening hours, delivery and return policies", True, 2000),
-            ("questions", "Common customer questions", True, 2000),
-            ("contact", "Official customer contact details to include", False, 500),
+            ("industry", "Products or services and industry", True, 600),
+            ("location", "Target location or market", True, 240),
+            ("audience", "Current and desired customers", True, 800),
+            ("goals", "Marketing goals and current challenges", True, 1600),
+            ("budget", "Marketing budget, if known", False, 300),
+            ("channels", "Current marketing channels", False, 500),
         ],
     },
-    "automation-plan": {
-        "name": "Business Automation Plan",
-        "summary": "A practical workflow and implementation plan for a repetitive business process.",
+    "automation-consultation": {
+        "name": "Business Automation Consultation",
+        "price_kes": 7500,
+        "summary": "One consultation, workflow assessment and written recommendations. Implementation is separately quoted.",
+        "delivery_mode": "human_consultation",
         "fields": [
             ("business_name", "Business name", True, 160),
             ("process", "Process you want to improve", True, 1200),
             ("current_steps", "How the process works today", True, 2000),
             ("tools", "Tools or software you currently use", False, 500),
             ("desired_result", "What should improve or become faster?", True, 1000),
+            ("availability", "Preferred consultation days and times", True, 500),
+        ],
+    },
+    "proposal-writing": {
+        "name": "Proposal / Quotation Writing",
+        "price_kes": 2500,
+        "summary": "One formatted proposal or quotation document of up to 5 pages, prepared from customer-supplied information.",
+        "delivery_mode": "automatic_draft",
+        "fields": [
+            ("business_name", "Business or organisation name", True, 160),
+            ("recipient", "Who will receive the proposal or quotation?", True, 500),
+            ("purpose", "Purpose and requested outcome", True, 1200),
+            ("scope", "Products, services or work to include", True, 2000),
+            ("pricing", "Prices and payment terms to include (provide confirmed figures)", False, 1200),
+            ("timeline", "Proposed timeline", False, 500),
+            ("contact", "Official contact details", False, 500),
         ],
     },
 }
@@ -107,24 +123,24 @@ def service_order_form(slug):
             division="Maina-AI",
             service=service["name"],
             description=description,
-            budget_kes=0,
+            budget_kes=service["price_kes"],
         )
         item.reference_code = "VM-" + utcnow().strftime("%y%m%d") + "-" + __import__("secrets").token_hex(3).upper()
         db.session.add(item)
         db.session.flush()
         db.session.add(ServiceRequestEvent(
             request_id=item.id, actor_type="SYSTEM", visibility="CUSTOMER",
-            message="Your " + service["name"] + " request was received. Vanman will confirm the price and payment instructions before paid work begins.",
+            message="Your " + service["name"] + " request was received. Listed price: KSh " + str(service["price_kes"]) + ". Vanman will confirm scope and the 50% deposit instructions before work begins.",
             new_status="RECEIVED",
         ))
         db.session.add(CustomerNotification(
             customer_id=account.id, request_id=item.id,
             event_key="catalogue-request-" + str(item.id),
             title="Service request received",
-            message="We received your " + service["name"] + " request (" + item.reference_code + "). Check your dashboard for the quotation and next steps.",
+            message="We received your " + service["name"] + " request (" + item.reference_code + "). Listed price: KSh " + format(service["price_kes"]) + ". Check your dashboard for confirmation and payment instructions.",
         ))
         db.session.commit()
-        flash("Your " + service["name"] + " request was submitted. Reference: " + item.reference_code, "success")
+        flash("Your " + service["name"] + " request was submitted at the listed price of KSh " + format(service["price_kes"]) + ". Reference: " + item.reference_code, "success")
         return redirect(url_for("customer_portal"))
 
     return render_template("service_order_form.html", service=service, slug=slug)

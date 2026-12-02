@@ -25,32 +25,32 @@ MAX_OUTPUT_CHARS = 80000
 def _build_prompt(item):
     service = (item.service or "").strip()
     instructions = {
-        "AI Business Assessment": (
-            "Produce an executive summary, business profile based only on supplied facts, "
-            "strengths, challenges, prioritised opportunities, practical 30-day action plan, "
-            "risks and assumptions requiring customer confirmation."
+        "Business Profile": (
+            "Create a polished business profile of no more than three pages when exported. "
+            "Include overview, products/services, audience, differentiators, location and supplied "
+            "contact details. Do not invent registration details, credentials, history or results."
         ),
-        "Social Media Content Package": (
-            "Produce a seven-day content calendar, platform-specific post concepts, captions, "
-            "calls to action, hashtag suggestions and a short WhatsApp promotion. Do not invent "
-            "discounts, prices, guarantees or business claims."
+        "Social Media Content": (
+            "Create exactly 12 platform-appropriate captions and post ideas for the single "
+            "platform specified, arranged across a two-week calendar. Use only confirmed offers, "
+            "prices and claims supplied by the customer; otherwise use neutral calls to action."
         ),
-        "Business Research Report": (
-            "Produce an executive summary, scope, findings, limitations, recommendations and "
-            "source list. Never invent citations, URLs, statistics or current facts. Clearly label "
-            "unverified information and research questions that need external verification."
+        "Marketing Strategy": (
+            "Create a practical marketing strategy covering target audience, channel rationale, "
+            "positioning, low-cost actions, measurement and a 30-day action calendar. Distinguish "
+            "customer-provided facts from assumptions and do not promise sales or profit."
         ),
-        "Customer Support FAQ Package": (
-            "Produce customer FAQs and response templates using only the supplied business "
-            "policies. If a price, policy, contact detail or fact is missing, mark it "
-            "CUSTOMER CONFIRMATION REQUIRED rather than inventing it."
-        ),
-        "Business Automation Plan": (
-            "Produce current-state summary, proposed workflow, roles, tools, implementation "
-            "phases, dependencies, risks, estimated effort ranges and measurable success criteria. "
-            "Do not claim integrations have been installed."
+        "Proposal / Quotation Writing": (
+            "Create a professional proposal or quotation draft of no more than five pages. "
+            "Use only supplied scope, recipient, pricing, payment terms and timelines. Mark "
+            "missing commercial details CUSTOMER CONFIRMATION REQUIRED; do not invent prices, "
+            "legal commitments, signatures or acceptance."
         ),
     }
+    if service == "Business Automation Consultation":
+        raise ValueError(
+            "This service requires a human consultation and is not eligible for automatic fulfilment."
+        )
     task = instructions.get(service)
     if not task:
         raise ValueError("This service is not enabled for automatic fulfilment.")
@@ -156,7 +156,7 @@ def process_one_job():
         if delivery is None:
             delivery = ServiceDelivery(
                 request_id=item.id, division=item.division,
-                workflow_summary="Automatically generated Maina-AI customer deliverable.",
+                workflow_summary="Automatically generated Vanman customer deliverable.",
             )
             db.session.add(delivery)
         delivery.status = "COMPLETED"

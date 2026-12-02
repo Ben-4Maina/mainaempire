@@ -1667,11 +1667,10 @@ def _enqueue_automatic_delivery(item):
     if item.division != "Maina-AI" or not item.quote or item.quote.status != "PAID":
         return False
     allowed = {
-        "AI Business Assessment",
-        "Social Media Content Package",
-        "Business Research Report",
-        "Customer Support FAQ Package",
-        "Business Automation Plan",
+        "Business Profile",
+        "Social Media Content",
+        "Marketing Strategy",
+        "Proposal / Quotation Writing",
     }
     if item.service not in allowed:
         return False
