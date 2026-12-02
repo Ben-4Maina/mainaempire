@@ -237,6 +237,13 @@ def sign_in():
     return _page("Sign in to Business OS", body)
 
 
+@business_os.get("/sign-out")
+def sign_out_get():
+    # The generic /<module> route must not turn a forbidden GET sign-out
+    # request into an authentication redirect.
+    abort(405)
+
+
 @business_os.post("/sign-out")
 def sign_out():
     session.pop("business_os_workspace_id", None)

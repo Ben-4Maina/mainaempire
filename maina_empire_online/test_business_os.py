@@ -7,7 +7,7 @@ from test_db_safety import assert_isolated_test_database
 
 @pytest.fixture()
 def client():
-    app.config.update(TESTING=True, WTF_CSRF_ENABLED=False, SESSION_COOKIE_SECURE=False)
+    app.config.update(TESTING=True, WTF_CSRF_ENABLED=False, SESSION_COOKIE_SECURE=False, RATELIMIT_ENABLED=False)
     assert_isolated_test_database(
         app.config.get("SQLALCHEMY_DATABASE_URI"),
         app.config.get("TESTING", False),
