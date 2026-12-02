@@ -734,8 +734,6 @@ class CustomerAccount(db.Model):
     organization = db.Column(db.String(160), default="")
     password_hash = db.Column(db.String(255), nullable=False)
     active = db.Column(db.Boolean, default=True, nullable=False)
-    email_verified = db.Column(db.Boolean, default=False, nullable=False)
-    email_verified_at = db.Column(db.DateTime)
     created_at = db.Column(db.DateTime, default=utcnow)
 
     def set_password(self, password):
@@ -940,84 +938,13 @@ def portal_register():
         else:
             account = CustomerAccount(name=name, email=email,
                 phone=request.form.get("phone", "").strip(),
-                organization=request.form.get("organization", "").strip(),
-                email_verified=False,
-                email_verified_at=None)
+                organization=request.form.get("organization", "").strip())
             account.set_password(password)
             db.session.add(account)
             db.session.commit()
-            token = _customer_token_serializer().dumps({
-                "account_id": account.id, "email": account.email
-            })
-            verification_link = _customer_account_email_link(
-                "customer_verify_email", account, token
-            )
-            try:
-                _send_customer_account_email(
-                    account.email,
-                    "Verify your Vanman customer account",
-                    "Hello " + account.name + ",\n\n"
-                    "Please verify your email address to activate your Vanman customer account:\n"
-                    + verification_link
-                    + "\n\nThis link expires in 24 hours. If you did not create this account, ignore this email."
-                )
-                flash("Your account was created. Check your email for the verification link before signing in.", "success")
-            except Exception:
-                app.logger.exception("Customer verification email could not be sent")
-                flash("Your account was created but email verification could not be sent. Please try resending after email service is available.", "warning")
+            flash("Your account was created. You can now sign in with your email and password.", "success")
             return redirect(url_for("portal_login"))
     return render_template("portal_register.html")
-
-
-@app.route("/portal/verify-email/<token>")
-@limiter.limit("10 per hour")
-def customer_verify_email(token):
-    try:
-        payload = _customer_token_serializer().loads(token, max_age=86400)
-        account = db.session.get(CustomerAccount, int(payload.get("account_id", 0)))
-        if not account or account.email.casefold() != str(payload.get("email", "")).casefold():
-            raise BadSignature("Account mismatch")
-        if not account.email_verified:
-            account.email_verified = True
-            account.email_verified_at = utcnow()
-            db.session.commit()
-        flash("Your email is verified. You can now sign in.", "success")
-        return redirect(url_for("portal_login"))
-    except SignatureExpired:
-        flash("That verification link has expired. Request a new one.", "error")
-    except (BadSignature, ValueError, TypeError):
-        flash("That verification link is invalid. Request a new one.", "error")
-    return redirect(url_for("portal_resend_verification"))
-
-
-@app.route("/portal/resend-verification", methods=["GET", "POST"])
-@limiter.limit("5 per hour", methods=["POST"])
-def portal_resend_verification():
-    if request.method == "POST":
-        email = request.form.get("email", "").strip().lower()
-        account = CustomerAccount.query.filter_by(email=email, active=True).first()
-        # Keep the response identical for unknown and known addresses.
-        if account and not account.email_verified:
-            token = _customer_token_serializer().dumps({
-                "account_id": account.id, "email": account.email
-            })
-            verification_link = _customer_account_email_link(
-                "customer_verify_email", account, token
-            )
-            try:
-                _send_customer_account_email(
-                    account.email,
-                    "Verify your Vanman customer account",
-                    "Hello " + account.name + ",\n\n"
-                    "Use this link to verify your Vanman customer account:\n"
-                    + verification_link
-                    + "\n\nThis link expires in 24 hours."
-                )
-            except Exception:
-                app.logger.exception("Customer verification resend failed")
-        flash("If an unverified account exists for that address, a verification link has been sent.", "success")
-        return redirect(url_for("portal_login"))
-    return render_template("portal_resend_verification.html")
 
 
 @app.route("/portal/forgot-password", methods=["GET", "POST"])
@@ -1130,9 +1057,6 @@ def portal_login():
         email = request.form.get("email", "").strip().lower()
         account = CustomerAccount.query.filter_by(email=email).first()
         if account and account.active and account.check_password(request.form.get("password", "")):
-            if not account.email_verified:
-                flash("Please verify your email address before signing in. You can request a new link below.", "error")
-                return redirect(url_for("portal_resend_verification"))
             session.clear()
             session["customer_account_id"] = account.id
             remember = request.form.get("remember_me") == "on"
@@ -2156,14 +2080,8 @@ with app.app_context():
     _sync_configured_admin()
     initialise_research_store()
     # Additive schema migration: create_all does not add columns to existing tables.
-    customer_columns = {column["name"] for column in inspect(db.engine).get_columns("customer_account")}
-    if "email_verified" not in customer_columns:
-        # Existing accounts are grandfathered as verified to avoid locking out customers.
-        db.session.execute(text("ALTER TABLE customer_account ADD COLUMN email_verified BOOLEAN NOT NULL DEFAULT TRUE"))
-        db.session.commit()
-    if "email_verified_at" not in customer_columns:
-        db.session.execute(text("ALTER TABLE customer_account ADD COLUMN email_verified_at TIMESTAMP"))
-        db.session.commit()
+    # Legacy email-verification columns are no longer read or written. Existing
+    # installations may retain those unused columns; this change does not drop them.
     request_columns = {column["name"] for column in inspect(db.engine).get_columns("service_request")}
     request_additions = {
         "reference_code": "VARCHAR(40)",

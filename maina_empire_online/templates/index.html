@@ -1,215 +1,53 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Explore Vanman services across AI and business automation, logistics, marketing, and business development.">
-  <title>Vanman | Building Opportunity. Delivering Excellence.</title>
-  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-  <style>
-    .service-catalogue { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:1.25rem; margin-top:1.5rem; }
-    .service-group { background:var(--card-bg, #fff); border:1px solid var(--border, #dce3ea); border-radius:16px; padding:1.25rem; min-width:0; }
-    .service-group h3 { margin-top:0; }
-    .service-group ul { padding-left:1.2rem; margin-bottom:0; }
-    .service-group li { margin:.45rem 0; line-height:1.45; }
-    .catalogue-note { margin-top:1rem; font-size:.92rem; opacity:.82; }
-  </style>
-</head>
-<body>
-<div class="public-shell">
-  <header class="public-nav">
-    <a class="brand" href="{{ url_for('public_home') }}">
-      <img class="brand-logo" src="{{ url_for('static', filename='maina-empire-logo.svg') }}" alt="Vanman logo">
-      <span>VANMAN<small>BUILDING OPPORTUNITY. DELIVERING EXCELLENCE.</small></span>
-    </a>
-    <nav class="public-navlinks" aria-label="Main navigation">
-      <a href="#divisions">Our divisions</a>
-      <a href="{{ url_for('trust_transparency') }}">Trust &amp; transparency</a>
-      <a href="#services">All services</a>
-      <a href="{{ url_for('portal_login') }}">Customer login</a>
-      <a class="btn primary" href="{{ url_for('portal_register') }}">Create a customer account</a>
-    </nav>
-  </header>
-
-  <main>
-    <section class="public-hero">
-      <div>
-        <div class="eyebrow">WELCOME TO VANMAN</div>
-        <h1>Building opportunity. Delivering excellence.</h1>
-        <p>Vanman brings together practical business services across automation, logistics, marketing and a growing portfolio of ventures. Explore our divisions and tell us what your organisation needs.</p>
-        <div class="public-actions">
-          <a class="btn primary" href="{{ url_for('portal_register') }}">Create a customer account</a>
-          <a class="btn secondary" href="#services">Explore all services</a>
-        </div>
-      </div>
-      <aside class="public-card">
-        <div class="eyebrow">HOW TO GET STARTED</div>
-        <h2>Work with Vanman</h2>
-        <ol>
-          <li>Create your customer account.</li>
-          <li>Choose the division relevant to your needs.</li>
-          <li>Submit a service enquiry with your requirements.</li>
-          <li>Our team will review your request and follow up.</li>
-        </ol>
-        <p class="tiny">Submitting an enquiry does not create a service contract or confirm payment.</p>
-      </aside>
-    </section>
-
-    <section class="public-section" id="divisions">
-      <div class="eyebrow">OUR BUSINESS DIVISIONS</div>
-      <h2>Explore Vanman</h2>
-      <div class="public-divisions">
-        <article class="public-division">
-          <div class="divisionicon">AI</div>
-          <h3>Maina-AI</h3>
-          <p>Artificial intelligence, business research, lead-generation support and workflow automation.</p>
-        </article>
-        <article class="public-division">
-          <div class="divisionicon">VG</div>
-          <h3>Vanguard Logistics</h3>
-          <p>Logistics planning, cargo movement and delivery coordination enquiries.</p>
-        </article>
-        <article class="public-division">
-          <div class="divisionicon">MK</div>
-          <h3>Marketing</h3>
-          <p>Digital marketing, brand development, advertising and customer-growth support.</p>
-        </article>
-        <article class="public-division">
-          <div class="divisionicon">SP</div>
-          <h3>Subsidiary Portfolio</h3>
-          <p>Business development, subsidiary administration and partnership enquiries.</p>
-        </article>
-      </div>
-    </section>
-
-    <section class="public-section" id="services">
-      <div class="eyebrow">OUR SERVICE CATALOGUE</div>
-      <h2>All Vanman services</h2>
-      <p>Explore the services offered across our four divisions. Submit an enquiry to discuss your requirements, availability, scope and quotation.</p>
-      <div class="catalogue-search" role="search">
-        <label for="service-search">Find a service</label>
-        <input id="service-search" type="search" placeholder="Search services or divisions" autocomplete="off" aria-describedby="service-search-help">
-        <p id="service-search-help" class="catalogue-note">Type a keyword such as automation, transport, marketing or reporting.</p>
-        <p id="service-search-results" class="catalogue-note" role="status" aria-live="polite">Showing all services.</p>
-      </div>
-      <p id="service-search-empty" class="catalogue-note" hidden>No matching services. Try another keyword or clear your search.</p>
-      <div class="service-catalogue">
-        <article class="service-group">
-          <h3>Maina-AI — AI &amp; Business Automation</h3>
-          <ul>
-            <li>AI business automation</li>
-            <li>Business process automation</li>
-            <li>AI-powered business research</li>
-            <li>AI sales intelligence</li>
-            <li>Lead generation</li>
-            <li>Prospect research</li>
-            <li>Customer and lead qualification</li>
-            <li>Sales pipeline management</li>
-            <li>Automated business reporting</li>
-            <li>AI-powered business analysis</li>
-            <li>Workflow automation</li>
-            <li>Business automation assessments</li>
-            <li>AI implementation consulting</li>
-            <li>Business productivity solutions</li>
-            <li>Enterprise AI solutions</li>
-          </ul>
-        </article>
-        <article class="service-group">
-          <h3>Vanguard Logistics — Logistics &amp; Transportation</h3>
-          <ul>
-            <li>Logistics coordination</li>
-            <li>Transportation coordination</li>
-            <li>Cargo movement management</li>
-            <li>Delivery coordination</li>
-            <li>Freight management support</li>
-            <li>Shipment tracking coordination</li>
-            <li>Logistics planning</li>
-            <li>Route planning</li>
-            <li>Cargo handling coordination</li>
-            <li>Supply-chain support</li>
-            <li>Transport service requests</li>
-            <li>Delivery management</li>
-          </ul>
-        </article>
-        <article class="service-group">
-          <h3>Marketing — Brand &amp; Customer Growth</h3>
-          <ul>
-            <li>Digital marketing</li>
-            <li>Social media marketing</li>
-            <li>Social media campaign management</li>
-            <li>Business advertising</li>
-            <li>Lead generation campaigns</li>
-            <li>Customer acquisition</li>
-            <li>Brand development</li>
-            <li>Brand awareness campaigns</li>
-            <li>Marketing strategy</li>
-            <li>Marketing research</li>
-            <li>Content creation</li>
-            <li>Advertising campaign planning</li>
-            <li>Customer engagement strategies</li>
-            <li>Marketing performance reporting</li>
-            <li>Business growth consulting</li>
-          </ul>
-        </article>
-        <article class="service-group">
-          <h3>Subsidiary Portfolio — Business Development</h3>
-          <ul>
-            <li>Subsidiary management</li>
-            <li>Business development</li>
-            <li>Investment portfolio administration</li>
-            <li>Business performance monitoring</li>
-            <li>Corporate strategy</li>
-            <li>Venture development</li>
-            <li>Business expansion planning</li>
-            <li>Subsidiary performance reporting</li>
-            <li>Strategic partnership development</li>
-            <li>Portfolio performance analysis</li>
-          </ul>
-        </article>
-      </div>
-      <p class="catalogue-note">Service descriptions are an overview of Vanman's intended offering. Specific availability, deliverables, pricing, timelines, licences and service-provider arrangements are confirmed individually before a customer engagement is accepted.</p>
-      <div class="public-actions">
-        <a class="btn primary" href="{{ url_for('portal_register') }}">Submit a service enquiry</a>
-      </div>
-    </section>
-
-    <section class="public-section">
-      <div class="public-card">
-        <div class="eyebrow">READY TO MAKE AN ENQUIRY?</div>
-        <h2>Tell us what your business needs.</h2>
-        <p class="tiny">Create an account to submit and track a service request. Our team will review the details and respond through the contact information you provide.</p>
-        <a class="btn primary" href="{{ url_for('portal_register') }}">Get started</a>
-      </div>
-    </section>
-  </main>
-  <footer class="public-footer">VANMAN · BUILDING OPPORTUNITY. DELIVERING EXCELLENCE. · <a href="{{ url_for('privacy_notice') }}">Privacy notice</a> · <a href="/admin">Team access</a> · <a href="mailto:{{ public_contact_email|e }}">{{ public_contact_email }}</a></footer>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Vanman business services and Vanman Business OS plans for Kenyan businesses.">
+<title>Vanman | Business Services &amp; Business OS</title>
+<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<style>
+.service-catalogue,.plan-catalogue{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem;margin-top:1.5rem}
+.service-card,.plan-card{background:var(--card-bg,#fff);border:1px solid var(--border,#dce3ea);border-radius:16px;padding:1.25rem;min-width:0}
+.service-card h3,.plan-card h3{margin-top:0}.service-price,.plan-price{font-size:1.45rem;font-weight:750;margin:.6rem 0}
+.service-card ul,.plan-card ul{padding-left:1.2rem}.service-card li,.plan-card li{margin:.35rem 0;line-height:1.45}
+.pricing-note,.payment-terms{margin-top:1rem;padding:1rem;border:1px solid var(--border,#dce3ea);border-radius:14px;background:var(--card-bg,#fff)}
+.pricing-label{display:inline-block;font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;opacity:.75}
+.plan-card.featured{border:2px solid var(--accent,#2563eb)}.catalogue-note{margin-top:1rem;font-size:.92rem;opacity:.82}
+</style></head>
+<body><div class="public-shell">
+<header class="public-nav">
+<a class="brand" href="{{ url_for('public_home') }}"><img class="brand-logo" src="{{ url_for('static', filename='maina-empire-logo.svg') }}" alt="Vanman logo"><span>VANMAN<small>BUILDING OPPORTUNITY. DELIVERING EXCELLENCE.</small></span></a>
+<nav class="public-navlinks" aria-label="Main navigation"><a href="#divisions">Our divisions</a><a href="#services">Services</a><a href="#plans">Business OS plans</a><a href="{{ url_for('trust_transparency') }}">Trust &amp; transparency</a><a href="{{ url_for('portal_login') }}">Customer login</a><a class="btn primary" href="{{ url_for('portal_register') }}">Create a customer account</a></nav>
+</header>
+<main>
+<section class="public-hero"><div><div class="eyebrow">WELCOME TO VANMAN</div><h1>Practical business services. One place to grow.</h1><p>Vanman helps businesses present themselves professionally, attract customers, plan marketing, improve workflows and manage day-to-day operations with Vanman Business OS.</p><div class="public-actions"><a class="btn primary" href="{{ url_for('portal_register') }}">Request a service</a><a class="btn secondary" href="#plans">View Business OS plans</a></div></div>
+<aside class="public-card"><div class="eyebrow">HOW TO GET STARTED</div><h2>Work with Vanman</h2><ol><li>Choose a service or Business OS plan.</li><li>Create your customer account.</li><li>Tell us what your business needs.</li><li>Review the quotation and agreed delivery terms.</li></ol><p class="tiny">A request is not a confirmed booking, contract or payment. We confirm scope and availability before work begins.</p></aside></section>
+<section class="public-section" id="divisions"><div class="eyebrow">OUR BUSINESS DIVISIONS</div><h2>Explore Vanman</h2><div class="public-divisions">
+<article class="public-division"><div class="divisionicon">AI</div><h3>Maina-AI</h3><p>AI products, business research and practical automation services.</p></article>
+<article class="public-division"><div class="divisionicon">VG</div><h3>Vanguard Logistics</h3><p>Logistics and delivery coordination enquiries.</p></article>
+<article class="public-division"><div class="divisionicon">MK</div><h3>Marketing</h3><p>Marketing strategy, business content and customer-growth support.</p></article>
+<article class="public-division"><div class="divisionicon">SP</div><h3>Subsidiary Portfolio</h3><p>Business development and portfolio administration.</p></article>
+</div></section>
+<section class="public-section" id="services"><div class="eyebrow">OUR CURRENT SERVICE MENU</div><h2>Services and one-off prices</h2><p>Choose a clearly scoped service. If your requirements go beyond the listed deliverables, we will provide a separate quotation before starting.</p>
+<div class="service-catalogue">
+<article class="service-card"><span class="pricing-label">Business presence</span><h3>Business profile</h3><p class="service-price">KSh 2,500</p><ul><li>Up to 3 pages</li><li>Professionally structured business profile</li><li>PDF delivery</li></ul></article>
+<article class="service-card"><span class="pricing-label">Content</span><h3>Social media content</h3><p class="service-price">KSh 3,000</p><ul><li>12 captions and post ideas</li><li>One social media platform</li><li>Two-week content plan</li></ul></article>
+<article class="service-card"><span class="pricing-label">Marketing</span><h3>Marketing strategy</h3><p class="service-price">KSh 5,000</p><ul><li>Target audience and channel recommendations</li><li>Practical marketing plan</li><li>30-day action calendar</li></ul></article>
+<article class="service-card"><span class="pricing-label">Consulting</span><h3>Business automation consultation</h3><p class="service-price">KSh 7,500</p><ul><li>One consultation</li><li>Workflow assessment</li><li>Written recommendations</li><li>Implementation separately quoted</li></ul></article>
+<article class="service-card"><span class="pricing-label">Documents</span><h3>Proposal / quotation writing</h3><p class="service-price">KSh 2,500</p><ul><li>One formatted document</li><li>Up to 5 pages</li><li>Prepared from information supplied by the customer</li></ul></article>
 </div>
-<script>
-(function () {
-  const input = document.getElementById("service-search");
-  const groups = Array.from(document.querySelectorAll(".service-group"));
-  const status = document.getElementById("service-search-results");
-  const empty = document.getElementById("service-search-empty");
-  if (!input || !status || !empty || !groups.length) return;
-  input.addEventListener("input", function () {
-    const query = input.value.trim().toLocaleLowerCase();
-    let visibleCount = 0;
-    groups.forEach(function (group) {
-      const items = Array.from(group.querySelectorAll("li"));
-      let groupCount = 0;
-      items.forEach(function (item) {
-        const matches = !query || item.textContent.toLocaleLowerCase().includes(query);
-        item.hidden = !matches;
-        if (matches) groupCount += 1;
-      });
-      group.hidden = groupCount === 0;
-      visibleCount += groupCount;
-    });
-    status.textContent = query ? visibleCount + " matching service(s)." : "Showing all services.";
-    empty.hidden = visibleCount !== 0;
-  });
-})();
-</script>
-</body>
-</html>
+<div class="payment-terms"><h3>How service payments work</h3><ul><li>50% deposit before work begins.</li><li>Remaining 50% is due before final delivery.</li><li>One reasonable revision is included.</li><li>Standard document and content services are targeted for delivery within 2–3 working days after payment and receipt of all required information.</li><li>Automation implementation, extra revisions and additional work are quoted separately.</li></ul><p class="catalogue-note">Delivery timelines begin once payment and the required customer information have been received. No sales, profit or marketing outcome is guaranteed.</p></div>
+<div class="public-actions"><a class="btn primary" href="{{ url_for('portal_register') }}">Request one of these services</a></div></section>
+<section class="public-section" id="plans"><div class="eyebrow">VANMAN BUSINESS OS</div><h2>Monthly business workspace plans</h2><p>Use Vanman Business OS to organise customer enquiries, products, bookings, support, follow-ups and business activity.</p>
+<div class="plan-catalogue">
+<article class="plan-card"><span class="pricing-label">For getting organised</span><h3>Starter</h3><p class="plan-price">KSh 1,000 <small>/ month</small></p><ul><li>Business workspace</li><li>Core customer and enquiry records</li><li>Basic storefront and activity tracking</li></ul><a class="btn secondary" href="{{ url_for('portal_register') }}">Enquire about Starter</a></article>
+<article class="plan-card featured"><span class="pricing-label">For growing businesses</span><h3>Growth</h3><p class="plan-price">KSh 2,500 <small>/ month</small></p><ul><li>Everything in Starter</li><li>Product and service catalogue</li><li>Bookings, support and follow-up workflows</li><li>Customer retention tools</li></ul><a class="btn primary" href="{{ url_for('portal_register') }}">Enquire about Growth</a></article>
+<article class="plan-card"><span class="pricing-label">For established teams</span><h3>Professional</h3><p class="plan-price">KSh 5,000 <small>/ month</small></p><ul><li>Everything in Growth</li><li>Expanded business reporting</li><li>Team and workflow needs scoped with Vanman</li></ul><a class="btn secondary" href="{{ url_for('portal_register') }}">Enquire about Professional</a></article>
+<article class="plan-card"><span class="pricing-label">For larger organisations</span><h3>Enterprise</h3><p class="plan-price">Custom</p><ul><li>Custom workspace requirements</li><li>Integration and access planning</li><li>Quoted support and implementation scope</li></ul><a class="btn secondary" href="{{ url_for('portal_register') }}">Request an Enterprise quotation</a></article>
+</div>
+<div class="pricing-note"><strong>Subscription payment status:</strong> These are the proposed monthly plan prices for display and enquiries. Automated recurring billing, M-Pesa subscription checkout and automatic paid-plan activation are not yet confirmed live. Vanman will confirm the available payment method and start date before activating a subscription.</div></section>
+<section class="public-section"><div class="public-card"><div class="eyebrow">READY TO START?</div><h2>Tell us what your business needs.</h2><p class="tiny">Create a customer account to submit and track a service request. We will review your requirements and confirm the quotation, payment and delivery arrangements.</p><a class="btn primary" href="{{ url_for('portal_register') }}">Get started</a></div></section>
+</main>
+<footer class="public-footer">VANMAN · BUILDING OPPORTUNITY. DELIVERING EXCELLENCE. · <a href="{{ url_for('privacy_notice') }}">Privacy notice</a> · <a href="/admin">Team access</a> · <a href="mailto:{{ public_contact_email|e }}">{{ public_contact_email }}</a></footer>
+</div></body></html>
