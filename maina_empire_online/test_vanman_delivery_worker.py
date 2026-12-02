@@ -4,13 +4,14 @@ All database writes are confined to the disposable test database. The AI provide
 is stubbed: this exercises the real worker state transitions without external calls.
 """
 import pytest
+from datetime import timedelta
 from io import BytesIO
 from pypdf import PdfReader
 
 from app import (
     app, db, limiter, User, CustomerAccount, ServiceRequest, ServiceQuote,
     AutomaticDeliveryJob, ServiceDelivery, ServiceRequestEvent,
-    CustomerNotification,
+    CustomerNotification, utcnow,
 )
 from automatic_delivery_worker import process_one_job
 from test_db_safety import assert_isolated_test_database
@@ -163,3 +164,24 @@ def test_worker_generates_downloadable_deliverable_and_syncs_customer_admin_stat
         extracted = "\n".join(page.extract_text() or "" for page in PdfReader(BytesIO(response.data)).pages)
         assert "Worker Test Ltd" in extracted
         assert "Practical recommendations" in extracted
+
+def test_worker_recovers_job_left_processing_after_interruption(delivery_clients):
+    customer, administrator, request_id = delivery_clients
+
+    with app.app_context():
+        job = AutomaticDeliveryJob.query.filter_by(request_id=request_id).one()
+        job.status = "PROCESSING"
+        job.attempts = 1
+        job.started_at = utcnow() - timedelta(minutes=20)
+        db.session.commit()
+
+        # The next worker iteration recovers the stale lease and safely retries it.
+        assert process_one_job() is True
+
+        job = AutomaticDeliveryJob.query.filter_by(request_id=request_id).one()
+        item = db.session.get(ServiceRequest, request_id)
+        assert job.status == "GENERATED"
+        assert job.attempts == 2
+        assert item.status == "COMPLETED"
+        assert job.error_code == ""
+
