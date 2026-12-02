@@ -528,6 +528,7 @@ def product_enquiries():
     for row in rows:
         product = BusinessOSProduct.query.filter_by(id=row.product_id, workspace_id=workspace.id).first()
         content += "<tr><td>" + html.escape(product.name if product else "Removed product") + "</td><td>" + html.escape(row.customer_name) + "</td><td>" + html.escape(row.customer_contact) + "</td><td>" + str(row.quantity) + "</td><td>" + html.escape(row.status) + "</td></tr>"
+        content += "<tr><td colspan='5'><form method='post' action='" + url_for("business_os_growth.product_enquiry_status", enquiry_id=row.id) + "'><input type='hidden' name='csrf_token' value='" + _form_token() + "'><select name='status'><option>NEW</option><option>CONTACTED</option><option>QUOTED</option><option>WON</option><option>LOST</option></select><button>Update enquiry #" + str(row.id) + "</button></form></td></tr>"
     content += "</table></section>"
     return _growth_page("Product enquiries", content)
 
@@ -626,3 +627,16 @@ def receipts():
         content += "<tr><td>" + html.escape(row.title) + "</td><td>KSh " + html.escape(str(row.amount_kes)) + "</td><td>" + html.escape(row.status) + "</td><td><a href='" + url_for("business_os_growth.receipt", record_id=row.id) + "'>Open printable record</a></td></tr>"
     content += "</table><p class='muted'>These are business-entered records, not provider-verified proof of payment.</p></section>"
     return _growth_page("Receipts and finance records", content)
+
+
+@business_os_growth.post("/product-enquiries/<int:enquiry_id>/status")
+@business_os_required
+def product_enquiry_status(enquiry_id):
+    workspace = _workspace()
+    enquiry = BusinessOSProductEnquiry.query.filter_by(id=enquiry_id, workspace_id=workspace.id).first_or_404()
+    status = request.form.get("status", "").upper()
+    if status not in {"NEW", "CONTACTED", "QUOTED", "WON", "LOST"}:
+        abort(400)
+    enquiry.status = status
+    db.session.commit()
+    return redirect(url_for("business_os_growth.product_enquiries"))

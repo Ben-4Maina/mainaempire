@@ -226,3 +226,23 @@ def test_product_from_other_workspace_cannot_be_enquired(growth_client):
         "name":"Intruder", "contact":"0700000000", "quantity":"1"
     })
     assert response.status_code == 404
+
+
+def test_product_enquiry_status_can_be_updated_by_workspace_owner(growth_client):
+    slug = make_owner(growth_client)
+    growth_client.post("/business-os/catalogue", data={
+        "name":"Notebook", "sku":"NOTE-1", "description":"A5 notebook", "price":"120"
+    }, follow_redirects=True)
+    with app.app_context():
+        product_id = BusinessOSProduct.query.one().id
+    growth_client.post(f"/business-os/p/{slug}/products/{product_id}/enquire", data={
+        "name":"Buyer", "contact":"buyer@example.test", "quantity":"3"
+    })
+    with app.app_context():
+        enquiry_id = BusinessOSProductEnquiry.query.one().id
+    response = growth_client.post(f"/business-os/product-enquiries/{enquiry_id}/status", data={
+        "status":"QUOTED"
+    }, follow_redirects=True)
+    assert response.status_code == 200
+    with app.app_context():
+        assert BusinessOSProductEnquiry.query.one().status == "QUOTED"
