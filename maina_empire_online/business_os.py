@@ -47,6 +47,7 @@ class BusinessOSWorkspace(db.Model):
     name = db.Column(db.String(160), nullable=False)
     slug = db.Column(db.String(180), unique=True, nullable=False, index=True)
     industry = db.Column(db.String(120), default="")
+    contact_email = db.Column(db.String(180), default="")
     currency = db.Column(db.String(3), nullable=False, default="KES")
     owner_user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
     plan = db.Column(db.String(30), nullable=False, default="starter")
@@ -142,7 +143,8 @@ def _page(title, body, **context):
     <main><h1>{{ title }}</h1>{{ body|safe }}</main>
     <footer class="muted small">Vanman Business OS · KES · Business records are private to your workspace.</footer>
     </div></body></html>"""
-    return render_template_string(template, title=title, body=body, modules=MODULES,
+    rendered_body = render_template_string(body, modules=MODULES, csrf_token=generate_csrf)
+    return render_template_string(template, title=title, body=rendered_body, modules=MODULES,
                                   csrf_token=generate_csrf, **context)
 
 
@@ -189,7 +191,7 @@ def register():
             user.set_password(password)
             db.session.add(user)
             db.session.flush()
-            workspace = BusinessOSWorkspace(name=name, slug=_safe_slug(name), industry=industry,
+            workspace = BusinessOSWorkspace(name=name, slug=_safe_slug(name), industry=industry, contact_email=email,
                                             owner_user_id=user.id, plan="starter",
                                             subscription_status="TRIAL")
             db.session.add(workspace)
@@ -232,7 +234,7 @@ def sign_in():
     return _page("Sign in to Business OS", body)
 
 
-@business_os.get("/sign-out")
+@business_os.post("/sign-out")
 def sign_out():
     session.pop("business_os_workspace_id", None)
     if current_user.is_authenticated and current_user.role == "business_owner":
