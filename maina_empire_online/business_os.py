@@ -134,7 +134,7 @@ def _page(title, body, **context):
     </style></head><body><div class="wrap">
     <header><div><strong><a href="{{ url_for('business_os.home') }}">VANMAN BUSINESS OS</a></strong>
     <div class="muted small">One workspace for your business</div></div>
-    {% if current_user.is_authenticated %}<div>{{ current_user.username }} · <a href="{{ url_for('business_os.sign_out') }}">Sign out</a></div>{% endif %}</header>
+    {% if current_user.is_authenticated %}<div>{{ current_user.username }} · <form style="display:inline" method="post" action="{{ url_for('business_os.sign_out') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Sign out</button></form></div>{% endif %}</header>
     <nav class="nav"><a href="{{ url_for('business_os.home') }}">Overview</a>
     {% for key,label in modules.items() if key != 'analytics' %}<a href="{{ url_for('business_os.module_page', module=key) }}">{{ label[0] }}</a>{% endfor %}
     <a href="{{ url_for('business_os.module_page', module='analytics') }}">Analytics</a>
