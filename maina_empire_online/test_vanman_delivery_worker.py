@@ -1,9 +1,11 @@
-"""Worker-level acceptance test for generated delivery and customer/admin visibility.
+"""Worker-level acceptance test for generated PDF delivery and customer/admin visibility.
 
 All database writes are confined to the disposable test database. The AI provider
 is stubbed: this exercises the real worker state transitions without external calls.
 """
 import pytest
+from io import BytesIO
+from pypdf import PdfReader
 
 from app import (
     app, db, limiter, User, CustomerAccount, ServiceRequest, ServiceQuote,
@@ -158,3 +160,6 @@ def test_worker_generates_downloadable_deliverable_and_syncs_customer_admin_stat
         assert "attachment;" in response.headers.get("Content-Disposition", "")
         assert response.mimetype == "application/pdf"
         assert response.data.startswith(b"%PDF-")
+        extracted = "\\n".join(page.extract_text() or "" for page in PdfReader(BytesIO(response.data)).pages)
+        assert "Worker Test Ltd" in extracted
+        assert "Practical recommendations" in extracted
