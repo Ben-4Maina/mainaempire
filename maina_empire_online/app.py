@@ -2148,6 +2148,8 @@ from sales_suite import sales_suite
 app.register_blueprint(sales_suite)
 from automatic_services import automatic_services
 app.register_blueprint(automatic_services)
+from business_os import business_os
+app.register_blueprint(business_os)
 
 with app.app_context():
     db.create_all()
