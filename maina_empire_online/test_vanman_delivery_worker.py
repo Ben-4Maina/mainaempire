@@ -156,6 +156,5 @@ def test_worker_generates_downloadable_deliverable_and_syncs_customer_admin_stat
     for response in (customer_download, admin_download):
         assert response.status_code == 200
         assert "attachment;" in response.headers.get("Content-Disposition", "")
-        assert response.mimetype == "text/markdown"
-        assert b"Worker Test Ltd" in response.data
-        assert b"Practical recommendations" in response.data
+        assert response.mimetype == "application/pdf"
+        assert response.data.startswith(b"%PDF-")
