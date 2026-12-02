@@ -44,7 +44,7 @@ def delivery_clients(monkeypatch):
         request_item = ServiceRequest(
             customer_id=customer_account.id,
             division="Maina-AI",
-            service="AI Business Assessment",
+            service="Business Profile",
             description=(
                 "Business name: Worker Test Ltd. Industry: retail. "
                 "Challenges: improve customer enquiries and repeat purchases."
@@ -111,7 +111,8 @@ def test_worker_generates_downloadable_deliverable_and_syncs_customer_admin_stat
     customer, administrator, request_id = delivery_clients
 
     # Run one real queue-consumer iteration. No network request is made.
-    assert process_one_job() is True
+    with app.app_context():
+        assert process_one_job() is True
 
     with app.app_context():
         item = db.session.get(ServiceRequest, request_id)
