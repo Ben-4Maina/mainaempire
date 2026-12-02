@@ -161,19 +161,19 @@ def public_storefront(slug):
     <p>{{ store.phone }} · {{ store.public_email }}</p><p>{{ store.address }}</p>
     <p class="muted">This page is published by {{ workspace.name }}.</p></section>
     <div class="grid"><section class="card"><h2>Request an appointment</h2>
-    <form method="post" action="{{ url_for('business_os_growth.public_booking', slug=workspace.slug) }}">
+    <form method="post" action="{{ url_for('business_os_growth.public_booking', slug=workspace.slug) }}"><input type="hidden" name="csrf_token" value="{{ token }}">
     <label>Your name</label><input name="name" required maxlength="120">
     <label>Email</label><input name="email" type="email" maxlength="180">
     <label>Phone</label><input name="phone" maxlength="40">
     <label>Service</label><input name="service" required maxlength="160">
     <label>Requested date and time</label><input type="datetime-local" name="requested_at" required>
     <label>Notes</label><textarea name="notes" maxlength="1000"></textarea><button>Request booking</button></form></section>
-    <section class="card"><h2>Contact support</h2><form method="post" action="{{ url_for('business_os_growth.public_support', slug=workspace.slug) }}">
+    <section class="card"><h2>Contact support</h2><form method="post" action="{{ url_for('business_os_growth.public_support', slug=workspace.slug) }}"><input type="hidden" name="csrf_token" value="{{ token }}">
     <label>Your name</label><input name="name" required maxlength="120">
     <label>Email</label><input name="email" type="email" maxlength="180">
     <label>Subject</label><input name="subject" required maxlength="180">
     <label>Message</label><textarea name="message" required maxlength="5000"></textarea><button>Send request</button></form></section></div>
-    """, store=store, workspace=workspace)
+    """, store=store, workspace=workspace, token=_form_token())
     return _growth_page(html.escape(workspace.name) + " · Storefront", content)
 
 @business_os_growth.post("/p/<slug>/book")
