@@ -690,6 +690,11 @@ def test_customer_can_download_only_own_generated_paid_deliverable(client):
     assert "attachment;" in response.headers.get("Content-Disposition", "")
     assert response.mimetype == "application/pdf"
     assert response.data.startswith(b"%PDF-")
+    from io import BytesIO
+    from pypdf import PdfReader
+    extracted = "\\n".join(page.extract_text() or "" for page in PdfReader(BytesIO(response.data)).pages)
+    assert "Business assessment" in extracted
+    assert "Verified test content" in extracted
 
     with app.app_context():
         other = CustomerAccount(
