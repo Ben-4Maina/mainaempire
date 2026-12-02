@@ -5,6 +5,7 @@ Flask application. Each record is scoped to a BusinessOSWorkspace. Payment
 checkout, external messaging, scheduled workflow execution and advanced AI actions
 remain deliberately disabled until their providers and safety checks are verified.
 """
+import html
 import json
 import os
 import re
@@ -182,7 +183,7 @@ def register():
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
         industry = request.form.get("industry", "").strip()
-        if len(name) < 2 or len(username) < 3 or len(password) < 12:
+        if len(name) < 2 or len(username) < 3 or len(password) < 12 or (email and not re.fullmatch(r'[^@\\s]+@[^@\\s]+\\.[^@\\s]+', email)):
             flash("Enter a business name, a username of at least 3 characters and a password of at least 12 characters.")
         elif User.query.filter(func.lower(User.username) == username.lower()).first():
             flash("That username is already registered. Please sign in or choose another.")
