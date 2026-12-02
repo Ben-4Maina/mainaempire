@@ -86,18 +86,19 @@ def delivery_clients(monkeypatch):
         ),
     )
 
-    with app.test_client() as customer, app.test_client() as administrator:
-        customer_login = customer.post("/portal/login", data={
-            "email": customer_email,
-            "password": "TestCustomerPassword123!",
-        }, follow_redirects=True)
-        assert customer_login.status_code == 200
-        admin_login = administrator.post("/login", data={
-            "username": "worker-test-admin",
-            "password": "TestAdminPassword123!",
-        }, follow_redirects=True)
-        assert admin_login.status_code == 200
-        yield customer, administrator, request_id
+    customer = app.test_client()
+    administrator = app.test_client()
+    customer_login = customer.post("/portal/login", data={
+        "email": customer_email,
+        "password": "TestCustomerPassword123!",
+    }, follow_redirects=True)
+    assert customer_login.status_code == 200
+    admin_login = administrator.post("/login", data={
+        "username": "worker-test-admin",
+        "password": "TestAdminPassword123!",
+    }, follow_redirects=True)
+    assert admin_login.status_code == 200
+    yield customer, administrator, request_id
 
     with app.app_context():
         db.session.remove()
