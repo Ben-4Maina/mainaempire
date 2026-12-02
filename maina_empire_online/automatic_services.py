@@ -208,12 +208,12 @@ def download_deliverable(request_id):
             story.append(Paragraph(escape(line[3:]), styles["VanmanHeading"]))
         elif line.startswith("# "):
             story.append(Paragraph(escape(line[2:]), styles["VanmanHeading"]))
-        elif re.match(r"^[-*]\\s+", line):
-            story.append(Paragraph("&bull; " + escape(re.sub(r"^[-*]\\s+", "", line)), styles["VanmanBody"]))
+        elif re.match(r"^[-*]\s+", line):
+            story.append(Paragraph("&bull; " + escape(re.sub(r"^[-*]\s+", "", line)), styles["VanmanBody"]))
         else:
             # Escape user/AI text before passing it to ReportLab's paragraph parser.
             safe_line = escape(line)
-            safe_line = re.sub(r"\\*\\*(.+?)\\*\\*", r"<b>\\1</b>", safe_line)
+            safe_line = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", safe_line)
             story.append(Paragraph(safe_line, styles["VanmanBody"]))
 
     document.build(story)
