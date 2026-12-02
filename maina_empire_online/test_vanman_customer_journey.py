@@ -65,7 +65,7 @@ def test_customer_quote_payment_and_automatic_queue_journey(journey_clients):
     # automatic-delivery queue. This test does not claim the worker generated it.
     submitted = customer.post("/portal", data={
         "division": "Maina-AI",
-        "service": "AI Business Assessment",
+        "service": "Business Profile",
         "description": "Assess our customer enquiry workflow and recommend improvements.",
         "budget_kes": "2500",
     }, follow_redirects=True)
@@ -105,7 +105,7 @@ def test_customer_quote_payment_and_automatic_queue_journey(journey_clients):
     )
     assert customer_quote.status_code == 200
     assert admin_quote.status_code == 200
-    assert b"2500" in customer_quote.data
+    assert b"2,500.00" in customer_quote.data
 
     # 5. Submit a synthetic receipt, then have the test admin independently
     # approve it. This does not call Safaricom or represent a real payment.
@@ -150,8 +150,8 @@ def test_customer_quote_payment_and_automatic_queue_journey(journey_clients):
     assert customer_portal.status_code == 200
     assert admin_operations.status_code == 200
     assert admin_delivery_monitor.status_code == 200
-    assert b"AI Business Assessment" in customer_portal.data
-    assert b"AI Business Assessment" in admin_operations.data
+    assert b"Business Profile" in customer_portal.data
+    assert b"Business Profile" in admin_operations.data
     assert b"QUEUED" in admin_delivery_monitor.data
 
     # The current queue is only a hand-off. Generation, completed-file download,

@@ -728,7 +728,7 @@ def test_verified_paid_catalogue_order_is_queued_once_when_enabled(client, monke
         db.session.flush()
         item = ServiceRequest(
             customer_id=customer.id, division="Maina-AI",
-            service="AI Business Assessment", description="Business details",
+            service="Business Profile", description="Business details",
             budget_kes=0, status="ACCEPTED",
         )
         db.session.add(item)
