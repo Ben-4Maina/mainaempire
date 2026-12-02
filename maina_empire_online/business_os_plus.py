@@ -289,6 +289,7 @@ def support_inbox():
         content += "<section class='card'><h3>Ticket #" + str(row.id) + " replies</h3>"
         for reply in replies:
             content += "<p>" + html.escape(reply.message) + "</p>"
+        content += "<form method='post' action='" + url_for("business_os_growth.support_status", ticket_id=row.id) + "'><input type='hidden' name='csrf_token' value='" + _form_token() + "'><select name='status'><option>OPEN</option><option>IN_PROGRESS</option><option>RESOLVED</option><option>CLOSED</option></select><button>Update status</button></form>"
         content += "<form method='post' action='" + url_for("business_os_growth.support_reply", ticket_id=row.id) + "'><input type='hidden' name='csrf_token' value='" + _form_token() + "'><textarea name='message' maxlength='3000' required></textarea><button>Save internal reply</button></form></section>"
     return _growth_page("Customer support inbox", content)
 
@@ -332,6 +333,9 @@ def follow_ups():
     <section class="card"><table><tr><th>Customer</th><th>Due</th><th>Note</th><th>Status</th></tr>
     {% for r in rows %}<tr><td>{{ r.customer_name }}</td><td>{{ r.due_at.strftime('%Y-%m-%d %H:%M') }}</td><td>{{ r.note }}</td><td>{{ r.status }}</td></tr>{% endfor %}
     </table></section>""", rows=rows, token=_form_token())
+    for row in rows:
+        if row.status != "COMPLETED":
+            content += "<section class='card'><form method='post' action='" + url_for("business_os_growth.complete_follow_up", item_id=row.id) + "'><input type='hidden' name='csrf_token' value='" + _form_token() + "'><button>Complete follow-up #" + str(row.id) + "</button></form></section>"
     return _growth_page("Customer follow-ups", content)
 
 @business_os_growth.post("/follow-ups/<int:item_id>/complete")
@@ -483,7 +487,7 @@ def catalogue():
     <label>Price (KSh)</label><input type="number" name="price" min="0" step="0.01" required>
     <button>Add to catalogue</button></form></section>
     <section class="card"><h2>Catalogue items</h2><table><tr><th>Product</th><th>SKU</th><th>Price</th><th>Status</th></tr>
-    {% for p in products %}<tr><td>{{ p.name }}</td><td>{{ p.sku }}</td><td>KSh {{ "%.2f"|format(p.price_kes) }}</td><td>{{ "Active" if p.active else "Hidden" }}</td></tr>{% endfor %}
+    {% for p in products %}<tr><td>{{ p.name }}</td><td>{{ p.sku }}</td><td>KSh {{ "%.2f"|format(p.price_kes) }}</td><td>{{ "Active" if p.active else "Hidden" }}<form method="post" action="{{ url_for('business_os_growth.product_visibility', product_id=p.id) }}"><input type="hidden" name="csrf_token" value="{{ token }}"><input type="hidden" name="active" value="{{ 'no' if p.active else 'yes' }}"><button>{{ "Hide" if p.active else "Publish" }}</button></form></td></tr>{% endfor %}
     </table></section>""", token=_form_token(), products=products)
     return _growth_page("Products and services", content)
 
@@ -578,6 +582,9 @@ def loyalty_redemptions():
     <section class="card"><table><tr><th>Customer</th><th>Points</th><th>Reward</th><th>Status</th></tr>
     {% for r in rows %}<tr><td>{{ r.customer_name }}</td><td>{{ r.points }}</td><td>{{ r.reward_description }}</td><td>{{ r.status }}</td></tr>{% endfor %}
     </table></section>""", token=_form_token(), rows=rows)
+    for row in rows:
+        if row.status == "PENDING":
+            content += "<section class='card'><form method='post' action='" + url_for("business_os_growth.review_redemption", redemption_id=row.id) + "'><input type='hidden' name='csrf_token' value='" + _form_token() + "'><button name='decision' value='APPROVE'>Approve</button> <button name='decision' value='REJECT'>Reject</button></form></section>"
     return _growth_page("Loyalty redemption requests", content)
 
 @business_os_growth.post("/loyalty/redemptions/<int:redemption_id>/review")
