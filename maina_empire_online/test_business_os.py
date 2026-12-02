@@ -114,8 +114,8 @@ def test_subscription_page_displays_proposed_prices_without_claiming_payment(cli
     register_workspace(client)
     response = client.get("/business-os/billing")
     assert response.status_code == 200
-    assert b"KSh 999/month" in response.data
-    assert b"KSh 2,499/month" in response.data
+    assert b"KSh 1,000/month" in response.data
+    assert b"KSh 2,500/month" in response.data
     assert b"No charge has been made" in response.data
 
 
