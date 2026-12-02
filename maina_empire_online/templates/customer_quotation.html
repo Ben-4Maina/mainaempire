@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quotation {{ item.reference_code or ('#' ~ item.id) }} | Vanman</title>
+<style>
+:root{font-family:Arial,sans-serif;color:#172033}body{margin:0;background:#f3f5f8}.sheet{max-width:820px;margin:2rem auto;background:white;padding:3rem;box-shadow:0 2px 18px #17203318}.top{display:flex;justify-content:space-between;gap:2rem;border-bottom:3px solid #172033;padding-bottom:1.5rem}.brand{font-size:1.8rem;font-weight:800;letter-spacing:.08em}.muted{color:#5d6878}.meta{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin:2rem 0}.panel{background:#f6f8fb;padding:1rem;border-radius:8px}.line{display:flex;justify-content:space-between;gap:1rem;padding:1rem 0;border-bottom:1px solid #dce2ea}.total{font-size:1.4rem;font-weight:800}.terms{margin-top:2rem;line-height:1.6}.actions{max-width:820px;margin:1rem auto;display:flex;gap:1rem}.actions a,.actions button{padding:.7rem 1rem;border:0;border-radius:6px;background:#172033;color:white;text-decoration:none;font-weight:700;cursor:pointer}
+@media print{body{background:white}.sheet{margin:0 auto;padding:1.5rem;box-shadow:none}.actions{display:none}}
+@media(max-width:600px){.sheet{margin:0;padding:1.25rem}.top{flex-direction:column}.meta{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="actions"><button onclick="window.print()">Print / Save as PDF</button><a href="{{ url_for('customer_portal') }}">Back to dashboard</a></div>
+<main class="sheet">
+<header class="top"><div><div class="brand">VANMAN</div><p class="muted">Business services and solutions</p><p>vanmanltd052@gmail.com</p></div><div><h1>QUOTATION</h1><strong>{{ item.reference_code or ('Request #' ~ item.id) }}</strong><p class="muted">Issued: {{ issued_at.strftime('%d %B %Y') }}<br>Valid until: {{ expires_at.strftime('%d %B %Y') }}</p></div></header>
+<section class="meta"><div class="panel"><strong>Prepared for</strong><p>{{ item.customer.name }}<br>{{ item.customer.email }}{% if item.customer.organization %}<br>{{ item.customer.organization }}{% endif %}</p></div><div class="panel"><strong>Service details</strong><p>{{ item.division }}<br>{{ item.service }}</p></div></section>
+<h2>Scope supplied by customer</h2><p style="white-space:pre-wrap">{{ item.description }}</p>
+<div class="line"><span>{{ item.service }}</span><strong>KSh {{ "{:,.2f}".format(quote.amount_kes) }}</strong></div>
+<div class="line total"><span>Total quoted</span><span>KSh {{ "{:,.2f}".format(quote.amount_kes) }}</span></div>
+<div class="line"><span>Payment status</span><strong>{{ 'PAID' if quote.status == 'PAID' else 'AWAITING PAYMENT' }}</strong></div>
+<section class="terms"><h2>Terms and conditions</h2><ul><li>This quotation is valid for seven days from its issue date.</li><li>Work begins after the agreed amount is received and verified.</li><li>One reasonable revision is included where applicable; additional work is quoted separately.</li><li>Standard document and content work is normally delivered within 2–3 working days after payment and receipt of all required information.</li><li>Automation implementation, third-party charges and work outside the stated scope require a separate quotation.</li><li>Vanman does not guarantee sales, profit, reach or other business outcomes.</li></ul><p class="muted">This quotation is generated from the service request and agreed price recorded in Vanman's system. Payment confirmation is governed by the payment status shown in the customer dashboard.</p></section>
+<footer class="muted" style="border-top:1px solid #dce2ea;padding-top:1rem;margin-top:2rem">Vanman · vanmanltd052@gmail.com</footer>
+</main>
+</body></html>
