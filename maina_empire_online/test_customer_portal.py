@@ -1,7 +1,7 @@
 from io import BytesIO
 import pytest
 
-from app import app, db, limiter, User, CustomerAccount, ServiceRequest, ServiceQuote, AutomaticDeliveryJob, _enqueue_automatic_delivery, SalesProspect, SalesEmailDraft, Order, CustomerChatMessage, _customer_token_serializer
+from app import app, db, limiter, User, CustomerAccount, ServiceRequest, ServiceQuote, AutomaticDeliveryJob, _enqueue_automatic_delivery, SalesProspect, SalesEmailDraft, Order, CustomerChatMessage
 from sales_suite import SalesActivity, EmailSuppression
 from test_db_safety import assert_isolated_test_database
 
@@ -516,7 +516,7 @@ def test_public_homepage_shows_approved_services_and_business_os_plans(client):
         b"Business automation consultation", b"KSh 7,500",
         b"Proposal / quotation writing", b"Starter", b"Growth",
         b"Professional", b"Enterprise", b"50% deposit",
-        b"remaining 50%", b"2–3 working days",
+        b"Remaining 50%", b"2–3 working days",
     ):
         assert label in response.data
     assert b"AI sales intelligence" not in response.data
