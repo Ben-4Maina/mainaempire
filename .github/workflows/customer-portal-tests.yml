@@ -7,7 +7,7 @@ on:
       - "maina_empire_online/**"
       - ".github/workflows/customer-portal-tests.yml"
   push:
-    branches: [feature/customer-access-safe-release]
+    branches: [main]
 
 jobs:
   test:
