@@ -160,6 +160,6 @@ def test_worker_generates_downloadable_deliverable_and_syncs_customer_admin_stat
         assert "attachment;" in response.headers.get("Content-Disposition", "")
         assert response.mimetype == "application/pdf"
         assert response.data.startswith(b"%PDF-")
-        extracted = "\\n".join(page.extract_text() or "" for page in PdfReader(BytesIO(response.data)).pages)
+        extracted = "\n".join(page.extract_text() or "" for page in PdfReader(BytesIO(response.data)).pages)
         assert "Worker Test Ltd" in extracted
         assert "Practical recommendations" in extracted
