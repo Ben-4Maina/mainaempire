@@ -168,7 +168,7 @@ def home():
         for key, label in MODULES.items()
     )
     return _page("Business overview", f"""
-    <section class="card"><h2>{workspace.name}</h2>
+    <section class="card"><h2>{html.escape(workspace.name)}</h2>
     <p class="muted">{workspace.industry or 'Business workspace'} · {workspace.currency} · {workspace.plan.title()} plan</p>
     <p>Subscription status: <strong>{workspace.subscription_status}</strong></p></section>
     <div class="grid">{cards}</div>
