@@ -1,5 +1,6 @@
 from io import BytesIO
 import pytest
+from pypdf import PdfReader
 
 from app import app, db, limiter, User, CustomerAccount, ServiceRequest, ServiceQuote, AutomaticDeliveryJob, _enqueue_automatic_delivery, SalesProspect, SalesEmailDraft, Order, CustomerChatMessage
 from sales_suite import SalesActivity, EmailSuppression
@@ -691,7 +692,6 @@ def test_customer_can_download_only_own_generated_paid_deliverable(client):
     assert response.mimetype == "application/pdf"
     assert response.data.startswith(b"%PDF-")
     from io import BytesIO
-    from pypdf import PdfReader
     extracted = "\\n".join(page.extract_text() or "" for page in PdfReader(BytesIO(response.data)).pages)
     assert "Business assessment" in extracted
     assert "Verified test content" in extracted
