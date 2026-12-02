@@ -12,7 +12,7 @@ SERVICE_CATALOGUE = {
     "business-profile": {
         "name": "Business Profile",
         "price_kes": 2500,
-        "summary": "A professionally structured business profile of up to 3 pages, delivered as a PDF.",
+        "summary": "A professionally structured, downloadable business profile draft, scoped for up to 3 pages after final formatting.",
         "delivery_mode": "automatic_draft",
         "fields": [
             ("business_name", "Business name", True, 160),
