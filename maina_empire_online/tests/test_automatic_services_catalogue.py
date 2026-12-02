@@ -5,11 +5,11 @@ from automatic_services import SERVICE_CATALOGUE
 def test_catalogue_contains_five_named_maina_ai_services():
     assert len(SERVICE_CATALOGUE) == 5
     assert {item["name"] for item in SERVICE_CATALOGUE.values()} == {
-        "AI Business Assessment",
-        "Social Media Content Package",
-        "Business Research Report",
-        "Customer Support FAQ Package",
-        "Business Automation Plan",
+        "Business Profile",
+        "Social Media Content",
+        "Marketing Strategy",
+        "Business Automation Consultation",
+        "Proposal / Quotation Writing",
     }
 
 
