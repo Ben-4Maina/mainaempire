@@ -154,7 +154,7 @@ def test_cloud_delete_requires_workspace_and_owner_or_uploader(workspace_client)
         ).one()
         doc_id = doc.id
     viewer_client, _, _ = workspace_client
-    assert viewer_client.post(f"/workspace/cloud/documents/{doc_id}/delete").status_code == 404
+    assert viewer_client.post(f"/workspace/cloud/documents/{doc_id}/delete").status_code == 403
     owner_client = _owner_client("owner-b@example.test", workspace_b_id)
     assert owner_client.post(f"/workspace/cloud/documents/{doc_id}/delete").status_code == 302
     with app.app_context():
