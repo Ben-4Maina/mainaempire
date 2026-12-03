@@ -5,19 +5,20 @@ queried through that workspace; membership is checked on every browser route.
 Small documents are stored in the database and downloaded only by workspace
 members (not exposed through a public static URL).
 """
+import csv
 import hashlib
 import io
 import secrets
 from functools import wraps
 
-from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, send_file, url_for
+from flask import Blueprint, abort, flash, jsonify, make_response, redirect, render_template, request, send_file, session, url_for
 from sqlalchemy import func
 
-from app import db, current_customer, utcnow
+from app import db, current_customer, limiter, utcnow
 
 saas_workspace = Blueprint("saas_workspace", __name__)
 
-ROLE_RANK = {"member": 1, "admin": 2, "owner": 3}
+ROLE_RANK = {"viewer": 0, "member": 1, "admin": 2, "owner": 3}
 TICKET_STATUSES = {"OPEN", "IN_PROGRESS", "WAITING", "RESOLVED", "CLOSED"}
 
 
@@ -102,12 +103,25 @@ class WorkspaceAPIUsage(db.Model):
 
 
 def _workspace_for(account, create=True):
+    # A customer may belong to multiple organisations. Honour the explicitly
+    # selected workspace only after verifying the membership on every request.
+    selected_id = session.get("active_workspace_id")
+    if selected_id:
+        selected_membership = WorkspaceMembership.query.filter_by(
+            workspace_id=selected_id, customer_id=account.id).first()
+        if selected_membership:
+            selected_workspace = db.session.get(Workspace, selected_id)
+            if selected_workspace:
+                return selected_workspace, selected_membership
+        session.pop("active_workspace_id", None)
+
     membership = (WorkspaceMembership.query
         .filter_by(customer_id=account.id)
         .order_by(WorkspaceMembership.created_at.asc()).first())
     if membership:
         workspace = db.session.get(Workspace, membership.workspace_id)
         if workspace:
+            session["active_workspace_id"] = workspace.id
             return workspace, membership
     workspace = Workspace.query.filter_by(owner_customer_id=account.id).first()
     if workspace:
@@ -117,6 +131,8 @@ def _workspace_for(account, create=True):
             membership = WorkspaceMembership(workspace_id=workspace.id, customer_id=account.id, role="owner")
             db.session.add(membership)
             db.session.commit()
+        if membership:
+            session["active_workspace_id"] = workspace.id
         return workspace, membership
     if not create:
         return None, None
@@ -128,6 +144,7 @@ def _workspace_for(account, create=True):
     membership = WorkspaceMembership(workspace_id=workspace.id, customer_id=account.id, role="owner")
     db.session.add(membership)
     db.session.commit()
+    session["active_workspace_id"] = workspace.id
     return workspace, membership
 
 
@@ -154,7 +171,7 @@ def _minimum_role(required="member"):
 
 
 @saas_workspace.route("/workspace")
-@_minimum_role()
+@_minimum_role("viewer")
 def workspace_home(account, workspace, membership):
     contacts = CRMContact.query.filter_by(workspace_id=workspace.id).count()
     open_tickets = DeskTicket.query.filter_by(workspace_id=workspace.id).filter(
@@ -170,7 +187,22 @@ def workspace_home(account, workspace, membership):
         tickets=DeskTicket.query.filter_by(workspace_id=workspace.id).order_by(DeskTicket.updated_at.desc()).limit(100).all(),
         documents=WorkspaceDocument.query.filter_by(workspace_id=workspace.id).order_by(WorkspaceDocument.created_at.desc()).limit(100).all(),
         api_keys=WorkspaceAPIKey.query.filter_by(workspace_id=workspace.id).order_by(WorkspaceAPIKey.created_at.desc()).all(),
-        usage=WorkspaceAPIUsage.query.filter_by(workspace_id=workspace.id).count())
+        usage=WorkspaceAPIUsage.query.filter_by(workspace_id=workspace.id).count(),
+        workspace_memberships=WorkspaceMembership.query.filter_by(customer_id=account.id).order_by(WorkspaceMembership.created_at.asc()).all())
+
+
+@saas_workspace.route("/workspace/switch", methods=["POST"])
+def workspace_switch():
+    account = current_customer()
+    if not account:
+        return redirect(url_for("portal_login"))
+    workspace_id = request.form.get("workspace_id", type=int)
+    membership = WorkspaceMembership.query.filter_by(
+        workspace_id=workspace_id, customer_id=account.id).first() if workspace_id else None
+    if not membership:
+        abort(403)
+    session["active_workspace_id"] = membership.workspace_id
+    return redirect(url_for("saas_workspace.workspace_home"))
 
 
 @saas_workspace.route("/workspace/settings", methods=["POST"])
@@ -191,7 +223,7 @@ def workspace_settings(account, workspace, membership):
 def workspace_add_member(account, workspace, membership):
     email = request.form.get("email", "").strip().lower()
     role = request.form.get("role", "member").strip()
-    if role not in ("admin", "member"):
+    if role not in ("admin", "member", "viewer"):
         abort(400)
     from app import CustomerAccount
     invited = CustomerAccount.query.filter_by(email=email, active=True).first()
@@ -211,7 +243,7 @@ def workspace_add_member(account, workspace, membership):
 def workspace_change_role(account, workspace, membership, member_id):
     target = WorkspaceMembership.query.filter_by(id=member_id, workspace_id=workspace.id).first_or_404()
     role = request.form.get("role", "")
-    if target.customer_id == workspace.owner_customer_id or role not in ("admin", "member"):
+    if target.customer_id == workspace.owner_customer_id or role not in ("admin", "member", "viewer"):
         abort(400)
     target.role = role
     db.session.commit()
@@ -334,7 +366,7 @@ def cloud_upload(account, workspace, membership):
 
 
 @saas_workspace.route("/workspace/cloud/documents/<int:document_id>")
-@_minimum_role()
+@_minimum_role("viewer")
 def cloud_download(account, workspace, membership, document_id):
     document = WorkspaceDocument.query.filter_by(id=document_id, workspace_id=workspace.id).first_or_404()
     response = send_file(io.BytesIO(document.file_data), mimetype=document.mimetype,
@@ -345,7 +377,7 @@ def cloud_download(account, workspace, membership, document_id):
 
 
 @saas_workspace.route("/workspace/analytics")
-@_minimum_role()
+@_minimum_role("viewer")
 def workspace_analytics(account, workspace, membership):
     from datetime import timedelta
     start = utcnow() - timedelta(days=30)
@@ -360,6 +392,30 @@ def workspace_analytics(account, workspace, membership):
         total_contacts=CRMContact.query.filter_by(workspace_id=workspace.id).count(),
         total_tasks=CRMTask.query.filter_by(workspace_id=workspace.id).count(),
         total_documents=WorkspaceDocument.query.filter_by(workspace_id=workspace.id).count())
+
+
+@saas_workspace.route("/workspace/analytics/export.csv")
+@_minimum_role("viewer")
+def workspace_analytics_export(account, workspace, membership):
+    rows = [["metric", "category", "count"]]
+    for stage, count in db.session.query(CRMContact.stage, func.count(CRMContact.id)).filter(
+        CRMContact.workspace_id == workspace.id).group_by(CRMContact.stage).all():
+        rows.append(["crm_contacts", stage, count])
+    for status, count in db.session.query(DeskTicket.status, func.count(DeskTicket.id)).filter(
+        DeskTicket.workspace_id == workspace.id).group_by(DeskTicket.status).all():
+        rows.append(["support_tickets", status, count])
+    rows.extend([
+        ["totals", "contacts", CRMContact.query.filter_by(workspace_id=workspace.id).count()],
+        ["totals", "tasks", CRMTask.query.filter_by(workspace_id=workspace.id).count()],
+        ["totals", "documents", WorkspaceDocument.query.filter_by(workspace_id=workspace.id).count()],
+    ])
+    output = io.StringIO()
+    csv.writer(output).writerows(rows)
+    response = make_response(output.getvalue())
+    response.headers["Content-Type"] = "text/csv; charset=utf-8"
+    response.headers["Content-Disposition"] = 'attachment; filename="vanman-workspace-analytics.csv"'
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
 
 
 @saas_workspace.route("/workspace/developer/keys", methods=["POST"])
@@ -404,6 +460,7 @@ def _api_workspace():
 
 
 @saas_workspace.route("/api/v1/workspace/summary")
+@limiter.limit("60 per minute")
 def workspace_api_summary():
     workspace, key = _api_workspace()
     if not workspace:
@@ -419,6 +476,7 @@ def workspace_api_summary():
 
 
 @saas_workspace.route("/api/v1/workspace/contacts")
+@limiter.limit("60 per minute")
 def workspace_api_contacts():
     workspace, key = _api_workspace()
     if not workspace:
