@@ -2183,6 +2183,9 @@ from automatic_services import automatic_services
 app.register_blueprint(automatic_services)
 from business_os import business_os
 app.register_blueprint(business_os)
+# Register tenant-isolated CRM, Desk, Cloud, Analytics and Developer modules
+# before create_all() so their new tables are created on first deployment.
+import saas_workspace  # noqa: F401
 
 with app.app_context():
     db.create_all()
