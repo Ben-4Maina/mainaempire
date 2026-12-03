@@ -56,7 +56,7 @@
 <header class="customer-top">
 <div><div class="eyebrow">VANMAN · CUSTOMER PORTAL</div><h1>Good to see you, {{ customer.name }}.</h1><p>{{ customer.email }}{% if customer.organization %} · {{ customer.organization }}{% endif %}</p><p>Manage your services, track progress and stay connected with your Vanman team.</p></div>
 <div class="customer-actions">
-<a class="btn secondary" href="{{ url_for('saas_workspace_home') }}">Open workspace</a>
+<a class="btn secondary" href="{{ url_for('saas_workspace.workspace_home') }}">Open workspace</a>
 <a class="btn secondary" href="{{ url_for('customer_product_hub') }}">My products</a>
 <a class="btn secondary" href="{{ url_for('automatic_services.service_catalogue') }}">Browse services</a>
 <a class="btn secondary" href="{{ url_for('customer_chat') }}">Support chat</a>
