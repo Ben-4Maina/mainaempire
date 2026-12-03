@@ -17,14 +17,49 @@
 .customer-home th,.customer-home td{text-align:left;padding:.7rem;border-bottom:1px solid var(--border,#dce3ea);vertical-align:top}
 .customer-home label{display:block;margin:.65rem 0 .25rem}
 .customer-home input,.customer-home select,.customer-home textarea{width:100%;max-width:100%;box-sizing:border-box}
+
+.customer-home{max-width:1240px;margin:0 auto;padding:1.4rem 1.5rem 3rem;color:#172033}
+.customer-top{position:relative;overflow:hidden;align-items:center;padding:1.8rem 2rem;border-radius:20px;background:linear-gradient(118deg,#101d3b,#17496b 68%,#176f7a);color:#fff;box-shadow:0 12px 35px #0d28451c}
+.customer-top:after{content:"";position:absolute;right:8%;top:-130px;width:260px;height:260px;border:1px solid #ffffff20;border-radius:50%;box-shadow:0 0 0 38px #ffffff08,0 0 0 76px #ffffff05;pointer-events:none}
+.customer-top>div,.customer-top>.customer-actions{position:relative;z-index:1}
+.customer-top .eyebrow{color:#b9d9ec;letter-spacing:.16em;font-size:.72rem}
+.customer-top h1{font-size:clamp(1.65rem,3vw,2.35rem);letter-spacing:-.04em;margin:.45rem 0}
+.customer-top p{color:#d6e5ef;margin:.25rem 0}
+.customer-actions{gap:.55rem;margin:.5rem 0}
+.customer-actions .btn,.customer-actions button{border-radius:10px}
+.customer-top .btn.secondary{background:#ffffff12;border-color:#ffffff42;color:#fff}
+.customer-top button{background:#fff;color:#172033;border:0;padding:.65rem .9rem;border-radius:9px}
+.customer-top a{color:inherit}
+.customer-home>section{background:#fff;border:1px solid #e6eaf0;border-radius:16px;padding:1.25rem;margin:1rem 0;box-shadow:0 3px 12px #10182808}
+.customer-home .customer-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.85rem;margin:1rem 0}
+.customer-home .customer-stat{background:#fff;border:1px solid #e6eaf0;border-radius:14px;padding:1rem;min-width:0;box-shadow:0 2px 8px #10182806}
+.customer-stat span{font-size:.83rem;color:#667085}
+.customer-stat strong{font-size:clamp(1.25rem,2vw,1.8rem);letter-spacing:-.04em;color:#172033;overflow-wrap:anywhere}
+.customer-section h2{font-size:1.12rem;letter-spacing:-.02em;margin:0 0 .65rem}
+.customer-section>p{color:#667085}
+.customer-home form button{border-radius:9px}
+.customer-home input,.customer-home select,.customer-home textarea{padding:.68rem;border:1px solid #d8e0e9;border-radius:9px}
+.customer-home input:focus,.customer-home select:focus,.customer-home textarea:focus{outline:2px solid #a8c8df;outline-offset:1px}
+.customer-home table th{font-size:.76rem;text-transform:uppercase;letter-spacing:.06em;color:#667085}
+.customer-home table td{font-size:.9rem}
+.customer-home table small{display:block;color:#667085;margin-top:.2rem}
+.customer-home details{min-width:180px}
+.customer-home summary{cursor:pointer;color:#245b80;font-weight:650}
+.customer-home footer{padding:1.2rem .2rem;color:#667085}
+.customer-home footer a{color:#245b80}
+.customer-home .customer-section[aria-label="Billing summary"]{background:linear-gradient(120deg,#f6f9fc,#fff);border-color:#dce6ef}
+@media(max-width:850px){.customer-home .customer-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.customer-home{padding:.7rem}.customer-top{padding:1.3rem;border-radius:15px}.customer-actions{width:100%}.customer-actions .btn{flex:1;text-align:center}.customer-home>section{padding:1rem}}
 </style></head>
 <body>
 <main class="customer-home">
 <header class="customer-top">
-<div><div class="eyebrow">VANMAN CUSTOMER WORKSPACE</div><h1>Welcome, {{ customer.name }}</h1><p>{{ customer.email }}{% if customer.organization %} · {{ customer.organization }}{% endif %}</p></div>
+<div><div class="eyebrow">VANMAN · CUSTOMER PORTAL</div><h1>Good to see you, {{ customer.name }}.</h1><p>{{ customer.email }}{% if customer.organization %} · {{ customer.organization }}{% endif %}</p><p>Manage your services, track progress and stay connected with your Vanman team.</p></div>
 <div class="customer-actions">
+<a class="btn secondary" href="{{ url_for('saas_workspace_home') }}">Open workspace</a>
+<a class="btn secondary" href="{{ url_for('customer_product_hub') }}">My products</a>
 <a class="btn secondary" href="{{ url_for('automatic_services.service_catalogue') }}">Browse services</a>
-<a class="btn secondary" href="{{ url_for('customer_chat') }}">Chat with Vanman</a>
+<a class="btn secondary" href="{{ url_for('customer_chat') }}">Support chat</a>
 <a class="btn secondary" href="{{ url_for('customer_notifications') }}">Notifications{% if unread_notifications %} ({{ unread_notifications }}){% endif %}</a>
 <form method="post" action="{{ url_for('portal_logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit">Sign out</button></form>
 </div>
