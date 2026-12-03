@@ -182,3 +182,40 @@ def test_workspace_api_tickets_never_returns_another_workspace(workspace_client)
     payload = response.get_json()
     assert any(ticket["subject"] == "A ticket" for ticket in payload["tickets"])
     assert all(ticket["subject"] != "B ticket" for ticket in payload["tickets"])
+
+
+
+def test_workspace_api_can_create_contact_and_update_own_ticket_only(workspace_client):
+    _, workspace_a_id, workspace_b_id = workspace_client
+    raw_key = "vmw_live_api_write_test_key"
+    with app.app_context():
+        db.session.add(WorkspaceAPIKey(
+            workspace_id=workspace_a_id, label="write-test", prefix=raw_key[:18],
+            key_hash=hashlib.sha256(raw_key.encode()).hexdigest(), active=True,
+        ))
+        ticket_a = DeskTicket(workspace_id=workspace_a_id, subject="A ticket", description="A")
+        ticket_b = DeskTicket(workspace_id=workspace_b_id, subject="B ticket", description="B")
+        db.session.add_all([ticket_a, ticket_b])
+        db.session.commit()
+        ticket_a_id, ticket_b_id = ticket_a.id, ticket_b.id
+    client = app.test_client()
+    headers = {"Authorization": "Bearer " + raw_key}
+    created = client.post("/api/v1/workspace/contacts", headers=headers, json={
+        "name": "API Contact", "company": "Workspace A", "stage": "QUALIFIED",
+    })
+    assert created.status_code == 201
+    assert created.get_json()["contact"]["name"] == "API Contact"
+    updated = client.patch(f"/api/v1/workspace/tickets/{ticket_a_id}", headers=headers,
+                           json={"status": "IN_PROGRESS"})
+    assert updated.status_code == 200
+    hidden = client.patch(f"/api/v1/workspace/tickets/{ticket_b_id}", headers=headers,
+                          json={"status": "CLOSED"})
+    assert hidden.status_code == 404
+    invalid = client.post("/api/v1/workspace/contacts", headers=headers,
+                          json={"name": "Bad stage", "stage": "MAGIC"})
+    assert invalid.status_code == 400
+    with app.app_context():
+        assert CRMContact.query.filter_by(
+            workspace_id=workspace_a_id, name="API Contact").count() == 1
+        assert db.session.get(DeskTicket, ticket_a_id).status == "IN_PROGRESS"
+        assert db.session.get(DeskTicket, ticket_b_id).status == "OPEN"
