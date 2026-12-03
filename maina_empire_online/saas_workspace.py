@@ -36,6 +36,7 @@ class WorkspaceMembership(db.Model):
     role = db.Column(db.String(16), nullable=False, default="member")
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
     customer = db.relationship("CustomerAccount")
+    workspace = db.relationship("Workspace")
     __table_args__ = (db.UniqueConstraint("workspace_id", "customer_id", name="uq_workspace_member"),)
 
 
@@ -163,7 +164,7 @@ def _minimum_role(required="member"):
             account, workspace, membership = _context()
             if not account:
                 return redirect(url_for("portal_login"))
-            if not membership or ROLE_RANK.get(membership.role, 0) < ROLE_RANK[required]:
+            if not membership or membership.role not in ROLE_RANK or ROLE_RANK[membership.role] < ROLE_RANK[required]:
                 abort(403)
             return fn(account, workspace, membership, *args, **kwargs)
         return wrapped
