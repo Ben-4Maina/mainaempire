@@ -13,7 +13,7 @@ from app import (
     AutomaticDeliveryJob, ServiceDelivery, ServiceRequestEvent,
     CustomerNotification, utcnow,
 )
-from automatic_delivery_worker import process_one_job
+from automatic_delivery_worker import process_one_job, _request_ai
 from test_db_safety import assert_isolated_test_database
 
 
@@ -185,3 +185,29 @@ def test_worker_recovers_job_left_processing_after_interruption(delivery_clients
         assert item.status == "COMPLETED"
         assert job.error_code == ""
 
+
+
+
+def test_worker_requires_gemini_and_never_falls_back_to_another_provider(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    monkeypatch.setenv("AI_API_BASE_URL", "https://provider.example.test/v1")
+    monkeypatch.setenv("AI_API_KEY", "not-a-real-key")
+    monkeypatch.setenv("AI_MODEL", "some-other-provider-model")
+    with pytest.raises(RuntimeError, match="GEMINI_API_KEY_NOT_CONFIGURED"):
+        _request_ai("test prompt")
+
+
+def test_worker_uses_gemini_model_alias_and_strips_models_prefix(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    monkeypatch.setenv("AI_MODEL", "models/gemini-test-model")
+    captured = {}
+    def fake_gemini(prompt, key, model):
+        captured.update(prompt=prompt, key=key, model=model)
+        return "Generated test text"
+    monkeypatch.setattr("automatic_delivery_worker._request_gemini", fake_gemini)
+    assert _request_ai("safe prompt") == "Generated test text"
+    assert captured == {
+        "prompt": "safe prompt", "key": "test-gemini-key", "model": "gemini-test-model",
+    }
