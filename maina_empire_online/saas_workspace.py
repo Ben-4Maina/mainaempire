@@ -584,6 +584,60 @@ def workspace_api_contacts():
         "email": c.email, "stage": c.stage, "created_at": c.created_at.isoformat()} for c in contacts]})
 
 
+@saas_workspace.route("/api/v1/workspace/contacts", methods=["POST"])
+@limiter.limit("30 per minute")
+def workspace_api_create_contact():
+    workspace, key = _api_workspace()
+    if not workspace:
+        return jsonify({"error": "A valid workspace bearer token is required"}), 401
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"error": "A JSON object is required"}), 400
+    name = str(payload.get("name", "")).strip()
+    stage = str(payload.get("stage", "LEAD")).strip().upper()
+    if not name or len(name) > 160:
+        return jsonify({"error": "name is required and must be at most 160 characters"}), 400
+    if stage not in {"LEAD", "QUALIFIED", "PROPOSAL", "CUSTOMER", "LOST"}:
+        return jsonify({"error": "stage is not supported"}), 400
+    contact = CRMContact(
+        workspace_id=workspace.id, name=name,
+        company=str(payload.get("company", "")).strip()[:160],
+        email=str(payload.get("email", "")).strip()[:180],
+        phone=str(payload.get("phone", "")).strip()[:50],
+        notes=str(payload.get("notes", "")).strip()[:1000],
+        stage=stage,
+    )
+    db.session.add(contact)
+    db.session.commit()
+    return jsonify({"contact": {
+        "id": contact.id, "name": contact.name, "company": contact.company,
+        "email": contact.email, "stage": contact.stage,
+        "created_at": contact.created_at.isoformat(),
+    }}), 201
+
+
+@saas_workspace.route("/api/v1/workspace/tickets/<int:ticket_id>", methods=["PATCH"])
+@limiter.limit("30 per minute")
+def workspace_api_update_ticket():
+    workspace, key = _api_workspace()
+    if not workspace:
+        return jsonify({"error": "A valid workspace bearer token is required"}), 401
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"error": "A JSON object is required"}), 400
+    status = str(payload.get("status", "")).strip().upper()
+    if status not in TICKET_STATUSES:
+        return jsonify({"error": "status must be OPEN, IN_PROGRESS, WAITING, RESOLVED or CLOSED"}), 400
+    ticket = DeskTicket.query.filter_by(id=request.view_args["ticket_id"], workspace_id=workspace.id).first()
+    if ticket is None:
+        return jsonify({"error": "Ticket not found in this workspace"}), 404
+    ticket.status = status
+    ticket.updated_at = utcnow()
+    db.session.commit()
+    return jsonify({"ticket": {"id": ticket.id, "status": ticket.status,
+        "updated_at": ticket.updated_at.isoformat()}})
+
+
 @saas_workspace.route("/api/v1/workspace/tickets")
 @limiter.limit("60 per minute")
 def workspace_api_tickets():
