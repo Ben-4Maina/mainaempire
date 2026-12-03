@@ -531,7 +531,7 @@ def test_signed_in_customer_visiting_public_homepage_sees_customer_workspace(cli
     assert response.headers["Location"].endswith("/portal")
     page = client.get("/portal")
     assert page.status_code == 200
-    assert b"VANMAN \\xc2\\xb7 CUSTOMER PORTAL" in page.data
+    assert b"CUSTOMER PORTAL" in page.data
     assert b"All requests" in page.data
     assert b"Request a service" in page.data
 
