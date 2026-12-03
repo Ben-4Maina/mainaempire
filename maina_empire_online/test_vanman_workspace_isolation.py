@@ -1,9 +1,12 @@
 """Regression tests for multi-organisation workspaces and read-only viewer access."""
+import hashlib
+
 import pytest
 
 from app import app, db, limiter, CustomerAccount
 from saas_workspace import (
     Workspace, WorkspaceMembership, CRMContact, WorkspaceDocument,
+    DeskTicket, WorkspaceAPIKey,
 )
 from test_db_safety import assert_isolated_test_database
 
@@ -108,3 +111,74 @@ def test_document_download_is_scoped_to_active_workspace(workspace_client):
         ).one().id
     response = client.get(f"/workspace/cloud/documents/{document_id}")
     assert response.status_code == 404
+
+
+
+def _owner_client(email, workspace_id):
+    client = app.test_client()
+    response = client.post("/portal/login", data={
+        "email": email,
+        "password": "StrongWorkspacePassword123!",
+    }, follow_redirects=True)
+    assert response.status_code == 200
+    with client.session_transaction() as session:
+        session["active_workspace_id"] = workspace_id
+    return client
+
+
+def test_crm_contact_edit_is_workspace_scoped(workspace_client):
+    _, workspace_a_id, workspace_b_id = workspace_client
+    with app.app_context():
+        contact_a = CRMContact.query.filter_by(workspace_id=workspace_a_id).one()
+        contact_b = CRMContact.query.filter_by(workspace_id=workspace_b_id).one()
+        contact_a_id, contact_b_id = contact_a.id, contact_b.id
+    client = _owner_client("owner-a@example.test", workspace_a_id)
+    updated = client.post(f"/workspace/crm/contacts/{contact_a_id}", data={
+        "name": "Updated A Contact", "company": "A Ltd", "email": "a@example.test",
+        "phone": "0712345678", "stage": "QUALIFIED", "notes": "Follow up next week",
+    })
+    assert updated.status_code == 302
+    with app.app_context():
+        assert db.session.get(CRMContact, contact_a_id).name == "Updated A Contact"
+    cross_workspace = client.post(f"/workspace/crm/contacts/{contact_b_id}", data={
+        "name": "Attempted cross-tenant edit", "stage": "LEAD",
+    })
+    assert cross_workspace.status_code == 404
+
+
+def test_cloud_delete_requires_workspace_and_owner_or_uploader(workspace_client):
+    _, workspace_a_id, workspace_b_id = workspace_client
+    with app.app_context():
+        doc = WorkspaceDocument.query.filter_by(
+            workspace_id=workspace_b_id, filename="private-b.txt"
+        ).one()
+        doc_id = doc.id
+    viewer_client, _, _ = workspace_client
+    assert viewer_client.post(f"/workspace/cloud/documents/{doc_id}/delete").status_code == 404
+    owner_client = _owner_client("owner-b@example.test", workspace_b_id)
+    assert owner_client.post(f"/workspace/cloud/documents/{doc_id}/delete").status_code == 302
+    with app.app_context():
+        assert db.session.get(WorkspaceDocument, doc_id) is None
+
+
+def test_workspace_api_tickets_never_returns_another_workspace(workspace_client):
+    _, workspace_a_id, workspace_b_id = workspace_client
+    raw_key = "vmw_live_test_only_workspace_key"
+    with app.app_context():
+        db.session.add_all([
+            WorkspaceAPIKey(
+                workspace_id=workspace_a_id, label="test", prefix=raw_key[:18],
+                key_hash=hashlib.sha256(raw_key.encode()).hexdigest(), active=True,
+            ),
+            DeskTicket(workspace_id=workspace_a_id, subject="A ticket", description="Private A ticket"),
+            DeskTicket(workspace_id=workspace_b_id, subject="B ticket", description="Private B ticket"),
+        ])
+        db.session.commit()
+    client = app.test_client()
+    response = client.get("/api/v1/workspace/tickets", headers={
+        "Authorization": "Bearer " + raw_key,
+    })
+    assert response.status_code == 200
+    payload = response.get_json()
+    assert any(ticket["subject"] == "A ticket" for ticket in payload["tickets"])
+    assert all(ticket["subject"] != "B ticket" for ticket in payload["tickets"])
