@@ -2183,6 +2183,8 @@ from automatic_services import automatic_services
 app.register_blueprint(automatic_services)
 from business_os import business_os
 app.register_blueprint(business_os)
+from saas_workspace import saas_workspace
+app.register_blueprint(saas_workspace)
 
 with app.app_context():
     db.create_all()
