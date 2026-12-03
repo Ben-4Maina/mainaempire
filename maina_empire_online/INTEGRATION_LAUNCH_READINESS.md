@@ -19,6 +19,24 @@ non-secret guidance for HTTP 401, 403, 404, and 429 responses. A 401 normally
 means the key is invalid, revoked, or belongs to a project without access.
 Never place the key in source control, screenshots, support messages, or logs.
 
+## Native Gemini automatic-delivery worker
+
+The separate automatic-delivery worker calls Google's native Gemini
+`generateContent` API. Configure these variables on the Render Background
+Worker:
+
+- `GEMINI_API_KEY`: Google Gemini API key
+- `GEMINI_MODEL`: enabled model identifier for that key/project
+- `AI_MODEL`: optional compatibility alias for the model name when
+  `GEMINI_MODEL` is not set
+
+The worker requires `GEMINI_API_KEY`; the older `AI_API_KEY` variable used
+by the prospect-analysis integration does not configure the delivery worker.
+The administrator integration report checks the worker's Gemini key and model
+presence, but it cannot prove that a Background Worker exists, is running, or
+can reach Google's API. Confirm worker startup and run a controlled sandbox
+delivery before enabling paid-order enqueueing.
+
 ## Gmail OAuth
 
 Configure:
