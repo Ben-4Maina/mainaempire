@@ -23,7 +23,7 @@
 </tbody></table>
 </section>
 <section class="monitor-panel">
-<h2>Automatic delivery queue</h2>
+<h2>Automatic delivery queue</h2><p class="muted">Automatic queue enabled: <strong>{{ 'Yes' if automatic_delivery_enabled else 'No' }}</strong> · Inline worker enabled: <strong>{{ 'Yes' if inline_worker_enabled else 'No' }}</strong></p>
 <table><thead><tr><th>Status</th><th>Jobs</th></tr></thead><tbody>
 {% for status,count in delivery_counts.items() %}<tr><td>{{ status }}</td><td>{{ count }}</td></tr>{% endfor %}
 </tbody></table>
