@@ -1725,6 +1725,8 @@ def admin_monitoring():
         pending_requests=ServiceRequest.query.filter(
             ServiceRequest.status.in_(("RECEIVED", "IN_REVIEW", "ACCEPTED", "IN_PROGRESS"))
         ).count(),
+        automatic_delivery_enabled=os.environ.get("VANMAN_AUTOMATIC_DELIVERY_ENABLED", "").strip() == "1",
+        inline_worker_enabled=os.environ.get("VANMAN_INLINE_DELIVERY_WORKER", "").strip() == "1",
     )
 
 
