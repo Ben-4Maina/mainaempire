@@ -100,7 +100,7 @@ def test_integration_status_does_not_treat_legacy_ai_key_as_worker_ready(integra
     assert payload["gemini_ai"]["configured"] is True
 
 
-def test_integration_status_rejects_http_ai_endpoint_and_invalid_fernet_key(integration_admin, monkeypatch):
+def test_integration_status_rejects_missing_gemini_model_and_invalid_fernet_key(integration_admin, monkeypatch):
     clear_integration_environment(monkeypatch)
     monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
     # A model is required; a key alone must not report the worker as ready.
