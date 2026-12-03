@@ -25,11 +25,17 @@
 </section>
 <div class="eyebrow">WORKSPACE SHORTCUTS</div>
 <section class="admin-quick" aria-label="Quick actions">
+{% if current_user.role == 'admin' %}
 <a href="{{ url_for('service_requests') }}"><span>☷</span>Service requests</a>
 <a href="{{ url_for('customers') }}"><span>♙</span>Customers</a>
 <a href="{{ url_for('operations_dashboard') }}"><span>▥</span>Operations reports</a>
 <a href="{{ url_for('delivery_centre') }}"><span>⇢</span>Delivery centre</a>
 <a href="{{ url_for('sales_intelligence') }}"><span>◎</span>Sales intelligence</a>
+{% else %}
+<a href="{{ url_for('orders') }}"><span>⇄</span>Orders & payments</a>
+<a href="{{ url_for('expenses') }}"><span>↘</span>Expenses</a>
+<a href="{{ url_for('marketing') }}"><span>◎</span>Marketing</a>
+{% endif %}
 <a href="{{ url_for('treasury') }}"><span>▤</span>Treasury</a>
 </section>
 <div class="admin-columns">
