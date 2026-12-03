@@ -30,11 +30,21 @@
 </div>
 </header>
 {% for category, message in get_flashed_messages(with_categories=true) %}<p class="alert {{ category }}" role="status">{{ message }}</p>{% endfor %}
-<section class="customer-stats" aria-label="Request summary">
+<section class="customer-stats" aria-label="Account summary">
 <div class="customer-stat"><span>All requests</span><strong>{{ requests|length }}</strong></div>
 <div class="customer-stat"><span>Open requests</span><strong>{{ open_requests }}</strong></div>
 <div class="customer-stat"><span>Completed</span><strong>{{ completed_requests }}</strong></div>
 <div class="customer-stat"><span>Unread notifications</span><strong>{{ unread_notifications }}</strong></div>
+<div class="customer-stat"><span>Paid quotations</span><strong>{{ paid_quote_count }}</strong></div>
+<div class="customer-stat"><span>Paid total</span><strong>KSh {{ "{:,.0f}".format(paid_total) }}</strong></div>
+<div class="customer-stat"><span>Outstanding quotes</span><strong>KSh {{ "{:,.0f}".format(outstanding_total) }}</strong></div>
+<div class="customer-stat"><span>Unread support replies</span><strong>{{ unread_chat_messages }}</strong></div>
+</section>
+<section class="customer-section" aria-label="Billing summary">
+<h2>Your billing overview</h2>
+<p><strong>KSh {{ "{:,.2f}".format(paid_total) }}</strong> in quotations recorded as paid.</p>
+<p><strong>KSh {{ "{:,.2f}".format(outstanding_total) }}</strong> remains on unpaid quotations.</p>
+<p><small>Only quotations marked PAID by Vanman are counted as paid. Customer-submitted M-Pesa details are not confirmation of payment.</small></p>
 </section>
 <section class="customer-section" id="new-request"><h2>Request a service</h2><p>Tell our team what you need. We will review your request and update its progress here.</p>
 <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
