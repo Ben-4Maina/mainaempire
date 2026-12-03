@@ -40,6 +40,16 @@ table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:.7rem;bo
 <h2>Example request</h2>
 <pre>curl -H "Authorization: Bearer YOUR_WORKSPACE_API_KEY" \
   "{{ request.url_root }}api/v1/workspace/summary"</pre>
+<p>Create a CRM contact:</p>
+<pre>curl -X POST -H "Authorization: Bearer YOUR_WORKSPACE_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Example Contact","stage":"LEAD"}' \
+  "{{ request.url_root }}api/v1/workspace/contacts"</pre>
+<p>Update a ticket status:</p>
+<pre>curl -X PATCH -H "Authorization: Bearer YOUR_WORKSPACE_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"status":"IN_PROGRESS"}' \
+  "{{ request.url_root }}api/v1/workspace/tickets/123"</pre>
 </div>
 <div class="panel">
 <h2>Rate limits and errors</h2>
