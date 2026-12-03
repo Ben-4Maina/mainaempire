@@ -1609,17 +1609,16 @@ def integration_status():
     """Return configuration readiness without ever returning secret values."""
     from urllib.parse import urlsplit as _urlsplit
 
-    ai_base = os.environ.get("AI_API_BASE_URL", "").strip()
-    ai_key = os.environ.get("AI_API_KEY", "").strip()
-    ai_model = os.environ.get("AI_MODEL", "").strip()
-    ai_parts = _urlsplit(ai_base) if ai_base else None
-    ai_ready = bool(
-        ai_parts and ai_parts.scheme == "https" and ai_parts.netloc
-        and ai_key and ai_model
+    # Match the native Gemini credentials used by automatic_delivery_worker.py.
+    # AI_MODEL remains a supported model-name alias; AI_API_KEY is not sufficient
+    # because the worker intentionally uses GEMINI_API_KEY only.
+    gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    gemini_model = (
+        os.environ.get("GEMINI_MODEL", "").strip()
+        or os.environ.get("AI_MODEL", "").strip()
     )
-    ai_provider = "Google Gemini" if (
-        ai_parts and ai_parts.hostname == "generativelanguage.googleapis.com"
-    ) else ("Configured compatible API" if ai_ready else "Not configured")
+    ai_ready = bool(gemini_key and gemini_model)
+    ai_provider = "Google Gemini"
 
     gmail_client_ok = False
     gmail_client = os.environ.get("GMAIL_OAUTH_CLIENT_JSON", "").strip()
@@ -1641,7 +1640,7 @@ def integration_status():
             gmail_encryption_ok = False
     gmail_redirect = os.environ.get("GMAIL_OAUTH_REDIRECT_URI", "").strip()
     gmail_public_base = os.environ.get(
-        "VANMAN_PUBLIC_URL", "https://mainaepire.onrender.com"
+        "VANMAN_PUBLIC_URL", "https://mainaempire.onrender.com"
     ).strip().rstrip("/")
     gmail_expected_redirect = gmail_public_base + "/sales-intelligence/gmail/callback"
     gmail_redirect_ok = bool(
@@ -1672,8 +1671,8 @@ def integration_status():
         "gemini_ai": {
             "configured": ai_ready,
             "provider": ai_provider,
-            "model_configured": bool(ai_model),
-            "https_endpoint": bool(ai_parts and ai_parts.scheme == "https" and ai_parts.netloc),
+            "model_configured": bool(gemini_model),
+            "https_endpoint": True,
         },
         "gmail": {
             "configured": gmail_ready,
