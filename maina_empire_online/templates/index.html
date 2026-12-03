@@ -6,6 +6,7 @@
 <title>Vanman | Business Services &amp; Business OS</title>
 <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='vanman-sales-bot.css') }}">
 <style>
 .service-catalogue,.plan-catalogue{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem;margin-top:1.5rem}
 .service-card,.plan-card{background:var(--card-bg,#fff);border:1px solid var(--border,#dce3ea);border-radius:16px;padding:1.25rem;min-width:0}
@@ -61,5 +62,14 @@
 <section class="public-section" id="support"><div class="eyebrow">CUSTOMER SUPPORT</div><h2>Help and account access</h2><div class="support-grid"><article><h3>Customer workspace</h3><p>Register, submit service requests and follow the status of your requests.</p><a href="{{ url_for('portal_login') }}">Customer sign in →</a></article><article><h3>Talk to Vanman</h3><p>Contact our team about services, quotations and support.</p><a href="mailto:{{ public_contact_email|e }}">{{ public_contact_email }}</a></article><article><h3>Trust &amp; privacy</h3><p>Read how Vanman approaches transparency and customer information.</p><a href="{{ url_for('trust_transparency') }}">Trust &amp; transparency →</a></article><article><h3>Service availability</h3><p>Check the application health endpoint. A healthy web response does not mean every integration is operational.</p><a href="/health">Application health →</a></article></div></section>
 <section class="public-section"><div class="public-card"><div class="eyebrow">READY TO START?</div><h2>Tell us what your business needs.</h2><p class="tiny">Create a customer account to submit and track a service request. We will review your requirements and confirm the quotation, payment and delivery arrangements.</p><a class="btn primary" href="{{ url_for('portal_register') }}">Get started</a></div></section>
 </main>
+<div id="vanman-sales-bot" data-register-url="{{ url_for('portal_register') }}" data-contact="{{ public_contact_email|e }}">
+  <section class="vbot-panel" role="dialog" aria-label="Vanman sales assistant" aria-modal="false" hidden>
+    <header class="vbot-head"><div><strong>Vanman Assistant</strong><small>Automated service guide · 24/7</small></div><button class="vbot-close" type="button" aria-label="Close assistant">×</button></header>
+    <div class="vbot-log" aria-live="polite" aria-relevant="additions"></div>
+    <form class="vbot-form"><input class="vbot-input" type="text" maxlength="600" placeholder="Tell us what your business needs…" aria-label="Message the Vanman assistant" required><button class="vbot-send" type="submit">Send</button></form>
+  </section>
+  <button class="vbot-toggle" type="button" aria-expanded="false" aria-controls="vanman-sales-bot">Chat with Vanman</button>
+</div>
+<script src="{{ url_for('static', filename='vanman-sales-bot.js') }}" defer></script>
 <footer class="public-footer"><div class="footer-brand">VANMAN <span>Technology &amp; Business Solutions</span></div><div class="footer-links"><a href="#products">Products</a><a href="#solutions">Solutions</a><a href="#company">Company</a><a href="{{ url_for('privacy_notice') }}">Privacy</a><a href="{{ url_for('trust_transparency') }}">Trust</a><a href="/admin">Team access</a><a href="mailto:{{ public_contact_email|e }}">Contact</a></div><p>Building opportunity. Delivering excellence. · © 2026 Vanman</p><a href="mailto:{{ public_contact_email|e }}">{{ public_contact_email }}</a></footer>
 </div></body></html>
