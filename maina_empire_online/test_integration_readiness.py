@@ -31,7 +31,7 @@ def integration_admin(monkeypatch):
 
 def clear_integration_environment(monkeypatch):
     for name in (
-        "AI_API_BASE_URL", "AI_API_KEY", "AI_MODEL",
+        "AI_API_BASE_URL", "AI_API_KEY", "AI_MODEL", "GEMINI_API_KEY", "GEMINI_MODEL",
         "GMAIL_OAUTH_CLIENT_JSON", "GMAIL_TOKEN_ENCRYPTION_KEY",
         "GMAIL_OAUTH_REDIRECT_URI", "VANMAN_PUBLIC_URL", "MPESA_ENV", "MPESA_CONSUMER_KEY",
         "MPESA_CONSUMER_SECRET", "MPESA_SHORTCODE", "MPESA_PASSKEY",
@@ -48,7 +48,7 @@ def test_integration_status_requires_admin(integration_admin):
 
 def test_integration_status_reports_missing_configuration_safely(integration_admin, monkeypatch):
     clear_integration_environment(monkeypatch)
-    monkeypatch.setenv("AI_API_KEY", "never-return-this-secret")
+    monkeypatch.setenv("GEMINI_API_KEY", "never-return-this-secret")
     response = integration_admin.get("/admin/integrations/status")
     assert response.status_code == 200
     payload = response.get_json()
@@ -62,14 +62,13 @@ def test_integration_status_reports_missing_configuration_safely(integration_adm
 
 def test_integration_status_accepts_valid_provider_configuration(integration_admin, monkeypatch):
     clear_integration_environment(monkeypatch)
-    monkeypatch.setenv("AI_API_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai")
-    monkeypatch.setenv("AI_API_KEY", "test-gemini-key")
-    monkeypatch.setenv("AI_MODEL", "gemini-2.5-flash")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-2.5-flash")
     monkeypatch.setenv("GMAIL_OAUTH_CLIENT_JSON", json.dumps({
         "web": {"client_id": "client-id", "client_secret": "client-secret"}
     }))
     monkeypatch.setenv("GMAIL_TOKEN_ENCRYPTION_KEY", Fernet.generate_key().decode())
-    monkeypatch.setenv("GMAIL_OAUTH_REDIRECT_URI", "https://mainaepire.onrender.com/sales-intelligence/gmail/callback")
+    monkeypatch.setenv("GMAIL_OAUTH_REDIRECT_URI", "https://mainaempire.onrender.com/sales-intelligence/gmail/callback")
     monkeypatch.setenv("MPESA_ENV", "sandbox")
     monkeypatch.setenv("MPESA_CONSUMER_KEY", "sandbox-key")
     monkeypatch.setenv("MPESA_CONSUMER_SECRET", "sandbox-secret")
@@ -85,16 +84,31 @@ def test_integration_status_accepts_valid_provider_configuration(integration_adm
     assert payload["configuration_complete"] is True
 
 
-def test_integration_status_rejects_http_ai_endpoint_and_invalid_fernet_key(integration_admin, monkeypatch):
+
+def test_integration_status_does_not_treat_legacy_ai_key_as_worker_ready(integration_admin, monkeypatch):
     clear_integration_environment(monkeypatch)
-    monkeypatch.setenv("AI_API_BASE_URL", "http://example.com/v1")
-    monkeypatch.setenv("AI_API_KEY", "test-key")
-    monkeypatch.setenv("AI_MODEL", "test-model")
+    monkeypatch.setenv("AI_API_KEY", "legacy-key-not-used-by-worker")
+    monkeypatch.setenv("AI_MODEL", "gemini-2.5-flash")
+
+    payload = integration_admin.get("/admin/integrations/status").get_json()
+
+    assert payload["gemini_ai"]["configured"] is False
+    assert payload["gemini_ai"]["model_configured"] is True
+
+    monkeypatch.setenv("GEMINI_API_KEY", "native-gemini-key")
+    payload = integration_admin.get("/admin/integrations/status").get_json()
+    assert payload["gemini_ai"]["configured"] is True
+
+
+def test_integration_status_rejects_missing_gemini_model_and_invalid_fernet_key(integration_admin, monkeypatch):
+    clear_integration_environment(monkeypatch)
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
+    # A model is required; a key alone must not report the worker as ready.
     monkeypatch.setenv("GMAIL_OAUTH_CLIENT_JSON", json.dumps({
         "web": {"client_id": "client-id", "client_secret": "client-secret"}
     }))
     monkeypatch.setenv("GMAIL_TOKEN_ENCRYPTION_KEY", "not-a-fernet-key")
-    monkeypatch.setenv("GMAIL_OAUTH_REDIRECT_URI", "https://mainaepire.onrender.com/sales-intelligence/gmail/callback")
+    monkeypatch.setenv("GMAIL_OAUTH_REDIRECT_URI", "https://mainaempire.onrender.com/sales-intelligence/gmail/callback")
 
     payload = integration_admin.get("/admin/integrations/status").get_json()
     assert payload["gemini_ai"]["configured"] is False
@@ -104,14 +118,13 @@ def test_integration_status_rejects_http_ai_endpoint_and_invalid_fernet_key(inte
 
 def test_integration_status_reports_production_mpesa_mode_without_secrets(integration_admin, monkeypatch):
     clear_integration_environment(monkeypatch)
-    monkeypatch.setenv("AI_API_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai")
-    monkeypatch.setenv("AI_API_KEY", "production-test-key")
-    monkeypatch.setenv("AI_MODEL", "gemini-2.5-flash")
+    monkeypatch.setenv("GEMINI_API_KEY", "production-test-key")
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-2.5-flash")
     monkeypatch.setenv("GMAIL_OAUTH_CLIENT_JSON", json.dumps({
         "web": {"client_id": "client-id", "client_secret": "do-not-return-this-secret"}
     }))
     monkeypatch.setenv("GMAIL_TOKEN_ENCRYPTION_KEY", Fernet.generate_key().decode())
-    monkeypatch.setenv("GMAIL_OAUTH_REDIRECT_URI", "https://mainaepire.onrender.com/sales-intelligence/gmail/callback")
+    monkeypatch.setenv("GMAIL_OAUTH_REDIRECT_URI", "https://mainaempire.onrender.com/sales-intelligence/gmail/callback")
     monkeypatch.setenv("MPESA_ENV", "production")
     monkeypatch.setenv("MPESA_CONSUMER_KEY", "production-consumer-key")
     monkeypatch.setenv("MPESA_CONSUMER_SECRET", "production-consumer-secret")
@@ -136,7 +149,7 @@ def test_integration_status_rejects_noncanonical_gmail_redirect(integration_admi
     monkeypatch.setenv("GMAIL_TOKEN_ENCRYPTION_KEY", Fernet.generate_key().decode())
     monkeypatch.setenv(
         "GMAIL_OAUTH_REDIRECT_URI",
-        "https://mainaepire.onrender.com/sales-intelligence/gmail/callback/",
+        "https://mainaempire.onrender.com/sales-intelligence/gmail/callback/",
     )
 
     payload = integration_admin.get("/admin/integrations/status").get_json()
