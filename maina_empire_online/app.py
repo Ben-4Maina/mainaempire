@@ -385,6 +385,58 @@ def public_home():
     return render_template("index.html")
 
 
+
+# Vanman SaaS product suite: separate product discovery and access requests.
+VANMAN_SAAS_PRODUCTS = {
+    "crm-flow": {"name":"Vanman CRM & Flow","tagline":"Customer relationships and repeatable workflows","summary":"Organise leads, customer conversations, follow-ups and sales activity.","features":["Lead and customer pipeline","Follow-up task tracking","Sales-stage visibility","Workflow templates and activity history"],"status":"Early access","scope":"CRM workspace, lead management and workflow automation."},
+    "desk-cloud": {"name":"Vanman Desk & Cloud","tagline":"Customer support and document operations","summary":"Coordinate support conversations, service requests and customer deliverables.","features":["Support request tracking","Conversation history","Document delivery status","Team hand-off and service activity"],"status":"Early access","scope":"Support desk, customer communications and document workflow."},
+    "analytics": {"name":"Vanman Analytics","tagline":"Understand business activity with useful reporting","summary":"Turn verified sales, customer and operational records into clear performance views.","features":["Sales and request summaries","Customer activity reporting","Operational status trends","Export-ready reporting roadmap"],"status":"Early access","scope":"Business reporting and analytics workspace."},
+    "connect-developer": {"name":"Vanman Connect & Developer","tagline":"Connect business systems with controlled access","summary":"Developer-focused API access, integrations and technical documentation.","features":["API access request workflow","Integration planning","Developer documentation","Credential and usage governance"],"status":"Early access","scope":"Developer access, API integrations and technical onboarding."}
+}
+
+@app.route("/products")
+def saas_products():
+    return render_template("product_suite.html", products=VANMAN_SAAS_PRODUCTS, customer=current_customer())
+
+@app.route("/products/<slug>", methods=["GET", "POST"])
+def saas_product_detail(slug):
+    product = VANMAN_SAAS_PRODUCTS.get(slug)
+    if product is None:
+        abort(404)
+    account = current_customer()
+    if request.method == "POST":
+        if not account:
+            flash("Sign in or create a customer account to request product access.", "info")
+            return redirect(url_for("portal_login"))
+        plan = request.form.get("plan", "Individual product").strip()[:80]
+        company = request.form.get("company", "").strip()[:160]
+        needs = request.form.get("needs", "").strip()[:1500]
+        if len(needs) < 10:
+            flash("Please describe what you want to use this product for (at least 10 characters).", "error")
+        else:
+            item = ServiceRequest(customer_id=account.id, division="Vanman Products",
+                service=product["name"] + " — " + plan,
+                description="Product access enquiry\nOrganisation: " + (company or account.organization or "Not provided") + "\nRequested scope: " + product["scope"] + "\nCustomer requirements: " + needs,
+                budget_kes=0)
+            item.reference_code = "VM-" + utcnow().strftime("%y%m%d") + "-" + secrets.token_hex(3).upper()
+            db.session.add(item)
+            db.session.flush()
+            db.session.add(ServiceRequestEvent(request_id=item.id, actor_type="SYSTEM", visibility="CUSTOMER",
+                message="Your " + product["name"] + " access enquiry was received. This is not a paid subscription or activation. Vanman will confirm availability, scope, price and onboarding before access is enabled.",
+                new_status="RECEIVED"))
+            db.session.commit()
+            flash("Your product enquiry has been submitted. Track it in your customer workspace.", "success")
+            return redirect(url_for("customer_product_hub"))
+    return render_template("product_detail.html", product=product, slug=slug, customer=account)
+
+@app.route("/portal/products")
+def customer_product_hub():
+    account = current_customer()
+    if not account:
+        return redirect(url_for("portal_login"))
+    product_requests = ServiceRequest.query.filter_by(customer_id=account.id, division="Vanman Products").order_by(ServiceRequest.created_at.desc()).all()
+    return render_template("customer_product_hub.html", products=VANMAN_SAAS_PRODUCTS, requests=product_requests, customer=account)
+
 @app.route("/trust")
 def trust_transparency():
     """Public trust, service-scope and customer-support information."""
