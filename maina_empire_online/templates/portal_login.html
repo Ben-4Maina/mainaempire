@@ -1,9 +1,15 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Customer sign in | Vanman</title><link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}"><link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head>
-<body><main class="authcard"><h1>VANMAN</h1><h2>Customer sign in</h2><p>Access your service requests.</p>
-{% for category, message in get_flashed_messages(with_categories=true) %}<p class="{{ category }}">{{ message }}</p>{% endfor %}
-<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-<label>Email address</label><input type="email" name="email" required autocomplete="email">
-<label>Password</label><input type="password" name="password" required autocomplete="current-password">
-<label class="remember-option"><input type="checkbox" name="remember_me"> Keep me signed in for 30 days on this device</label>
-<button type="submit">Sign in</button></form><p>New customer? <a href="{{ url_for('portal_register') }}">Create an account</a></p><p><a href="{{ url_for('portal_forgot_password') }}">Forgot password?</a></p><p><a href="/admin">Administrator sign-in</a></p></main></body></html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#f4f7fb"><title>Sign in | Vanman</title><link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}"><link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head>
+<body class="authbody"><main class="authcard authcard-wide">
+<a class="auth-brand" href="/" aria-label="Vanman home"><span class="brandmark">V</span><span>VANMAN<small>BUSINESS TECHNOLOGY</small></span></a>
+<div class="auth-eyebrow">CUSTOMER PORTAL</div><h1>Welcome back</h1><p class="muted">Sign in to manage your services, requests and account.</p>
+{% for category, message in get_flashed_messages(with_categories=true) %}<div class="alert {{ category }}" role="status">{{ message }}</div>{% endfor %}
+<form method="post" class="auth-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label for="email">Email address</label><input id="email" type="email" name="email" required maxlength="180" autocomplete="email" placeholder="you@company.com">
+<label for="password">Password</label><div class="password-field"><input id="password" type="password" name="password" required autocomplete="current-password" placeholder="Enter your password"><button class="password-toggle" type="button" data-toggle-password="password" aria-label="Show password">Show</button></div>
+<div class="auth-inline"><label class="remember-option"><input type="checkbox" name="remember_me"> Keep me signed in</label><a href="{{ url_for('portal_forgot_password') }}">Forgot password?</a></div>
+<button class="btn primary full auth-submit" type="submit">Sign in securely <span aria-hidden="true">→</span></button></form>
+<div class="auth-divider"><span>New to Vanman?</span></div><a class="btn secondary full auth-secondary" href="{{ url_for('portal_register') }}">Create a customer account</a>
+<p class="auth-footnote">Administrator? <a href="{{ url_for('login') }}">Use administrator sign-in</a></p>
+<p class="auth-legal">Protected account access · Your account information stays private</p></main>
+<script>document.querySelectorAll('[data-toggle-password]').forEach(function(button){button.addEventListener('click',function(){var field=document.getElementById(button.dataset.togglePassword);var visible=field.type==='password';field.type=visible?'text':'password';button.textContent=visible?'Hide':'Show';button.setAttribute('aria-label',visible?'Hide password':'Show password');});});</script></body></html>
