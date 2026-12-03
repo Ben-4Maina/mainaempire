@@ -1,0 +1,428 @@
+"""Workspace-scoped Vanman SaaS applications.
+
+Every customer account receives a private workspace. All product records are
+queried through that workspace; membership is checked on every browser route.
+Small documents are stored in the database and downloaded only by workspace
+members (not exposed through a public static URL).
+"""
+import hashlib
+import io
+import secrets
+from functools import wraps
+
+from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, send_file, url_for
+from sqlalchemy import func
+
+from app import db, current_customer, utcnow
+
+saas_workspace = Blueprint("saas_workspace", __name__)
+
+ROLE_RANK = {"member": 1, "admin": 2, "owner": 3}
+TICKET_STATUSES = {"OPEN", "IN_PROGRESS", "WAITING", "RESOLVED", "CLOSED"}
+
+
+class Workspace(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(160), nullable=False)
+    owner_customer_id = db.Column(db.Integer, db.ForeignKey("customer_account.id"), nullable=False, unique=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+
+class WorkspaceMembership(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    workspace_id = db.Column(db.Integer, db.ForeignKey("workspace.id"), nullable=False, index=True)
+    customer_id = db.Column(db.Integer, db.ForeignKey("customer_account.id"), nullable=False, index=True)
+    role = db.Column(db.String(16), nullable=False, default="member")
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    customer = db.relationship("CustomerAccount")
+    __table_args__ = (db.UniqueConstraint("workspace_id", "customer_id", name="uq_workspace_member"),)
+
+
+class CRMContact(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    workspace_id = db.Column(db.Integer, db.ForeignKey("workspace.id"), nullable=False, index=True)
+    name = db.Column(db.String(160), nullable=False)
+    email = db.Column(db.String(180), nullable=False, default="")
+    phone = db.Column(db.String(50), nullable=False, default="")
+    company = db.Column(db.String(160), nullable=False, default="")
+    stage = db.Column(db.String(24), nullable=False, default="LEAD")
+    notes = db.Column(db.String(1000), nullable=False, default="")
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+
+class CRMTask(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    workspace_id = db.Column(db.Integer, db.ForeignKey("workspace.id"), nullable=False, index=True)
+    contact_id = db.Column(db.Integer, db.ForeignKey("crm_contact.id"), index=True)
+    title = db.Column(db.String(180), nullable=False)
+    due_date = db.Column(db.Date)
+    completed = db.Column(db.Boolean, nullable=False, default=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+
+class DeskTicket(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    workspace_id = db.Column(db.Integer, db.ForeignKey("workspace.id"), nullable=False, index=True)
+    subject = db.Column(db.String(180), nullable=False)
+    description = db.Column(db.Text, nullable=False)
+    priority = db.Column(db.String(12), nullable=False, default="NORMAL")
+    status = db.Column(db.String(20), nullable=False, default="OPEN")
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    updated_at = db.Column(db.DateTime, nullable=False, default=utcnow, onupdate=utcnow)
+
+
+class WorkspaceDocument(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    workspace_id = db.Column(db.Integer, db.ForeignKey("workspace.id"), nullable=False, index=True)
+    uploaded_by = db.Column(db.Integer, db.ForeignKey("customer_account.id"), nullable=False)
+    filename = db.Column(db.String(180), nullable=False)
+    mimetype = db.Column(db.String(120), nullable=False, default="application/octet-stream")
+    size_bytes = db.Column(db.Integer, nullable=False)
+    file_data = db.Column(db.LargeBinary, nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+
+class WorkspaceAPIKey(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    workspace_id = db.Column(db.Integer, db.ForeignKey("workspace.id"), nullable=False, index=True)
+    label = db.Column(db.String(120), nullable=False)
+    prefix = db.Column(db.String(24), nullable=False)
+    key_hash = db.Column(db.String(64), nullable=False, unique=True)
+    active = db.Column(db.Boolean, nullable=False, default=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    last_used_at = db.Column(db.DateTime)
+
+
+class WorkspaceAPIUsage(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    workspace_id = db.Column(db.Integer, db.ForeignKey("workspace.id"), nullable=False, index=True)
+    api_key_id = db.Column(db.Integer, db.ForeignKey("workspace_api_key.id"), nullable=False)
+    endpoint = db.Column(db.String(120), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+
+def _workspace_for(account, create=True):
+    membership = (WorkspaceMembership.query
+        .filter_by(customer_id=account.id)
+        .order_by(WorkspaceMembership.created_at.asc()).first())
+    if membership:
+        workspace = db.session.get(Workspace, membership.workspace_id)
+        if workspace:
+            return workspace, membership
+    workspace = Workspace.query.filter_by(owner_customer_id=account.id).first()
+    if workspace:
+        membership = WorkspaceMembership.query.filter_by(
+            workspace_id=workspace.id, customer_id=account.id).first()
+        if not membership and create:
+            membership = WorkspaceMembership(workspace_id=workspace.id, customer_id=account.id, role="owner")
+            db.session.add(membership)
+            db.session.commit()
+        return workspace, membership
+    if not create:
+        return None, None
+    workspace = Workspace(
+        name=(account.organization or account.name or "My Vanman workspace")[:160],
+        owner_customer_id=account.id)
+    db.session.add(workspace)
+    db.session.flush()
+    membership = WorkspaceMembership(workspace_id=workspace.id, customer_id=account.id, role="owner")
+    db.session.add(membership)
+    db.session.commit()
+    return workspace, membership
+
+
+def _context():
+    account = current_customer()
+    if not account:
+        return None, None, None
+    workspace, membership = _workspace_for(account)
+    return account, workspace, membership
+
+
+def _minimum_role(required="member"):
+    def decorator(fn):
+        @wraps(fn)
+        def wrapped(*args, **kwargs):
+            account, workspace, membership = _context()
+            if not account:
+                return redirect(url_for("portal_login"))
+            if not membership or ROLE_RANK.get(membership.role, 0) < ROLE_RANK[required]:
+                abort(403)
+            return fn(account, workspace, membership, *args, **kwargs)
+        return wrapped
+    return decorator
+
+
+@saas_workspace.route("/workspace")
+@_minimum_role()
+def workspace_home(account, workspace, membership):
+    contacts = CRMContact.query.filter_by(workspace_id=workspace.id).count()
+    open_tickets = DeskTicket.query.filter_by(workspace_id=workspace.id).filter(
+        DeskTicket.status.in_(("OPEN", "IN_PROGRESS", "WAITING"))).count()
+    tasks_due = CRMTask.query.filter_by(workspace_id=workspace.id, completed=False).count()
+    members = (WorkspaceMembership.query.filter_by(workspace_id=workspace.id)
+               .order_by(WorkspaceMembership.created_at.asc()).all())
+    return render_template("saas_workspace.html", account=account, workspace=workspace,
+        membership=membership, contacts=contacts, open_tickets=open_tickets,
+        tasks_due=tasks_due, members=members,
+        crm_contacts=CRMContact.query.filter_by(workspace_id=workspace.id).order_by(CRMContact.created_at.desc()).limit(100).all(),
+        tasks=CRMTask.query.filter_by(workspace_id=workspace.id).order_by(CRMTask.created_at.desc()).limit(100).all(),
+        tickets=DeskTicket.query.filter_by(workspace_id=workspace.id).order_by(DeskTicket.updated_at.desc()).limit(100).all(),
+        documents=WorkspaceDocument.query.filter_by(workspace_id=workspace.id).order_by(WorkspaceDocument.created_at.desc()).limit(100).all(),
+        api_keys=WorkspaceAPIKey.query.filter_by(workspace_id=workspace.id).order_by(WorkspaceAPIKey.created_at.desc()).all(),
+        usage=WorkspaceAPIUsage.query.filter_by(workspace_id=workspace.id).count())
+
+
+@saas_workspace.route("/workspace/settings", methods=["POST"])
+@_minimum_role("owner")
+def workspace_settings(account, workspace, membership):
+    name = request.form.get("name", "").strip()
+    if len(name) < 2 or len(name) > 160:
+        flash("Workspace name must be between 2 and 160 characters.", "error")
+    else:
+        workspace.name = name
+        db.session.commit()
+        flash("Workspace name updated.", "success")
+    return redirect(url_for("saas_workspace.workspace_home"))
+
+
+@saas_workspace.route("/workspace/members", methods=["POST"])
+@_minimum_role("admin")
+def workspace_add_member(account, workspace, membership):
+    email = request.form.get("email", "").strip().lower()
+    role = request.form.get("role", "member").strip()
+    if role not in ("admin", "member"):
+        abort(400)
+    from app import CustomerAccount
+    invited = CustomerAccount.query.filter_by(email=email, active=True).first()
+    if not invited:
+        flash("The person must first create a Vanman customer account using that email.", "error")
+    elif WorkspaceMembership.query.filter_by(workspace_id=workspace.id, customer_id=invited.id).first():
+        flash("That account is already a workspace member.", "info")
+    else:
+        db.session.add(WorkspaceMembership(workspace_id=workspace.id, customer_id=invited.id, role=role))
+        db.session.commit()
+        flash("Workspace access granted to the existing customer account.", "success")
+    return redirect(url_for("saas_workspace.workspace_home"))
+
+
+@saas_workspace.route("/workspace/members/<int:member_id>/role", methods=["POST"])
+@_minimum_role("owner")
+def workspace_change_role(account, workspace, membership, member_id):
+    target = WorkspaceMembership.query.filter_by(id=member_id, workspace_id=workspace.id).first_or_404()
+    role = request.form.get("role", "")
+    if target.customer_id == workspace.owner_customer_id or role not in ("admin", "member"):
+        abort(400)
+    target.role = role
+    db.session.commit()
+    flash("Member role updated.", "success")
+    return redirect(url_for("saas_workspace.workspace_home"))
+
+
+@saas_workspace.route("/workspace/members/<int:member_id>/remove", methods=["POST"])
+@_minimum_role("owner")
+def workspace_remove_member(account, workspace, membership, member_id):
+    target = WorkspaceMembership.query.filter_by(id=member_id, workspace_id=workspace.id).first_or_404()
+    if target.customer_id == workspace.owner_customer_id:
+        abort(400)
+    db.session.delete(target)
+    db.session.commit()
+    flash("Workspace membership removed.", "success")
+    return redirect(url_for("saas_workspace.workspace_home"))
+
+
+@saas_workspace.route("/workspace/crm/contacts", methods=["POST"])
+@_minimum_role()
+def crm_add_contact(account, workspace, membership):
+    name = request.form.get("name", "").strip()
+    stage = request.form.get("stage", "LEAD").strip().upper()
+    if not name or len(name) > 160 or stage not in {"LEAD", "QUALIFIED", "PROPOSAL", "CUSTOMER", "LOST"}:
+        flash("Enter a contact name and valid sales stage.", "error")
+    else:
+        db.session.add(CRMContact(workspace_id=workspace.id, name=name,
+            email=request.form.get("email", "").strip()[:180],
+            phone=request.form.get("phone", "").strip()[:50],
+            company=request.form.get("company", "").strip()[:160],
+            stage=stage, notes=request.form.get("notes", "").strip()[:1000]))
+        db.session.commit()
+        flash("CRM contact saved in this workspace.", "success")
+    return redirect(url_for("saas_workspace.workspace_home") + "#crm")
+
+
+@saas_workspace.route("/workspace/crm/tasks", methods=["POST"])
+@_minimum_role()
+def crm_add_task(account, workspace, membership):
+    title = request.form.get("title", "").strip()
+    if not title or len(title) > 180:
+        flash("Enter a task title (up to 180 characters).", "error")
+    else:
+        contact_id = request.form.get("contact_id", type=int)
+        contact = CRMContact.query.filter_by(id=contact_id, workspace_id=workspace.id).first() if contact_id else None
+        if contact_id and not contact:
+            abort(404)
+        from datetime import date
+        due = request.form.get("due_date", "").strip()
+        try:
+            due_date = date.fromisoformat(due) if due else None
+        except ValueError:
+            due_date = None
+        db.session.add(CRMTask(workspace_id=workspace.id, contact_id=contact.id if contact else None,
+            title=title, due_date=due_date))
+        db.session.commit()
+        flash("Follow-up task created.", "success")
+    return redirect(url_for("saas_workspace.workspace_home") + "#crm")
+
+
+@saas_workspace.route("/workspace/crm/tasks/<int:task_id>/toggle", methods=["POST"])
+@_minimum_role()
+def crm_toggle_task(account, workspace, membership, task_id):
+    task = CRMTask.query.filter_by(id=task_id, workspace_id=workspace.id).first_or_404()
+    task.completed = not task.completed
+    db.session.commit()
+    return redirect(url_for("saas_workspace.workspace_home") + "#crm")
+
+
+@saas_workspace.route("/workspace/desk/tickets", methods=["POST"])
+@_minimum_role()
+def desk_create_ticket(account, workspace, membership):
+    subject = request.form.get("subject", "").strip()
+    description = request.form.get("description", "").strip()
+    priority = request.form.get("priority", "NORMAL").upper()
+    if not subject or len(subject) > 180 or len(description) < 5 or len(description) > 5000 or priority not in {"LOW", "NORMAL", "HIGH", "URGENT"}:
+        flash("Enter a subject, a description (5–5,000 characters) and valid priority.", "error")
+    else:
+        db.session.add(DeskTicket(workspace_id=workspace.id, subject=subject,
+            description=description, priority=priority))
+        db.session.commit()
+        flash("Support ticket created.", "success")
+    return redirect(url_for("saas_workspace.workspace_home") + "#desk")
+
+
+@saas_workspace.route("/workspace/desk/tickets/<int:ticket_id>/status", methods=["POST"])
+@_minimum_role()
+def desk_update_ticket(account, workspace, membership, ticket_id):
+    ticket = DeskTicket.query.filter_by(id=ticket_id, workspace_id=workspace.id).first_or_404()
+    status = request.form.get("status", "").upper()
+    if status not in TICKET_STATUSES:
+        abort(400)
+    ticket.status = status
+    db.session.commit()
+    return redirect(url_for("saas_workspace.workspace_home") + "#desk")
+
+
+@saas_workspace.route("/workspace/cloud/upload", methods=["POST"])
+@_minimum_role()
+def cloud_upload(account, workspace, membership):
+    upload = request.files.get("document")
+    if not upload or not upload.filename:
+        flash("Choose a document to upload.", "error")
+        return redirect(url_for("saas_workspace.workspace_home") + "#cloud")
+    data = upload.stream.read(5 * 1024 * 1024 + 1)
+    if len(data) > 5 * 1024 * 1024:
+        flash("Documents are limited to 5 MB each.", "error")
+    elif not data:
+        flash("The selected document is empty.", "error")
+    else:
+        from werkzeug.utils import secure_filename
+        filename = secure_filename(upload.filename)[:180] or "document"
+        mimetype = (upload.mimetype or "application/octet-stream")[:120]
+        db.session.add(WorkspaceDocument(workspace_id=workspace.id, uploaded_by=account.id,
+            filename=filename, mimetype=mimetype, size_bytes=len(data), file_data=data))
+        db.session.commit()
+        flash("Document stored privately in your Vanman workspace.", "success")
+    return redirect(url_for("saas_workspace.workspace_home") + "#cloud")
+
+
+@saas_workspace.route("/workspace/cloud/documents/<int:document_id>")
+@_minimum_role()
+def cloud_download(account, workspace, membership, document_id):
+    document = WorkspaceDocument.query.filter_by(id=document_id, workspace_id=workspace.id).first_or_404()
+    response = send_file(io.BytesIO(document.file_data), mimetype=document.mimetype,
+        as_attachment=True, download_name=document.filename, max_age=0)
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@saas_workspace.route("/workspace/analytics")
+@_minimum_role()
+def workspace_analytics(account, workspace, membership):
+    from datetime import timedelta
+    start = utcnow() - timedelta(days=30)
+    stages = dict(db.session.query(CRMContact.stage, func.count(CRMContact.id))
+        .filter(CRMContact.workspace_id == workspace.id).group_by(CRMContact.stage).all())
+    tickets = dict(db.session.query(DeskTicket.status, func.count(DeskTicket.id))
+        .filter(DeskTicket.workspace_id == workspace.id).group_by(DeskTicket.status).all())
+    recent_contacts = CRMContact.query.filter_by(workspace_id=workspace.id).filter(CRMContact.created_at >= start).count()
+    recent_tickets = DeskTicket.query.filter_by(workspace_id=workspace.id).filter(DeskTicket.created_at >= start).count()
+    return render_template("saas_analytics.html", workspace=workspace, stages=stages,
+        tickets=tickets, recent_contacts=recent_contacts, recent_tickets=recent_tickets,
+        total_contacts=CRMContact.query.filter_by(workspace_id=workspace.id).count(),
+        total_tasks=CRMTask.query.filter_by(workspace_id=workspace.id).count(),
+        total_documents=WorkspaceDocument.query.filter_by(workspace_id=workspace.id).count())
+
+
+@saas_workspace.route("/workspace/developer/keys", methods=["POST"])
+@_minimum_role("admin")
+def developer_create_key(account, workspace, membership):
+    label = request.form.get("label", "").strip()
+    if not label or len(label) > 120:
+        flash("Enter a key label up to 120 characters.", "error")
+    else:
+        raw = "vmw_live_" + secrets.token_urlsafe(32)
+        item = WorkspaceAPIKey(workspace_id=workspace.id, label=label,
+            prefix=raw[:18], key_hash=hashlib.sha256(raw.encode()).hexdigest())
+        db.session.add(item)
+        db.session.commit()
+        flash("Copy your API key now; it is displayed only once: " + raw, "success")
+    return redirect(url_for("saas_workspace.workspace_home") + "#developer")
+
+
+@saas_workspace.route("/workspace/developer/keys/<int:key_id>/revoke", methods=["POST"])
+@_minimum_role("admin")
+def developer_revoke_key(account, workspace, membership, key_id):
+    key = WorkspaceAPIKey.query.filter_by(id=key_id, workspace_id=workspace.id).first_or_404()
+    key.active = False
+    db.session.commit()
+    flash("API key revoked.", "success")
+    return redirect(url_for("saas_workspace.workspace_home") + "#developer")
+
+
+def _api_workspace():
+    auth = request.headers.get("Authorization", "")
+    raw = auth[7:] if auth.startswith("Bearer ") else ""
+    if not raw:
+        return None, None
+    digest = hashlib.sha256(raw.encode()).hexdigest()
+    key = WorkspaceAPIKey.query.filter_by(key_hash=digest, active=True).first()
+    if not key:
+        return None, None
+    key.last_used_at = utcnow()
+    db.session.add(WorkspaceAPIUsage(workspace_id=key.workspace_id, api_key_id=key.id, endpoint=request.path[:120]))
+    db.session.commit()
+    return Workspace.query.filter_by(id=key.workspace_id).first(), key
+
+
+@saas_workspace.route("/api/v1/workspace/summary")
+def workspace_api_summary():
+    workspace, key = _api_workspace()
+    if not workspace:
+        return jsonify({"error": "A valid workspace bearer token is required"}), 401
+    return jsonify({
+        "workspace": workspace.name,
+        "crm_contacts": CRMContact.query.filter_by(workspace_id=workspace.id).count(),
+        "open_tickets": DeskTicket.query.filter_by(workspace_id=workspace.id).filter(
+            DeskTicket.status.in_(("OPEN", "IN_PROGRESS", "WAITING"))).count(),
+        "incomplete_tasks": CRMTask.query.filter_by(workspace_id=workspace.id, completed=False).count(),
+        "documents": WorkspaceDocument.query.filter_by(workspace_id=workspace.id).count()
+    })
+
+
+@saas_workspace.route("/api/v1/workspace/contacts")
+def workspace_api_contacts():
+    workspace, key = _api_workspace()
+    if not workspace:
+        return jsonify({"error": "A valid workspace bearer token is required"}), 401
+    contacts = CRMContact.query.filter_by(workspace_id=workspace.id).order_by(CRMContact.created_at.desc()).limit(100).all()
+    return jsonify({"contacts": [{"id": c.id, "name": c.name, "company": c.company,
+        "email": c.email, "stage": c.stage, "created_at": c.created_at.isoformat()} for c in contacts]})
