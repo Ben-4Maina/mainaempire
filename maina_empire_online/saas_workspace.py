@@ -293,6 +293,37 @@ def crm_add_contact(account, workspace, membership):
     return redirect(url_for("saas_workspace.workspace_home") + "#crm")
 
 
+@saas_workspace.route("/workspace/crm/contacts/<int:contact_id>", methods=["POST"])
+@_minimum_role()
+def crm_update_contact(account, workspace, membership, contact_id):
+    contact = CRMContact.query.filter_by(id=contact_id, workspace_id=workspace.id).first_or_404()
+    name = request.form.get("name", "").strip()
+    stage = request.form.get("stage", "LEAD").strip().upper()
+    if not name or len(name) > 160 or stage not in {"LEAD", "QUALIFIED", "PROPOSAL", "CUSTOMER", "LOST"}:
+        abort(400)
+    contact.name = name
+    contact.company = request.form.get("company", "").strip()[:160]
+    contact.email = request.form.get("email", "").strip()[:180]
+    contact.phone = request.form.get("phone", "").strip()[:50]
+    contact.notes = request.form.get("notes", "").strip()[:1000]
+    contact.stage = stage
+    db.session.commit()
+    flash("CRM contact updated.", "success")
+    return redirect(url_for("saas_workspace.workspace_home") + "#crm")
+
+
+@saas_workspace.route("/workspace/crm/contacts/<int:contact_id>/delete", methods=["POST"])
+@_minimum_role("admin")
+def crm_delete_contact(account, workspace, membership, contact_id):
+    contact = CRMContact.query.filter_by(id=contact_id, workspace_id=workspace.id).first_or_404()
+    CRMTask.query.filter_by(workspace_id=workspace.id, contact_id=contact.id).update(
+        {"contact_id": None}, synchronize_session=False)
+    db.session.delete(contact)
+    db.session.commit()
+    flash("Contact deleted; its follow-up tasks were retained without the contact link.", "success")
+    return redirect(url_for("saas_workspace.workspace_home") + "#crm")
+
+
 @saas_workspace.route("/workspace/crm/tasks", methods=["POST"])
 @_minimum_role()
 def crm_add_task(account, workspace, membership):
@@ -323,6 +354,16 @@ def crm_toggle_task(account, workspace, membership, task_id):
     task = CRMTask.query.filter_by(id=task_id, workspace_id=workspace.id).first_or_404()
     task.completed = not task.completed
     db.session.commit()
+    return redirect(url_for("saas_workspace.workspace_home") + "#crm")
+
+
+@saas_workspace.route("/workspace/crm/tasks/<int:task_id>/delete", methods=["POST"])
+@_minimum_role()
+def crm_delete_task(account, workspace, membership, task_id):
+    task = CRMTask.query.filter_by(id=task_id, workspace_id=workspace.id).first_or_404()
+    db.session.delete(task)
+    db.session.commit()
+    flash("Follow-up task deleted.", "success")
     return redirect(url_for("saas_workspace.workspace_home") + "#crm")
 
 
@@ -405,6 +446,20 @@ def cloud_download(account, workspace, membership, document_id):
     return response
 
 
+@saas_workspace.route("/workspace/cloud/documents/<int:document_id>/delete", methods=["POST"])
+@_minimum_role()
+def cloud_delete(account, workspace, membership, document_id):
+    document = WorkspaceDocument.query.filter_by(
+        id=document_id, workspace_id=workspace.id
+    ).first_or_404()
+    if membership.role not in ("owner", "admin") and document.uploaded_by != account.id:
+        abort(403)
+    db.session.delete(document)
+    db.session.commit()
+    flash("Document deleted from this workspace.", "success")
+    return redirect(url_for("saas_workspace.workspace_home") + "#cloud")
+
+
 @saas_workspace.route("/workspace/analytics")
 @_minimum_role("viewer")
 def workspace_analytics(account, workspace, membership):
@@ -416,10 +471,18 @@ def workspace_analytics(account, workspace, membership):
         .filter(DeskTicket.workspace_id == workspace.id).group_by(DeskTicket.status).all())
     recent_contacts = CRMContact.query.filter_by(workspace_id=workspace.id).filter(CRMContact.created_at >= start).count()
     recent_tickets = DeskTicket.query.filter_by(workspace_id=workspace.id).filter(DeskTicket.created_at >= start).count()
+    total_tasks = CRMTask.query.filter_by(workspace_id=workspace.id).count()
+    completed_tasks = CRMTask.query.filter_by(workspace_id=workspace.id, completed=True).count()
+    open_tasks = total_tasks - completed_tasks
+    storage_bytes = db.session.query(func.coalesce(func.sum(WorkspaceDocument.size_bytes), 0)).filter(
+        WorkspaceDocument.workspace_id == workspace.id).scalar()
+    priorities = dict(db.session.query(DeskTicket.priority, func.count(DeskTicket.id))
+        .filter(DeskTicket.workspace_id == workspace.id).group_by(DeskTicket.priority).all())
     return render_template("saas_analytics.html", workspace=workspace, stages=stages,
-        tickets=tickets, recent_contacts=recent_contacts, recent_tickets=recent_tickets,
+        tickets=tickets, priorities=priorities, recent_contacts=recent_contacts, recent_tickets=recent_tickets,
         total_contacts=CRMContact.query.filter_by(workspace_id=workspace.id).count(),
-        total_tasks=CRMTask.query.filter_by(workspace_id=workspace.id).count(),
+        total_tasks=total_tasks, completed_tasks=completed_tasks, open_tasks=open_tasks,
+        storage_bytes=int(storage_bytes or 0),
         total_documents=WorkspaceDocument.query.filter_by(workspace_id=workspace.id).count())
 
 
@@ -519,3 +582,72 @@ def workspace_api_contacts():
     contacts = CRMContact.query.filter_by(workspace_id=workspace.id).order_by(CRMContact.created_at.desc()).limit(100).all()
     return jsonify({"contacts": [{"id": c.id, "name": c.name, "company": c.company,
         "email": c.email, "stage": c.stage, "created_at": c.created_at.isoformat()} for c in contacts]})
+
+
+@saas_workspace.route("/api/v1/workspace/contacts", methods=["POST"])
+@limiter.limit("30 per minute")
+def workspace_api_create_contact():
+    workspace, key = _api_workspace()
+    if not workspace:
+        return jsonify({"error": "A valid workspace bearer token is required"}), 401
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"error": "A JSON object is required"}), 400
+    name = str(payload.get("name", "")).strip()
+    stage = str(payload.get("stage", "LEAD")).strip().upper()
+    if not name or len(name) > 160:
+        return jsonify({"error": "name is required and must be at most 160 characters"}), 400
+    if stage not in {"LEAD", "QUALIFIED", "PROPOSAL", "CUSTOMER", "LOST"}:
+        return jsonify({"error": "stage is not supported"}), 400
+    contact = CRMContact(
+        workspace_id=workspace.id, name=name,
+        company=str(payload.get("company", "")).strip()[:160],
+        email=str(payload.get("email", "")).strip()[:180],
+        phone=str(payload.get("phone", "")).strip()[:50],
+        notes=str(payload.get("notes", "")).strip()[:1000],
+        stage=stage,
+    )
+    db.session.add(contact)
+    db.session.commit()
+    return jsonify({"contact": {
+        "id": contact.id, "name": contact.name, "company": contact.company,
+        "email": contact.email, "stage": contact.stage,
+        "created_at": contact.created_at.isoformat(),
+    }}), 201
+
+
+@saas_workspace.route("/api/v1/workspace/tickets/<int:ticket_id>", methods=["PATCH"])
+@limiter.limit("30 per minute")
+def workspace_api_update_ticket(ticket_id):
+    workspace, key = _api_workspace()
+    if not workspace:
+        return jsonify({"error": "A valid workspace bearer token is required"}), 401
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"error": "A JSON object is required"}), 400
+    status = str(payload.get("status", "")).strip().upper()
+    if status not in TICKET_STATUSES:
+        return jsonify({"error": "status must be OPEN, IN_PROGRESS, WAITING, RESOLVED or CLOSED"}), 400
+    ticket = DeskTicket.query.filter_by(id=ticket_id, workspace_id=workspace.id).first()
+    if ticket is None:
+        return jsonify({"error": "Ticket not found in this workspace"}), 404
+    ticket.status = status
+    ticket.updated_at = utcnow()
+    db.session.commit()
+    return jsonify({"ticket": {"id": ticket.id, "status": ticket.status,
+        "updated_at": ticket.updated_at.isoformat()}})
+
+
+@saas_workspace.route("/api/v1/workspace/tickets")
+@limiter.limit("60 per minute")
+def workspace_api_tickets():
+    workspace, key = _api_workspace()
+    if not workspace:
+        return jsonify({"error": "A valid workspace bearer token is required"}), 401
+    tickets = DeskTicket.query.filter_by(workspace_id=workspace.id).order_by(
+        DeskTicket.updated_at.desc()).limit(100).all()
+    return jsonify({"tickets": [{
+        "id": ticket.id, "subject": ticket.subject, "priority": ticket.priority,
+        "status": ticket.status, "created_at": ticket.created_at.isoformat(),
+        "updated_at": ticket.updated_at.isoformat(),
+    } for ticket in tickets]})

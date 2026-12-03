@@ -22,7 +22,7 @@ Copy the existing web service's required shared settings into the worker using R
 - `DATABASE_URL`: the same PostgreSQL connection string used by the web service
 - `SECRET_KEY`: the same application secret used by the web service
 - `GEMINI_API_KEY`: a valid Google Gemini API key
-- `GEMINI_MODEL`: a model identifier enabled for that key/project
+- `GEMINI_MODEL`: a model identifier enabled for that key/project (if omitted, the worker reads `AI_MODEL` as the Gemini model name)
 
 Never commit or paste secret values into GitHub issues, PRs, source files, or ordinary chat. Set them directly in Render.
 
@@ -30,7 +30,7 @@ Optional:
 
 - `VANMAN_DELIVERY_POLL_SECONDS=10`: polling interval, clamped to 3–60 seconds.
 
-The worker prefers Gemini's native `generateContent` API when `GEMINI_API_KEY` is present. It retains the explicit OpenAI-compatible `AI_API_BASE_URL`, `AI_API_KEY`, and `AI_MODEL` fallback only when Gemini credentials are absent.
+The worker uses Google's native Gemini `generateContent` API only. It will not silently switch to another AI provider. `GEMINI_API_KEY` is required; `GEMINI_MODEL` is preferred, with `AI_MODEL` accepted as a compatibility alias for the Gemini model identifier.
 
 ## Safe rollout
 

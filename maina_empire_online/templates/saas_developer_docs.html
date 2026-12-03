@@ -31,16 +31,29 @@ table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:.7rem;bo
 <tr><th>Method</th><th>Endpoint</th><th>Description</th></tr>
 <tr><td>GET</td><td><code>/api/v1/workspace/summary</code></td><td>Workspace name and CRM, ticket, task and document counts</td></tr>
 <tr><td>GET</td><td><code>/api/v1/workspace/contacts</code></td><td>Up to 100 most recently created CRM contacts</td></tr>
+<tr><td>GET</td><td><code>/api/v1/workspace/tickets</code></td><td>Up to 100 most recently updated support tickets</td></tr>
+<tr><td>POST</td><td><code>/api/v1/workspace/contacts</code></td><td>Create a CRM contact in the API key's workspace; JSON fields: name (required), company, email, phone, notes, stage</td></tr>
+<tr><td>PATCH</td><td><code>/api/v1/workspace/tickets/&lt;ticket_id&gt;</code></td><td>Update a ticket status in the API key's workspace; JSON field: status</td></tr>
 </table>
 </div>
 <div class="panel">
 <h2>Example request</h2>
 <pre>curl -H "Authorization: Bearer YOUR_WORKSPACE_API_KEY" \
   "{{ request.url_root }}api/v1/workspace/summary"</pre>
+<p>Create a CRM contact:</p>
+<pre>curl -X POST -H "Authorization: Bearer YOUR_WORKSPACE_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Example Contact","stage":"LEAD"}' \
+  "{{ request.url_root }}api/v1/workspace/contacts"</pre>
+<p>Update a ticket status:</p>
+<pre>curl -X PATCH -H "Authorization: Bearer YOUR_WORKSPACE_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"status":"IN_PROGRESS"}' \
+  "{{ request.url_root }}api/v1/workspace/tickets/123"</pre>
 </div>
 <div class="panel">
 <h2>Rate limits and errors</h2>
-<p>Current baseline limit: 60 requests per minute per client IP. HTTP 401 means the key is missing, invalid or revoked. HTTP 429 means the rate limit has been exceeded. Retry after a short delay and do not repeatedly retry invalid credentials.</p>
+<p>Read endpoints are limited to 60 requests per minute per client IP; write endpoints are limited to 30 requests per minute per client IP. HTTP 401 means the key is missing, invalid or revoked. HTTP 429 means the rate limit has been exceeded. Retry after a short delay and do not repeatedly retry invalid credentials.</p>
 </div>
 <div class="panel">
 <h2>Data handling</h2>
