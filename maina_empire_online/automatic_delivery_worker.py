@@ -167,20 +167,19 @@ def _request_openai_compatible(prompt, base, key, model):
 
 
 def _request_ai(prompt):
-    # Prefer native Gemini when GEMINI_API_KEY is configured. The API key is
-    # sent only to Google's HTTPS endpoint and is never written to logs.
+    """Use Google's native Gemini API only; Vanman does not silently switch providers."""
     gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if gemini_key:
-        model = os.environ.get("GEMINI_MODEL", "").strip()
-        return _request_gemini(prompt, gemini_key, model)
-
-    # Retain support for an explicitly configured OpenAI-compatible provider.
-    base = os.environ.get("AI_API_BASE_URL", "").strip().rstrip("/")
-    key = os.environ.get("AI_API_KEY", "").strip()
-    model = os.environ.get("AI_MODEL", "").strip()
-    if not base or not key or not model:
-        raise RuntimeError("AI_NOT_CONFIGURED")
-    return _request_openai_compatible(prompt, base, key, model)
+    model = (
+        os.environ.get("GEMINI_MODEL", "").strip()
+        or os.environ.get("AI_MODEL", "").strip()
+    )
+    if not gemini_key:
+        raise RuntimeError("GEMINI_API_KEY_NOT_CONFIGURED")
+    if model.startswith("models/"):
+        model = model[len("models/"):]
+    if not model:
+        raise RuntimeError("GEMINI_MODEL_NOT_CONFIGURED")
+    return _request_gemini(prompt, gemini_key, model)
 
 
 def _notify_failure(job, item, message):
@@ -271,11 +270,11 @@ def process_one_job():
         db.session.rollback()
         job = db.session.get(AutomaticDeliveryJob, job.id)
         item = db.session.get(ServiceRequest, job.request_id)
-        safe_codes = ("AI_NOT_CONFIGURED", "GEMINI_MODEL_NOT_CONFIGURED", "AI_EMPTY_RESPONSE", "AI_OUTPUT_TOO_SHORT")
+        safe_codes = ("GEMINI_API_KEY_NOT_CONFIGURED", "GEMINI_MODEL_NOT_CONFIGURED", "AI_EMPTY_RESPONSE", "AI_OUTPUT_TOO_SHORT")
         code = str(exc) if str(exc) in safe_codes else type(exc).__name__
         job.error_code = code[:80]
         job.error_message = "Automatic generation failed. Sensitive provider details were not stored."
-        _schedule_retry_or_fail(job, item, code not in ("AI_NOT_CONFIGURED", "GEMINI_MODEL_NOT_CONFIGURED"))
+        _schedule_retry_or_fail(job, item, code not in ("GEMINI_API_KEY_NOT_CONFIGURED", "GEMINI_MODEL_NOT_CONFIGURED"))
     return True
 
 
