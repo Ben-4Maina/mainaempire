@@ -1115,9 +1115,22 @@ def customer_portal():
     completed_requests = ServiceRequest.query.filter_by(customer_id=account.id, status="COMPLETED").count()
     unread_notifications = CustomerNotification.query.filter_by(
         customer_id=account.id, is_read=False).count()
+    customer_quotes = ServiceQuote.query.join(ServiceRequest).filter(
+        ServiceRequest.customer_id == account.id).all()
+    paid_quotes = [quote for quote in customer_quotes if quote.status == "PAID"]
+    unpaid_quotes = [quote for quote in customer_quotes if quote.status == "UNPAID"]
+    paid_total = sum((quote.amount_kes for quote in paid_quotes), Decimal("0"))
+    outstanding_total = sum((quote.amount_kes for quote in unpaid_quotes), Decimal("0"))
+    unread_chat_messages = CustomerChatMessage.query.filter(
+        CustomerChatMessage.customer_id == account.id,
+        CustomerChatMessage.sender_type.in_(("ADMIN", "AUTO")),
+        CustomerChatMessage.is_read.is_(False)).count()
     return render_template("customer_portal.html", customer=account, requests=requests,
         divisions=divisions, open_requests=open_requests,
         completed_requests=completed_requests, unread_notifications=unread_notifications,
+        paid_quote_count=len(paid_quotes), paid_total=paid_total,
+        unpaid_quote_count=len(unpaid_quotes), outstanding_total=outstanding_total,
+        unread_chat_messages=unread_chat_messages,
         manual_payment_number=os.environ.get("VANMAN_MANUAL_MPESA_NUMBER", "").strip())
 
 
@@ -2036,7 +2049,27 @@ def owner_control_centre():
         "orders": Order.query.filter_by(pillar=division).count(),
         "requests": ServiceRequest.query.filter_by(division=division).count(),
         "verified_orders": Order.query.filter_by(pillar=division, payment_status="VERIFIED").count(),
+        "verified_service_revenue": db.session.query(func.coalesce(func.sum(ServiceQuote.amount_kes), 0))
+            .join(ServiceRequest, ServiceQuote.request_id == ServiceRequest.id)
+            .filter(ServiceRequest.division == division, ServiceQuote.status == "PAID").scalar() or Decimal("0"),
     } for division in divisions_list]
+    # Customer portal and fulfilment metrics come from their own operational records.
+    # Only quotes explicitly marked PAID count as customer-service receipts.
+    customer_accounts_total = CustomerAccount.query.count()
+    customer_accounts_active = CustomerAccount.query.filter_by(active=True).count()
+    open_service_requests = ServiceRequest.query.filter(
+        ServiceRequest.status.notin_(("COMPLETED", "DECLINED"))).count()
+    completed_service_requests = ServiceRequest.query.filter_by(status="COMPLETED").count()
+    paid_service_quotes = ServiceQuote.query.filter_by(status="PAID").all()
+    unpaid_service_quotes = ServiceQuote.query.filter_by(status="UNPAID").all()
+    paid_service_revenue = sum((q.amount_kes for q in paid_service_quotes), Decimal("0"))
+    outstanding_service_quotes = sum((q.amount_kes for q in unpaid_service_quotes), Decimal("0"))
+    pending_manual_payment_reviews = ManualMpesaSubmission.query.filter_by(status="PENDING").count()
+    active_deliveries = ServiceDelivery.query.filter(
+        ServiceDelivery.status.in_(("QUEUED", "IN_PROGRESS"))).count()
+    failed_automatic_jobs = AutomaticDeliveryJob.query.filter_by(status="FAILED").count()
+    unread_customer_messages = CustomerChatMessage.query.filter_by(
+        sender_type="CUSTOMER", is_read=False).count()
     provider_names = ["AI_API_BASE_URL", "AI_API_KEY", "AI_MODEL", "GMAIL_OAUTH_CLIENT_JSON",
                       "GMAIL_OAUTH_REDIRECT_URI", "GMAIL_TOKEN_ENCRYPTION_KEY", "MPESA_CONSUMER_KEY",
                       "MPESA_CONSUMER_SECRET", "MPESA_SHORTCODE", "MPESA_PASSKEY", "MPESA_ENV"]
@@ -2060,6 +2093,12 @@ def owner_control_centre():
         total_prospects=SalesProspect.query.count(), total_drafts=SalesEmailDraft.query.count(),
         total_email_events=EmailEvent.query.count(), total_suppressions=EmailSuppression.query.count(),
         gmail_connections=GmailConnection.query.count(), active_users=User.query.filter_by(active=True).count(),
+        customer_accounts_total=customer_accounts_total, customer_accounts_active=customer_accounts_active,
+        open_service_requests=open_service_requests, completed_service_requests=completed_service_requests,
+        paid_service_quote_count=len(paid_service_quotes), paid_service_revenue=paid_service_revenue,
+        unpaid_service_quote_count=len(unpaid_service_quotes), outstanding_service_quotes=outstanding_service_quotes,
+        pending_manual_payment_reviews=pending_manual_payment_reviews, active_deliveries=active_deliveries,
+        failed_automatic_jobs=failed_automatic_jobs, unread_customer_messages=unread_customer_messages,
     )
 
 
