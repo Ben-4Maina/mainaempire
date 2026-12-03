@@ -1698,6 +1698,38 @@ def integration_status():
     return response
 
 
+@app.route("/admin/monitoring")
+@admin_required
+def admin_monitoring():
+    """Administrator-only operational overview using live database and integration checks."""
+    integrations = integration_status().get_json() or {}
+    delivery_statuses = ("QUEUED", "PROCESSING", "RETRY", "GENERATED", "FAILED", "BLOCKED")
+    delivery_counts = {
+        status: AutomaticDeliveryJob.query.filter_by(status=status).count()
+        for status in delivery_statuses
+    }
+    recent_jobs = AutomaticDeliveryJob.query.order_by(
+        AutomaticDeliveryJob.created_at.desc()
+    ).limit(12).all()
+    recent_audit = AuditLog.query.order_by(
+        AuditLog.created_at.desc()
+    ).limit(15).all()
+    return render_template(
+        "admin_monitoring.html",
+        integrations=integrations,
+        delivery_counts=delivery_counts,
+        recent_jobs=recent_jobs,
+        recent_audit=recent_audit,
+        customer_count=CustomerAccount.query.count(),
+        request_count=ServiceRequest.query.count(),
+        pending_requests=ServiceRequest.query.filter(
+            ServiceRequest.status.in_(("RECEIVED", "IN_REVIEW", "ACCEPTED", "IN_PROGRESS"))
+        ).count(),
+        automatic_delivery_enabled=os.environ.get("VANMAN_AUTOMATIC_DELIVERY_ENABLED", "").strip() == "1",
+        inline_worker_enabled=os.environ.get("VANMAN_INLINE_DELIVERY_WORKER", "").strip() == "1",
+    )
+
+
 def _mpesa_config():
     env = os.environ.get('MPESA_ENV', 'sandbox').strip().lower()
     if env not in ('sandbox', 'production'): raise ValueError('MPESA_ENV must be sandbox or production.')

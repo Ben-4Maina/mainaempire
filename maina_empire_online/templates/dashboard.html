@@ -26,6 +26,7 @@
 <div class="eyebrow">WORKSPACE SHORTCUTS</div>
 <section class="admin-quick" aria-label="Quick actions">
 {% if current_user.role == 'admin' %}
+<a href="{{ url_for('admin_monitoring') }}"><span>◉</span>System monitoring</a>
 <a href="{{ url_for('service_requests') }}"><span>☷</span>Service requests</a>
 <a href="{{ url_for('customers') }}"><span>♙</span>Customers</a>
 <a href="{{ url_for('operations_dashboard') }}"><span>▥</span>Operations reports</a>

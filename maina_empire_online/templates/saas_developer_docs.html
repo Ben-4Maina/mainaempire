@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vanman Connect API Documentation</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<style>
+.docs{max-width:980px;margin:2rem auto;padding:1rem;color:var(--text,#172033)}
+.panel{border:1px solid var(--border,#dce3ea);border-radius:14px;padding:1.1rem;margin:1rem 0;background:var(--card-bg,#fff)}
+pre,code{white-space:pre-wrap;overflow-wrap:anywhere}
+pre{padding:1rem;border-radius:10px;background:#101827;color:#e5edff}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:.7rem;border-bottom:1px solid var(--border,#dce3ea)}
+</style>
+</head>
+<body>
+<main class="docs">
+<a href="{{ url_for('saas_workspace.workspace_home') }}">← Back to workspace</a>
+<p class="eyebrow">VANMAN CONNECT & DEVELOPER</p>
+<h1>Workspace API documentation</h1>
+<p>These endpoints expose data only from the workspace associated with the supplied active API key.</p>
+<div class="panel">
+<h2>Authentication</h2>
+<p>Generate a key in Workspace → Connect & Developer. Copy it when created; the complete key is displayed only once. Keep it in a server-side secret store and never expose it in browser JavaScript or public repositories.</p>
+<pre>Authorization: Bearer YOUR_WORKSPACE_API_KEY</pre>
+<p>Requests without a valid active key receive HTTP 401. Revoking a key immediately prevents further requests using it.</p>
+</div>
+<div class="panel">
+<h2>Available endpoints</h2>
+<table>
+<tr><th>Method</th><th>Endpoint</th><th>Description</th></tr>
+<tr><td>GET</td><td><code>/api/v1/workspace/summary</code></td><td>Workspace name and CRM, ticket, task and document counts</td></tr>
+<tr><td>GET</td><td><code>/api/v1/workspace/contacts</code></td><td>Up to 100 most recently created CRM contacts</td></tr>
+</table>
+</div>
+<div class="panel">
+<h2>Example request</h2>
+<pre>curl -H "Authorization: Bearer YOUR_WORKSPACE_API_KEY" \
+  "{{ request.url_root }}api/v1/workspace/summary"</pre>
+</div>
+<div class="panel">
+<h2>Rate limits and errors</h2>
+<p>Current baseline limit: 60 requests per minute per client IP. HTTP 401 means the key is missing, invalid or revoked. HTTP 429 means the rate limit has been exceeded. Retry after a short delay and do not repeatedly retry invalid credentials.</p>
+</div>
+<div class="panel">
+<h2>Data handling</h2>
+<p>Responses are scoped to the workspace attached to the API key. Do not share API keys between organisations. Use HTTPS, store keys in a secure backend secret manager and revoke any key that may have been exposed.</p>
+</div>
+</main>
+</body>
+</html>

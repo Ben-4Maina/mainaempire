@@ -49,7 +49,7 @@ def register(client, email="customer@example.com", name="Test Customer"):
 def test_customer_can_register_and_open_portal(client):
     response = register(client)
     assert response.status_code == 200
-    assert b"Welcome, Test Customer" in response.data
+    assert b"Good to see you, Test Customer." in response.data
     with app.app_context():
         account = CustomerAccount.query.filter_by(email="customer@example.com").one()
         assert account.password_hash != "StrongTestPassword123!"
@@ -169,7 +169,7 @@ def test_customer_registration_preserves_admin_session(client):
     # Registering a customer must not sign out the existing administrator.
     admin_page = client.get("/admin", follow_redirects=True)
     assert admin_page.status_code == 200
-    assert b"Good operations start with visibility." in admin_page.data
+    assert b"Your business, in one clear view." in admin_page.data
 
     # Registration does not clear or replace the administrator's Flask-Login session.
     # Signed-in staff are now intentionally redirected from the public homepage
@@ -531,7 +531,7 @@ def test_signed_in_customer_visiting_public_homepage_sees_customer_workspace(cli
     assert response.headers["Location"].endswith("/portal")
     page = client.get("/portal")
     assert page.status_code == 200
-    assert b"VANMAN CUSTOMER WORKSPACE" in page.data
+    assert b"CUSTOMER PORTAL" in page.data
     assert b"All requests" in page.data
     assert b"Request a service" in page.data
 
@@ -576,7 +576,7 @@ def test_remember_me_keeps_customer_signed_in_across_browser_client(client):
     returning_client.set_cookie(app.config["SESSION_COOKIE_NAME"], cookie.value)
     dashboard = returning_client.get("/portal")
     assert dashboard.status_code == 200
-    assert b"Welcome, Test Customer" in dashboard.data
+    assert b"Good to see you, Test Customer." in dashboard.data
 
 
 def test_customer_can_change_password_and_must_sign_in_again(client):

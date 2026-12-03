@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}System monitoring · Vanman{% endblock %}
+{% block heading %}System monitoring{% endblock %}
+{% block content %}
+<style>
+.monitor{max-width:1250px;margin:0 auto}.monitor-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:1rem;margin:1rem 0}.monitor-card{background:var(--card-bg,#fff);border:1px solid var(--border,#dce3ea);border-radius:14px;padding:1rem}.monitor-card strong{display:block;font-size:1.65rem;margin:.35rem 0}.monitor-panel{background:var(--card-bg,#fff);border:1px solid var(--border,#dce3ea);border-radius:14px;padding:1rem;margin:1rem 0;overflow-x:auto}.monitor table{width:100%;border-collapse:collapse}.monitor td,.monitor th{text-align:left;padding:.7rem;border-bottom:1px solid var(--border,#dce3ea);vertical-align:top}.monitor .muted{color:var(--muted,#667085);font-size:.88rem}.monitor .status{font-weight:700}
+</style>
+<main class="monitor">
+<p class="muted">Live application and database-backed operational checks. This page never displays API keys, OAuth secrets or payment credentials.</p>
+<div class="monitor-grid">
+<div class="monitor-card"><span class="muted">Customers</span><strong>{{ customer_count }}</strong><span class="muted">Registered customer accounts</span></div>
+<div class="monitor-card"><span class="muted">Service requests</span><strong>{{ request_count }}</strong><span class="muted">All recorded requests</span></div>
+<div class="monitor-card"><span class="muted">Requests in progress</span><strong>{{ pending_requests }}</strong><span class="muted">Received through in-progress</span></div>
+<div class="monitor-card"><span class="muted">Queued deliveries</span><strong>{{ delivery_counts.get('QUEUED',0) }}</strong><span class="muted">Waiting for worker processing</span></div>
+</div>
+<section class="monitor-panel">
+<h2>Integration readiness</h2>
+<table><thead><tr><th>Integration</th><th>Status</th><th>Details</th></tr></thead><tbody>
+<tr><td>Database</td><td class="status">{{ 'Ready' if integrations.get('database',{}).get('ready') else 'Not ready' }}</td><td class="muted">Connectivity check using SELECT 1</td></tr>
+<tr><td>Gemini AI</td><td class="status">{{ 'Configured' if integrations.get('gemini_ai',{}).get('configured') else 'Not configured' }}</td><td class="muted">{{ integrations.get('gemini_ai',{}).get('provider','Unknown') }} · Model configured: {{ integrations.get('gemini_ai',{}).get('model_configured',false) }}</td></tr>
+<tr><td>Gmail</td><td class="status">{{ 'Configured' if integrations.get('gmail',{}).get('configured') else 'Needs setup' }}</td><td class="muted">OAuth client, encryption key and HTTPS redirect checks</td></tr>
+<tr><td>M-Pesa</td><td class="status">{{ 'Configured' if integrations.get('mpesa',{}).get('configured') else 'Needs setup' }}</td><td class="muted">Environment: {{ integrations.get('mpesa',{}).get('environment','unknown') }} · This does not prove a real payment has succeeded</td></tr>
+</tbody></table>
+</section>
+<section class="monitor-panel">
+<h2>Automatic delivery queue</h2><p class="muted">Automatic queue enabled: <strong>{{ 'Yes' if automatic_delivery_enabled else 'No' }}</strong> · Inline worker enabled: <strong>{{ 'Yes' if inline_worker_enabled else 'No' }}</strong></p>
+<table><thead><tr><th>Status</th><th>Jobs</th></tr></thead><tbody>
+{% for status,count in delivery_counts.items() %}<tr><td>{{ status }}</td><td>{{ count }}</td></tr>{% endfor %}
+</tbody></table>
+<p class="muted">Queue counts show database state only. A QUEUED job is not proof that a background worker is running or that a customer deliverable was successfully generated.</p>
+</section>
+<section class="monitor-panel">
+<h2>Recent delivery jobs</h2>
+<table><thead><tr><th>Job</th><th>Request</th><th>Status</th><th>Attempts</th><th>Last error</th><th>Updated</th></tr></thead><tbody>
+{% for job in recent_jobs %}<tr><td>#{{ job.id }}</td><td>{{ job.request_id }}</td><td>{{ job.status }}</td><td>{{ job.attempts }}/{{ job.max_attempts }}</td><td>{{ job.error_message or '—' }}</td><td>{{ job.updated_at.strftime('%d %b %Y %H:%M') if job.updated_at else '—' }}</td></tr>{% else %}<tr><td colspan="6">No automatic delivery jobs recorded.</td></tr>{% endfor %}
+</tbody></table>
+</section>
+<section class="monitor-panel">
+<h2>Recent administrator activity</h2>
+<table><thead><tr><th>When</th><th>Action</th><th>Details</th></tr></thead><tbody>
+{% for event in recent_audit %}<tr><td>{{ event.created_at.strftime('%d %b %Y %H:%M') if event.created_at else '—' }}</td><td>{{ event.action }}</td><td>{{ event.details }}</td></tr>{% else %}<tr><td colspan="3">No audit activity recorded.</td></tr>{% endfor %}
+</tbody></table>
+</section>
+<p><a href="{{ url_for('integration_status') }}">Open integration readiness JSON</a> · <a href="{{ url_for('automatic_delivery_monitor') }}">Open delivery monitor</a></p>
+</main>
+{% endblock %}
