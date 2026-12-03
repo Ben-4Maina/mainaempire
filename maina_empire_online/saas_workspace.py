@@ -71,6 +71,17 @@ class DeskTicket(db.Model):
     status = db.Column(db.String(20), nullable=False, default="OPEN")
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
     updated_at = db.Column(db.DateTime, nullable=False, default=utcnow, onupdate=utcnow)
+    messages = db.relationship("DeskTicketMessage", backref="ticket", lazy=True, cascade="all, delete-orphan")
+
+
+class DeskTicketMessage(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    workspace_id = db.Column(db.Integer, db.ForeignKey("workspace.id"), nullable=False, index=True)
+    ticket_id = db.Column(db.Integer, db.ForeignKey("desk_ticket.id"), nullable=False, index=True)
+    author_customer_id = db.Column(db.Integer, db.ForeignKey("customer_account.id"), nullable=False)
+    message = db.Column(db.String(4000), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    author = db.relationship("CustomerAccount")
 
 
 class WorkspaceDocument(db.Model):
@@ -343,6 +354,23 @@ def desk_update_ticket(account, workspace, membership, ticket_id):
     return redirect(url_for("saas_workspace.workspace_home") + "#desk")
 
 
+@saas_workspace.route("/workspace/desk/tickets/<int:ticket_id>/messages", methods=["POST"])
+@_minimum_role()
+def desk_add_message(account, workspace, membership, ticket_id):
+    ticket = DeskTicket.query.filter_by(id=ticket_id, workspace_id=workspace.id).first_or_404()
+    message = request.form.get("message", "").strip()
+    if not message or len(message) > 4000:
+        flash("Enter a message of 1–4,000 characters.", "error")
+    else:
+        db.session.add(DeskTicketMessage(
+            workspace_id=workspace.id, ticket_id=ticket.id,
+            author_customer_id=account.id, message=message))
+        ticket.updated_at = utcnow()
+        db.session.commit()
+        flash("Reply added to the support ticket.", "success")
+    return redirect(url_for("saas_workspace.workspace_home") + "#desk")
+
+
 @saas_workspace.route("/workspace/cloud/upload", methods=["POST"])
 @_minimum_role()
 def cloud_upload(account, workspace, membership):
@@ -417,6 +445,12 @@ def workspace_analytics_export(account, workspace, membership):
     response.headers["Content-Disposition"] = 'attachment; filename="vanman-workspace-analytics.csv"'
     response.headers["Cache-Control"] = "private, no-store"
     return response
+
+
+@saas_workspace.route("/workspace/developer/docs")
+@_minimum_role("viewer")
+def developer_docs(account, workspace, membership):
+    return render_template("saas_developer_docs.html", workspace=workspace)
 
 
 @saas_workspace.route("/workspace/developer/keys", methods=["POST"])
