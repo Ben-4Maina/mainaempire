@@ -1,0 +1,19 @@
+/* Vanman public SaaS sales assistant */
+#vanman-sales-bot{position:fixed;right:22px;bottom:22px;z-index:1000;font-family:inherit}
+#vanman-sales-bot .vbot-toggle{border:0;border-radius:999px;padding:15px 22px;background:#37d6a0;color:#071b1b;font-weight:800;font-size:15px;box-shadow:0 12px 34px #0005;cursor:pointer;min-height:54px}
+#vanman-sales-bot button:focus-visible,#vanman-sales-bot input:focus-visible{outline:3px solid #6ba8ff;outline-offset:3px}
+#vanman-sales-bot .vbot-panel{position:absolute;right:0;bottom:68px;width:min(390px,calc(100vw - 28px));height:min(590px,calc(100dvh - 115px));background:#101b2d;color:#edf3fc;border:1px solid #31435e;border-radius:20px;box-shadow:0 22px 70px #0008;display:flex;flex-direction:column;overflow:hidden}
+#vanman-sales-bot .vbot-panel[hidden]{display:none}
+#vanman-sales-bot .vbot-head{display:flex;align-items:center;justify-content:space-between;padding:17px 18px;background:#17243a;border-bottom:1px solid #31435e}
+#vanman-sales-bot .vbot-head strong{font-size:15px}#vanman-sales-bot .vbot-head small{display:block;color:#9eb0c8;margin-top:3px}
+#vanman-sales-bot .vbot-close{border:0;background:transparent;color:#edf3fc;font-size:25px;cursor:pointer;padding:5px 10px}
+#vanman-sales-bot .vbot-log{padding:16px;display:flex;flex-direction:column;gap:10px;overflow-y:auto;flex:1}
+#vanman-sales-bot .vbot-message{white-space:pre-line;max-width:92%;padding:11px 13px;border-radius:14px;line-height:1.5;font-size:13px}
+#vanman-sales-bot .is-bot{background:#1b2b43;align-self:flex-start;border:1px solid #2c405d}
+#vanman-sales-bot .is-user{background:#1d806b;align-self:flex-end;color:white}
+#vanman-sales-bot .vbot-actions{display:flex;flex-wrap:wrap;gap:7px}
+#vanman-sales-bot .vbot-chip{background:transparent;color:#8de8ca;border:1px solid #3b8f7c;border-radius:999px;padding:9px 12px;font-size:12px;font-weight:700;cursor:pointer}
+#vanman-sales-bot .vbot-form{display:flex;gap:8px;padding:12px;border-top:1px solid #31435e}
+#vanman-sales-bot .vbot-input{min-width:0;flex:1;border:1px solid #40536d;border-radius:12px;background:#0b1423;color:#fff;padding:12px;font:inherit}
+#vanman-sales-bot .vbot-send{border:0;border-radius:12px;background:#37d6a0;color:#071b1b;font-weight:800;padding:0 16px;cursor:pointer}
+@media(max-width:520px){#vanman-sales-bot{right:12px;bottom:12px}#vanman-sales-bot .vbot-toggle{min-height:52px;padding:13px 18px}#vanman-sales-bot .vbot-panel{right:-2px;bottom:64px;width:calc(100vw - 24px);height:min(570px,calc(100dvh - 95px))}}
