@@ -618,7 +618,7 @@ def workspace_api_create_contact():
 
 @saas_workspace.route("/api/v1/workspace/tickets/<int:ticket_id>", methods=["PATCH"])
 @limiter.limit("30 per minute")
-def workspace_api_update_ticket():
+def workspace_api_update_ticket(ticket_id):
     workspace, key = _api_workspace()
     if not workspace:
         return jsonify({"error": "A valid workspace bearer token is required"}), 401
@@ -628,7 +628,7 @@ def workspace_api_update_ticket():
     status = str(payload.get("status", "")).strip().upper()
     if status not in TICKET_STATUSES:
         return jsonify({"error": "status must be OPEN, IN_PROGRESS, WAITING, RESOLVED or CLOSED"}), 400
-    ticket = DeskTicket.query.filter_by(id=request.view_args["ticket_id"], workspace_id=workspace.id).first()
+    ticket = DeskTicket.query.filter_by(id=ticket_id, workspace_id=workspace.id).first()
     if ticket is None:
         return jsonify({"error": "Ticket not found in this workspace"}), 404
     ticket.status = status
