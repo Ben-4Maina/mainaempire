@@ -7,12 +7,13 @@ creates tables and performs additive schema checks.
 import os
 
 from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError
 
 
 def _assert_isolated_test_database(database_uri):
     try:
         url = make_url(database_uri)
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, ArgumentError) as exc:
         raise RuntimeError(
             "Refusing to run tests: DATABASE_URL is missing or invalid. "
             "Configure a dedicated disposable test database."
