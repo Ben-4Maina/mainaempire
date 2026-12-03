@@ -19,9 +19,30 @@
 </div>
 
 <div class="panel">
- <div class="panelhead"><h2>Division performance snapshot</h2><span class="tiny">Counts are from saved records</span></div>
- <div class="tablewrap"><table><thead><tr><th>Division</th><th>Prospects</th><th>Orders</th><th>Service requests</th><th>Verified orders</th></tr></thead><tbody>
- {% for d in divisions %}<tr><td>{{ d.name }}</td><td>{{ d.prospects }}</td><td>{{ d.orders }}</td><td>{{ d.requests }}</td><td>{{ d.verified_orders }}</td></tr>{% endfor %}
+ <div class="panelhead"><h2>Customer and fulfilment operations</h2><span class="tiny">Live counts from customer portal records</span></div>
+ <div class="grid">
+  <div><div class="eyebrow">REGISTERED CUSTOMER ACCOUNTS</div><h2>{{ customer_accounts_total }}</h2><p class="tiny">{{ customer_accounts_active }} active accounts</p></div>
+  <div><div class="eyebrow">OPEN SERVICE REQUESTS</div><h2>{{ open_service_requests }}</h2><a href="{{ url_for('service_requests') }}">Review queue →</a></div>
+  <div><div class="eyebrow">COMPLETED REQUESTS</div><h2>{{ completed_service_requests }}</h2></div>
+  <div><div class="eyebrow">UNREAD CUSTOMER MESSAGES</div><h2>{{ unread_customer_messages }}</h2><a href="{{ url_for('admin_customer_chat') }}">Open support inbox →</a></div>
+ </div>
+ <div class="grid">
+  <div><div class="eyebrow">PAID SERVICE QUOTATIONS</div><h2>{{ paid_service_quote_count }}</h2><p class="tiny">Confirmed paid quote records</p></div>
+  <div><div class="eyebrow">CUSTOMER SERVICE RECEIPTS</div><h2>KSh {{ "{:,.2f}".format(paid_service_revenue) }}</h2><p class="tiny">Only quotations marked PAID</p></div>
+  <div><div class="eyebrow">OUTSTANDING QUOTATIONS</div><h2>KSh {{ "{:,.2f}".format(outstanding_service_quotes) }}</h2><p class="tiny">{{ unpaid_service_quote_count }} unpaid quotes; not revenue</p></div>
+  <div><div class="eyebrow">PAYMENT RECEIPTS TO REVIEW</div><h2>{{ pending_manual_payment_reviews }}</h2><a href="{{ url_for('admin_manual_mpesa_payments') }}">Review submitted receipts →</a></div>
+ </div>
+ <div class="grid">
+  <div><div class="eyebrow">ACTIVE DELIVERY QUEUE</div><h2>{{ active_deliveries }}</h2><a href="{{ url_for('delivery_centre') }}">Open delivery centre →</a></div>
+  <div><div class="eyebrow">FAILED AUTOMATIC JOBS</div><h2>{{ failed_automatic_jobs }}</h2><a href="{{ url_for('automatic_delivery_monitor') }}">Inspect delivery monitor →</a></div>
+ </div>
+ <p class="tiny">Customer service receipts are separate from legacy order receipts above. Figures are operational records, not audited accounts. Manual M-Pesa submissions remain unconfirmed until independently checked and approved.</p>
+</div>
+
+<div class="panel">
+ <div class="panelhead"><h2>Division performance snapshot</h2><span class="tiny">Counts and paid service amounts from saved records</span></div>
+ <div class="tablewrap"><table><thead><tr><th>Division</th><th>Prospects</th><th>Orders</th><th>Service requests</th><th>Verified orders</th><th>Paid service revenue</th></tr></thead><tbody>
+ {% for d in divisions %}<tr><td>{{ d.name }}</td><td>{{ d.prospects }}</td><td>{{ d.orders }}</td><td>{{ d.requests }}</td><td>{{ d.verified_orders }}</td><td>KSh {{ "{:,.2f}".format(d.verified_service_revenue) }}</td></tr>{% endfor %}
  </tbody></table></div>
 </div>
 
