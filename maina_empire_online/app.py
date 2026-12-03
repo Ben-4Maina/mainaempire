@@ -1607,8 +1607,6 @@ def customer_notifications():
 @admin_required
 def integration_status():
     """Return configuration readiness without ever returning secret values."""
-    from urllib.parse import urlsplit as _urlsplit
-
     # Match the native Gemini credentials used by automatic_delivery_worker.py.
     # AI_MODEL remains a supported model-name alias; AI_API_KEY is not sufficient
     # because the worker intentionally uses GEMINI_API_KEY only.
