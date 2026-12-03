@@ -7,6 +7,8 @@ The web process only enqueues jobs; this process claims and runs them.
 """
 import json
 import os
+import signal
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -289,17 +291,34 @@ def _schedule_retry_or_fail(job, item, retryable):
     db.session.commit()
 
 
+_shutdown_requested = threading.Event()
+
+
+def _handle_shutdown(signum, frame):
+    """Stop taking new jobs and let the current job finish before exiting."""
+    app.logger.info("Vanman worker received shutdown signal %s", signum)
+    _shutdown_requested.set()
+
+
 def run_worker():
+    """Poll the durable database queue and exit cleanly on Render SIGTERM."""
+    signal.signal(signal.SIGTERM, _handle_shutdown)
+    signal.signal(signal.SIGINT, _handle_shutdown)
     app.logger.info("Vanman automatic delivery worker started")
-    while True:
-        try:
-            with app.app_context():
-                did_work = process_one_job()
-            if not did_work:
-                time.sleep(POLL_SECONDS)
-        except Exception:
-            app.logger.exception("Vanman automatic delivery worker loop failed")
-            time.sleep(POLL_SECONDS)
+    try:
+        while not _shutdown_requested.is_set():
+            try:
+                with app.app_context():
+                    did_work = process_one_job()
+                if not did_work:
+                    _shutdown_requested.wait(POLL_SECONDS)
+            except Exception:
+                app.logger.exception("Vanman automatic delivery worker loop failed")
+                _shutdown_requested.wait(POLL_SECONDS)
+    finally:
+        with app.app_context():
+            db.session.remove()
+        app.logger.info("Vanman automatic delivery worker stopped cleanly")
 
 
 if __name__ == "__main__":
