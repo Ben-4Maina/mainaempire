@@ -298,10 +298,11 @@ def paystack_webhook():
   ref=str(data.get("reference") or "")
   if not ref or data.get("currency")!="KES" or data.get("status")!="success":return jsonify(ok=False),400
   with engine().begin() as c:
-   p=c.execute(text("""select t.id::text,t.order_id::text,t.amount_kes,o.workspace_id,o.product_id,pr.delivery_mode
+   p=c.execute(text("""select t.id::text,t.order_id::text,t.amount_kes,t.status payment_status,o.workspace_id,o.product_id,pr.delivery_mode
    from public.v2_payment_transactions t join public.v2_service_orders o on o.id=t.order_id join public.v2_products pr on pr.id=o.product_id
    where t.provider_reference=:r for update"""),{"r":ref}).mappings().first()
    if not p:return jsonify(ok=True,ignored=True)
+   if p["payment_status"]=="success":return jsonify(ok=True,duplicate=True)
    if int(data.get("amount") or 0)!=minor(p["amount_kes"]):return jsonify(ok=False,error="amount_mismatch"),400
    c.execute(text("""insert into public.v2_webhook_events(provider,event_id,event_type,payload,signature_verified,processed_at)
     values('paystack',:id,'charge.success',cast(:p as jsonb),true,now()) on conflict(provider,event_id) do nothing"""),
