@@ -1,0 +1,53 @@
+import hashlib
+import hmac
+import json
+import os
+import time
+import unittest
+from decimal import Decimal
+from unittest.mock import patch
+
+from vanman_v2.app import app, minor, valid_signature
+
+
+class VanmanV2Tests(unittest.TestCase):
+    def test_landing_page_is_available_without_database_credentials(self):
+        with app.test_client() as client:
+            response = client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"VANMAN", response.data)
+
+    def test_signup_page_is_available(self):
+        with app.test_client() as client:
+            response = client.get("/signup")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"Create your workspace", response.data)
+
+    def test_kes_to_paystack_subunits(self):
+        self.assertEqual(minor(Decimal("1.00")), 100)
+        self.assertEqual(minor(Decimal("1250.50")), 125050)
+
+    def test_legacy_paystack_signature_uses_raw_body(self):
+        raw = b'{"event":"charge.success","data":{"amount":10000}}'
+        secret = "sk_test_unit_test_secret"
+        signature = hmac.new(secret.encode(), raw, hashlib.sha512).hexdigest()
+        with patch.dict(os.environ, {"PAYSTACK_SECRET_KEY": secret, "PAYSTACK_WEBHOOK_SECRET": ""}):
+            self.assertTrue(valid_signature(raw, {"X-Paystack-Signature": signature}))
+            self.assertFalse(valid_signature(raw + b" ", {"X-Paystack-Signature": signature}))
+
+    def test_modern_paystack_signature_checks_timestamp_and_raw_body(self):
+        raw = b'{"event":"charge.success"}'
+        secret = "whsec_unit_test_secret"
+        timestamp = int(time.time())
+        digest = hmac.new(secret.encode(), str(timestamp).encode() + b"." + raw,
+                          hashlib.sha512).hexdigest()
+        header = "t=" + str(timestamp) + ",v1=whk_unit:" + digest
+        with patch.dict(os.environ, {"PAYSTACK_WEBHOOK_SECRET": secret}):
+            self.assertTrue(valid_signature(raw, {"Paystack-Signature": header}))
+            self.assertFalse(valid_signature(raw + b"x", {"Paystack-Signature": header}))
+            stale = "t=" + str(timestamp - 1000) + ",v1=whk_unit:" + digest
+            self.assertFalse(valid_signature(raw, {"Paystack-Signature": stale}))
+
+
+if __name__ == "__main__":
+    unittest.main()
