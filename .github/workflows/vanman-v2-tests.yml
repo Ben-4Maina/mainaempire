@@ -1,0 +1,35 @@
+name: Vanman V2 tests
+
+on:
+  pull_request:
+    paths:
+      - "maina_empire_online/vanman_v2/**"
+      - "maina_empire_online/tests/test_vanman_v2.py"
+      - "maina_empire_online/requirements.txt"
+      - ".github/workflows/vanman-v2-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "maina_empire_online/vanman_v2/**"
+      - "maina_empire_online/tests/test_vanman_v2.py"
+      - "maina_empire_online/requirements.txt"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: maina_empire_online
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: maina_empire_online/requirements.txt
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Compile Python modules
+        run: python -m compileall -q vanman_v2
+      - name: Run V2 tests
+        run: python -m unittest discover -s tests -p "test_vanman_v2.py" -v
