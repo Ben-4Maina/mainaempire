@@ -7,7 +7,8 @@ import unittest
 from decimal import Decimal
 from unittest.mock import patch
 
-from vanman_v2.app import app, minor, valid_signature
+from vanman_v2.app import app, minor, valid_signature, _database_url
+from sqlalchemy.engine import make_url
 
 
 class VanmanV2Tests(unittest.TestCase):
@@ -22,6 +23,10 @@ class VanmanV2Tests(unittest.TestCase):
             response = client.get("/signup")
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"Create your workspace", response.data)
+
+    def test_database_url_uses_installed_psycopg_driver(self):
+        self.assertEqual(make_url(_database_url("postgresql://user:pass@host/db")).drivername, "postgresql+psycopg")
+        self.assertEqual(make_url(_database_url("postgres://user:pass@host/db")).drivername, "postgresql+psycopg")
 
     def test_kes_to_paystack_subunits(self):
         self.assertEqual(minor(Decimal("1.00")), 100)
