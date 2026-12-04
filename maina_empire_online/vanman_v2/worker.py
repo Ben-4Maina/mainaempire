@@ -63,7 +63,8 @@ def run_once(engine):
    from public.v2_delivery_jobs j
    join public.v2_service_orders o on o.id=j.order_id
    join public.v2_products p on p.id=o.product_id
-   where j.status='queued' and j.available_at<=now()
+   where o.status='queued' and j.available_at<=now()
+     and (j.status='queued' or (j.status='processing' and j.locked_at < now() - interval '10 minutes'))
    order by j.created_at
    limit 1 for update of j skip locked
   """)).mappings().first()
