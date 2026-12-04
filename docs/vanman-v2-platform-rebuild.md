@@ -39,7 +39,7 @@ Create a separate background worker using the same repository, branch, root dire
 python -m vanman_v2.worker
 ```
 
-Do not deploy the worker until the web service is configured and the Gemini model has been tested.
+Do not deploy the worker until the web service is configured and the Gemini model has been tested. Once the private Render environment variables are set, run `python -m vanman_v2.worker --self-test` from the app root to verify the Gemini API key/model without claiming or processing a customer delivery.
 
 ## Environment variables
 
