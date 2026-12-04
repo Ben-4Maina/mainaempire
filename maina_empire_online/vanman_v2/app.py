@@ -331,10 +331,12 @@ def paystack_webhook():
     status="queued" if p["delivery_mode"]=="automatic" else "manual_review"
     c.execute(text("insert into public.v2_delivery_jobs(order_id,status) values(cast(:o as uuid),:s) on conflict(order_id) do nothing"),{"o":p["order_id"],"s":status})
     if status=="queued":c.execute(text("update public.v2_service_orders set status='queued' where id=cast(:o as uuid)"),{"o":p["order_id"]})
-   elif p["delivery_mode"]=="workspace" and p["billing_model"]=="subscription":
+   elif p["delivery_mode"]=="workspace" and p["billing_model"] in ("subscription","one_time"):
     c.execute(text("""insert into public.v2_subscriptions(workspace_id,product_id,status,billing_cycle,starts_at,ends_at)
-     select workspace_id,product_id,'active','monthly',now(),now()+interval '1 month'
-     from public.v2_service_orders where id=cast(:o as uuid)"""),{"o":p["order_id"]})
+     select workspace_id,product_id,'active',
+       case when :model='subscription' then 'monthly' else 'lifetime' end,
+       now(),case when :model='subscription' then now()+interval '1 month' else null end
+     from public.v2_service_orders where id=cast(:o as uuid)"""),{"o":p["order_id"],"model":p["billing_model"]})
   return jsonify(ok=True)
  except Exception:app.logger.exception("Paystack webhook failed");return jsonify(ok=False),500
 
