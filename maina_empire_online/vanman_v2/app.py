@@ -29,11 +29,16 @@ def page(title,body,**ctx):
    user=user,admin=admin,messages=__import__("flask").get_flashed_messages(with_categories=True),
    year=__import__("datetime").datetime.now().year,csrf_token=__import__("flask_wtf.csrf",fromlist=["generate_csrf"]).generate_csrf)
 
+def _database_url(uri):
+ uri=(uri or "").strip()
+ if uri.startswith("postgres://"): return uri.replace("postgres://","postgresql+psycopg://",1)
+ if uri.startswith("postgresql://"): return uri.replace("postgresql://","postgresql+psycopg://",1)
+ return uri
+
 def engine():
  global _engine,_uri
- uri=os.getenv("SUPABASE_DB_URL","").strip()
+ uri=_database_url(os.getenv("SUPABASE_DB_URL",""))
  if not uri: raise RuntimeError("SUPABASE_DB_URL is not configured.")
- if uri.startswith("postgres://"): uri=uri.replace("postgres://","postgresql://",1)
  if uri!=_uri:
   if _engine: _engine.dispose()
   _engine=create_engine(uri,pool_pre_ping=True,pool_size=3,max_overflow=2,pool_recycle=300,future=True);_uri=uri
