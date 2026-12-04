@@ -341,6 +341,17 @@ def register(app, h):
                 """), {"hash": digest}).mappings().first()
                 if not key:
                     return jsonify(error="Invalid or revoked API key."), 401
+                entitled = conn.execute(text("""
+                    select 1 from public.v2_subscriptions s
+                    join public.v2_products p on p.id=s.product_id
+                    where s.workspace_id=cast(:w as uuid) and p.slug='connect-developer'
+                      and s.status='active'
+                      and (s.starts_at is null or s.starts_at<=now())
+                      and (s.ends_at is null or s.ends_at>now())
+                    limit 1
+                """), {"w": key["workspace_id"]}).first()
+                if not entitled:
+                    return jsonify(error="An active Vanman Connect & Developer subscription is required."), 403
                 count = conn.execute(text("""
                     select count(*) from public.v2_api_request_events
                     where api_key_id=cast(:id as uuid) and occurred_at>now()-interval '1 minute'
