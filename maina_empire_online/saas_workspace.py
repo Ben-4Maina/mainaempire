@@ -682,6 +682,7 @@ def workspace_create_invitation(account, workspace, membership):
         flash("That customer is already a member of this workspace.", "info")
         return redirect(url_for("saas_workspace.workspace_home") + "#team")
 
+    from datetime import timedelta
     now = utcnow()
     WorkspaceInvitation.query.filter_by(
         workspace_id=workspace.id, email=email, accepted_at=None, revoked_at=None
@@ -691,7 +692,7 @@ def workspace_create_invitation(account, workspace, membership):
         workspace_id=workspace.id, email=email, role=role,
         token_hash=hashlib.sha256(raw_token.encode("utf-8")).hexdigest(),
         invited_by_customer_id=account.id,
-        expires_at=now + __import__("datetime").timedelta(days=7),
+        expires_at=now + timedelta(days=7),
     )
     db.session.add(invitation)
     db.session.commit()
