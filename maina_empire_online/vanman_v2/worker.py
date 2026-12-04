@@ -6,7 +6,7 @@ Run as a separate Render background worker:
 Jobs are claimed transactionally with SKIP LOCKED. Missing AI credentials move
 jobs to manual_review; they are never falsely marked delivered.
 """
-import os,json,time,logging,urllib.request,urllib.error
+import os,json,time,logging,sys,urllib.request,urllib.error
 from urllib.parse import quote
 from sqlalchemy import create_engine,text
 
@@ -93,6 +93,10 @@ def run_once(engine):
  return True
 
 def main():
+ if len(sys.argv)>1 and sys.argv[1]=="--self-test":
+  result=generate("Maina-AI Business Profile","Connectivity self-test only. Return a short confirmation that the Gemini model is reachable.")
+  log.info("Gemini self-test passed: model=%s output_chars=%s",result["model"],len(result["text"]))
+  return
  engine=get_engine()
  log.info("Vanman V2 worker started")
  try:
