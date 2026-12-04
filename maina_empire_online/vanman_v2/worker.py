@@ -1,0 +1,101 @@
+"""Vanman V2 automatic fulfilment worker.
+
+Run as a separate Render background worker:
+    python -m vanman_v2.worker
+
+Jobs are claimed transactionally with SKIP LOCKED. Missing AI credentials move
+jobs to manual_review; they are never falsely marked delivered.
+"""
+import os,json,time,logging,urllib.request,urllib.error
+from urllib.parse import quote
+from sqlalchemy import create_engine,text
+
+logging.basicConfig(level=os.getenv("LOG_LEVEL","INFO"))
+log=logging.getLogger("vanman-v2-worker")
+
+def get_engine():
+ uri=os.getenv("SUPABASE_DB_URL","").strip()
+ if not uri: raise RuntimeError("SUPABASE_DB_URL is required for the delivery worker.")
+ if uri.startswith("postgres://"):uri=uri.replace("postgres://","postgresql://",1)
+ return create_engine(uri,pool_pre_ping=True,pool_size=2,max_overflow=1,future=True)
+
+def generate(product,brief):
+ key=os.getenv("GEMINI_API_KEY","").strip()
+ model=os.getenv("GEMINI_MODEL","").strip()
+ if not key or not model:raise RuntimeError("Gemini is not configured; human review is required.")
+ task_prompts={
+  "Maina-AI Business Profile":"Create a polished, accurate business profile with overview, services, audience, differentiators and contact section.",
+  "Maina-AI Social Media Content":"Create a practical social media content pack with platform-ready captions, calls to action and a short content calendar.",
+  "Maina-AI Marketing Strategy":"Create a practical marketing strategy with audience, positioning, channels, actions, budget assumptions and measurable KPIs.",
+  "Maina-AI Proposal & Quotation Writing":"Draft a professional proposal using only the customer's supplied scope and prices. Never invent prices, credentials, case studies, guarantees or client results."
+ }
+ instruction=task_prompts.get(product,"Prepare a useful, accurate business deliverable based on the brief.")
+ prompt=("You are the fulfilment assistant for Vanman. "+instruction+
+  "\nUse only facts supplied in the customer brief. Do not invent company facts, testimonials, statistics, prices or promises. "
+  "If essential facts are missing, clearly list questions or use labelled placeholders. Produce a well-structured, customer-ready draft. "
+  "End with a short quality-check note identifying any assumptions.\n\nCUSTOMER BRIEF:\n"+(brief or "No brief supplied.")[:5000])
+ url="https://generativelanguage.googleapis.com/v1beta/models/"+quote(model,safe="")+":generateContent?key="+quote(key,safe="")
+ body=json.dumps({"contents":[{"parts":[{"text":prompt}]}],"generationConfig":{"temperature":0.35,"maxOutputTokens":5000}}).encode()
+ req=urllib.request.Request(url,data=body,headers={"Content-Type":"application/json"},method="POST")
+ try:
+  with urllib.request.urlopen(req,timeout=90) as r:data=json.loads(r.read().decode())
+ except urllib.error.HTTPError as e:
+  raise RuntimeError("Gemini generation request failed with HTTP "+str(e.code)) from e
+ except Exception as e:raise RuntimeError("Gemini generation service could not be reached.") from e
+ candidates=data.get("candidates") or []
+ parts=((candidates[0].get("content") or {}).get("parts") or []) if candidates else []
+ result="\n".join(p.get("text","") for p in parts if p.get("text"))
+ if not result.strip():raise RuntimeError("Gemini returned no usable content.")
+ return {"text":result,"model":model,"generated_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),
+         "delivery_note":"AI-generated draft. Customer should review business facts and assumptions."}
+
+def run_once(engine):
+ job=None
+ with engine.begin() as c:
+  job=c.execute(text("""
+   select j.id::text job_id,j.order_id::text order_id,j.attempts,
+          p.name product_name,p.slug product_slug,o.requirements
+   from public.v2_delivery_jobs j
+   join public.v2_service_orders o on o.id=j.order_id
+   join public.v2_products p on p.id=o.product_id
+   where j.status='queued' and j.available_at<=now()
+   order by j.created_at
+   for update of j skip locked limit 1
+  """)).mappings().first()
+  if not job:return False
+  c.execute(text("update public.v2_delivery_jobs set status='processing',attempts=attempts+1,locked_at=now(),updated_at=now() where id=cast(:id as uuid)"),{"id":job["job_id"]})
+ try:
+  brief=(job["requirements"] or {}).get("brief","")
+  output=generate(job["product_name"],brief)
+  with engine.begin() as c:
+   c.execute(text("update public.v2_delivery_jobs set status='delivered',output=cast(:out as jsonb),error_message=null,completed_at=now(),updated_at=now() where id=cast(:id as uuid)"),
+    {"out":json.dumps(output),"id":job["job_id"]})
+   c.execute(text("update public.v2_service_orders set status='delivered',result=cast(:out as jsonb),updated_at=now() where id=cast(:id as uuid)"),
+    {"out":json.dumps(output),"id":job["order_id"]})
+  log.info("Delivered order %s",job["order_id"])
+ except Exception as exc:
+  attempts=int(job["attempts"] or 0)+1
+  status="manual_review" if attempts>=3 or "not configured" in str(exc).lower() else "queued"
+  delay=max(60,attempts*120)
+  with engine.begin() as c:
+   c.execute(text("""update public.v2_delivery_jobs set status=:s,error_message=:e,
+     available_at=now() + (:delay * interval '1 second'),locked_at=null,updated_at=now()
+     where id=cast(:id as uuid)"""),{"s":status,"e":str(exc)[:350],"delay":delay,"id":job["job_id"]})
+   if status=="manual_review":
+    c.execute(text("update public.v2_service_orders set status='manual_review',updated_at=now() where id=cast(:id as uuid)"),{"id":job["order_id"]})
+  log.warning("Job %s moved to %s: %s",job["job_id"],status,exc)
+ return True
+
+def main():
+ engine=get_engine()
+ log.info("Vanman V2 worker started")
+ try:
+  while True:
+   try:
+    did=run_once(engine)
+    if not did:time.sleep(5)
+   except Exception:
+    log.exception("Worker cycle failed");time.sleep(10)
+ finally:engine.dispose()
+
+if __name__=="__main__":main()
