@@ -277,7 +277,7 @@ def pay_order(oid):
    if not re.fullmatch(r"254[17]\d{8}",digits):raise ValueError("Enter a valid Kenyan mobile number.")
    payload["mobile_money"]={"phone":"+"+digits,"provider":"mpesa"};data=paystack("charge",payload);auth_url=data.get("authorization_url");display=data.get("display_text","")
   with engine().begin() as c:c.execute(text("""update public.v2_payment_transactions set status='pending',authorization_url=:url,
-   provider_payload=cast(:p as jsonb),updated_at=now() where provider_reference=:r"""),
+   provider_payload=cast(:p as jsonb),updated_at=now() where provider_reference=:r and status='initiated'"""),
    {"url":auth_url,"p":json.dumps({"status":data.get("status"),"display_text":display}),"r":ref})
   if auth_url:return redirect(auth_url)
   flash(display or "Payment prompt sent. The order stays unpaid until Paystack confirms it.","success")
