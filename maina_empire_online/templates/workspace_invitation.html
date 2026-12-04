@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Join workspace | Vanman</title><link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head>
+<body><main class="customer-home" style="max-width:640px;margin:4rem auto;padding:1.5rem">
+<section class="customer-section"><p class="eyebrow">VANMAN WORKSPACE INVITATION</p><h1>Join {{ workspace.name }}</h1>
+<p>This invitation is for <strong>{{ invitation.email }}</strong> and grants the <strong>{{ invitation.role }}</strong> role.</p>
+<p>Signed in as {{ account.email }}.</p>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit">Accept invitation</button></form>
+<p><small>Invitation expires {{ invitation.expires_at.strftime('%d %b %Y %H:%M UTC') }}. If this is not your email address, sign out and use the invited account.</small></p>
+</section></main></body></html>
