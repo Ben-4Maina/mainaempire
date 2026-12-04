@@ -60,7 +60,7 @@ def run_once(engine):
    join public.v2_products p on p.id=o.product_id
    where j.status='queued' and j.available_at<=now()
    order by j.created_at
-   for update of j skip locked limit 1
+   limit 1 for update of j skip locked
   """)).mappings().first()
   if not job:return False
   c.execute(text("update public.v2_delivery_jobs set status='processing',attempts=attempts+1,locked_at=now(),updated_at=now() where id=cast(:id as uuid)"),{"id":job["job_id"]})
