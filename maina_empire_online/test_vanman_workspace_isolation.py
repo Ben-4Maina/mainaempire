@@ -232,10 +232,9 @@ def test_workspace_invitation_is_email_bound_single_use_and_role_scoped(workspac
     with owner.session_transaction() as session:
         flashes = session.get("_flashes", [])
     message = " ".join(item[1] for item in flashes)
-    import re
-    match = re.search(r"https?://[^\\s]+/workspace/invitations/([^\\s]+)", message)
-    assert match, message
-    token = match.group(1)
+    marker = "/workspace/invitations/"
+    assert marker in message, message
+    token = message.split(marker, 1)[1].split()[0]
 
     with app.app_context():
         invitee = CustomerAccount(name="New Member", email="new-member@example.test")
