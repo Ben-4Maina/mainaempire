@@ -20,7 +20,7 @@ csrf=CSRFProtect(app); _engine=None; _uri=""
 BASE="""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>
 <title>{{ title }} · Vanman</title><style>
 :root{font-family:Inter,ui-sans-serif,system-ui;color:#172033;background:#f5f7fb}*{box-sizing:border-box}body{margin:0}.top{background:#101c34;color:white;padding:15px max(22px,calc((100% - 1160px)/2));display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}.brand{font-weight:850;letter-spacing:.12em;color:white;text-decoration:none}.brand span{display:inline-grid;place-items:center;background:#6b8cff;color:#fff;width:34px;height:34px;border-radius:10px;margin-right:9px}.brand small{display:block;font-size:9px;letter-spacing:.16em;color:#9daecb;margin-left:44px;margin-top:-7px}.nav{display:flex;gap:17px;align-items:center;flex-wrap:wrap}.nav a,.nav button{color:#dbe4f7;text-decoration:none;font-size:13px;background:none;border:0;cursor:pointer}.wrap{max-width:1160px;margin:36px auto;padding:0 22px;min-height:72vh}.hero{padding:65px 0 55px}.eyebrow{font-size:11px;font-weight:800;letter-spacing:.16em;color:#5474d8;text-transform:uppercase}.hero h1{font-size:clamp(42px,7vw,72px);line-height:1.04;letter-spacing:-.055em;margin:17px 0}.hero h1 span{color:#5979df}.hero p{font-size:18px;color:#65718a;max-width:650px;line-height:1.7}.button{display:inline-block;background:#315be8;color:white;border:0;border-radius:10px;padding:12px 18px;font-weight:700;text-decoration:none;cursor:pointer}.secondary{background:white;color:#28416d;border:1px solid #dce3f0}.button.full{width:100%;text-align:center}.button.small{padding:8px 12px;font-size:12px}.cards,.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:22px 0 34px}.card,.panel,.metric,.auth{background:white;border:1px solid #e5eaf3;border-radius:16px;padding:22px;box-shadow:0 5px 20px #15284a08}.card h3,.panel h2{margin:10px 0}.card p,.muted{color:#68758d;line-height:1.6}.card a{color:#315be8;text-decoration:none;font-weight:700}.metric span,.metric small{display:block;color:#738098;font-size:13px}.metric strong{display:block;font-size:29px;margin:8px 0}.heading{display:flex;justify-content:space-between;align-items:end;gap:18px;flex-wrap:wrap;margin-bottom:24px}.heading h1{font-size:36px;letter-spacing:-.04em;margin:8px 0}.role,.status{font-size:11px;background:#edf2ff;color:#3659bc;padding:6px 9px;border-radius:20px}.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}.auth{max-width:460px;margin:45px auto;padding:32px}.auth h1{font-size:32px;margin:8px 0}.auth p{color:#68758d}.field{display:block;margin:15px 0;font-size:13px;font-weight:700}.field input,.field textarea,.field select{display:block;width:100%;padding:12px;margin-top:7px;border:1px solid #dbe2ee;border-radius:9px;font:inherit;background:#fff}.notice{padding:12px 15px;border-radius:10px;margin:10px 0;background:#eaf1ff;color:#23458e}.notice.error{background:#fff0ef;color:#9e2d26}.notice.success{background:#eaf8f0;color:#17623b}.table{width:100%;border-collapse:collapse}.table th,.table td{text-align:left;padding:12px;border-bottom:1px solid #edf0f5;font-size:13px}.table th{color:#77839a}.row{display:flex;justify-content:space-between;gap:14px;align-items:center;padding:13px 0;border-bottom:1px solid #edf0f5}.row small{display:block;color:#77839a;margin-top:5px}.inline{display:inline}.price{font-size:21px;font-weight:800;margin:12px 0}.footer{text-align:center;color:#8a94a8;font-size:12px;padding:25px}.brief{font-size:12px;color:#718099}.keybox{overflow-wrap:anywhere;background:#101c34;color:#fff;padding:15px;border-radius:9px}.warning{border-color:#f3d49b;background:#fffaf0}
-</style></head><body><header class=top><a class=brand href="{{ url_for('home') }}"><span>V</span>VANMAN<small>BUSINESS OPERATING SYSTEM</small></a><nav class=nav>{% if user %}<a href="{{ url_for('dashboard') }}">Workspace</a><a href="{{ url_for('catalogue') }}">Products</a><a href="{{ url_for('crm') }}">CRM</a><a href="{{ url_for('desk') }}">Desk</a><a href="{{ url_for('analytics') }}">Analytics</a><a href="{{ url_for('developer') }}">Developer</a>{% if admin %}<a href="{{ url_for('admin') }}">Admin</a>{% endif %}<form class=inline method=post action="{{ url_for('logout') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button>Sign out</button></form>{% else %}<a href="{{ url_for('login') }}">Sign in</a><a class=button href="{{ url_for('signup') }}">Get started</a>{% endif %}</nav></header><main class=wrap>{% for category,msg in messages %}<div class="notice {{ category }}">{{ msg }}</div>{% endfor %}{{ body }}</main><footer class=footer>© {{ year }} Vanman Technologies · Secure business tools</footer></body></html>"""
+</style></head><body><header class=top><a class=brand href="{{ url_for('home') }}"><span>V</span>VANMAN<small>BUSINESS OPERATING SYSTEM</small></a><nav class=nav>{% if user %}<a href="{{ url_for('dashboard') }}">Workspace</a><a href="{{ url_for('public_products') }}">Products</a><a href="{{ url_for('crm') }}">CRM</a><a href="{{ url_for('desk') }}">Desk</a><a href="{{ url_for('analytics') }}">Analytics</a><a href="{{ url_for('developer') }}">Developer</a>{% if admin %}<a href="{{ url_for('admin') }}">Admin</a>{% endif %}<form class=inline method=post action="{{ url_for('logout') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button>Sign out</button></form>{% else %}<a href="{{ url_for('login') }}">Sign in</a><a class=button href="{{ url_for('signup') }}">Get started</a>{% endif %}</nav></header><main class=wrap>{% for category,msg in messages %}<div class="notice {{ category }}">{{ msg }}</div>{% endfor %}{{ body }}</main><footer class=footer>© {{ year }} Vanman Technologies · Secure business tools</footer></body></html>"""
 
 def page(title,body,**ctx):
  user=current_user()
@@ -173,7 +173,7 @@ def health():
 
 @app.get("/")
 def home():
- return page("One platform. Better business.", """<section class=hero><div class=eyebrow>THE BUSINESS OPERATING SYSTEM</div><h1>Run your business.<br><span>Move it forward.</span></h1><p>Customer relationships, service operations, business intelligence and developer integrations in one connected platform.</p><p><a class=button href="{{ url_for('signup') }}">Create your workspace</a> <a class="button secondary" href="{{ url_for('catalogue') }}">Explore products</a></p></section><div class=cards><article class=card><div class=eyebrow>01 · SALES</div><h3>Vanman CRM</h3><p>Leads, customers and sales pipelines.</p></article><article class=card><div class=eyebrow>02 · OPERATIONS</div><h3>Desk & Cloud</h3><p>Support tickets and team workflows.</p></article><article class=card><div class=eyebrow>03 · INTELLIGENCE</div><h3>Vanman Analytics</h3><p>Understand business performance.</p></article><article class=card><div class=eyebrow>04 · INTEGRATIONS</div><h3>Connect & Developer</h3><p>API access and connected applications.</p></article></div>""")
+ return page("One platform. Better business.", """<section class=hero><div class=eyebrow>THE BUSINESS OPERATING SYSTEM</div><h1>Run your business.<br><span>Move it forward.</span></h1><p>Customer relationships, service operations, business intelligence and developer integrations in one connected platform.</p><p><a class=button href="{{ url_for('signup') }}">Create your workspace</a> <a class="button secondary" href="{{ url_for('public_products') }}">Explore products</a></p></section><div class=cards><article class=card><div class=eyebrow>01 · SALES</div><h3>Vanman CRM</h3><p>Leads, customers and sales pipelines.</p></article><article class=card><div class=eyebrow>02 · OPERATIONS</div><h3>Desk & Cloud</h3><p>Support tickets and team workflows.</p></article><article class=card><div class=eyebrow>03 · INTELLIGENCE</div><h3>Vanman Analytics</h3><p>Understand business performance.</p></article><article class=card><div class=eyebrow>04 · INTEGRATIONS</div><h3>Connect & Developer</h3><p>API access and connected applications.</p></article></div>""")
 
 AUTH="""<section class=auth><div class=eyebrow>VANMAN ACCOUNT</div><h1>{{ 'Create your workspace' if mode=='signup' else 'Welcome back' }}</h1><p>Secure access to your Vanman business workspace.</p><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}">{% if mode=='signup' %}<label class=field>Full name<input name=full_name required minlength=2></label>{% endif %}<label class=field>Email<input type=email name=email required></label><label class=field>Password<input type=password name=password required minlength="{{ 12 if mode=='signup' else 1 }}"></label><button class='button full'>{{ 'Create account' if mode=='signup' else 'Sign in' }}</button></form><p>{% if mode=='signup' %}Already registered? <a href="{{ url_for('login') }}">Sign in</a>{% else %}New to Vanman? <a href="{{ url_for('signup') }}">Create account</a>{% endif %}</p></section>"""
 @app.route("/signup",methods=["GET","POST"])
@@ -218,7 +218,7 @@ def dashboard():
    "deals":"select count(*) from public.v2_crm_deals where workspace_id=cast(:w as uuid)",
    "tickets":"select count(*) from public.v2_desk_tickets where workspace_id=cast(:w as uuid)"}.items()}
   orders=[dict(x) for x in c.execute(text("select order_number,status,amount_kes,created_at from public.v2_service_orders where workspace_id=cast(:w as uuid) order by created_at desc limit 8"),{"w":w["id"]}).mappings()]
- return page("Workspace","""<div class=heading><div><div class=eyebrow>YOUR WORKSPACE</div><h1>{{ w.name }}</h1><p class=muted>Welcome, {{ u.email }} · {{ w.role }}</p></div><span class=role>{{ w.role }}</span></div><div class=metrics>{% for k,v in stats.items() %}<div class=metric><span>{{ k|title }}</span><strong>{{ v }}</strong><small>Workspace records</small></div>{% endfor %}</div><div class=cards><a class=card href="{{ url_for('catalogue') }}"><h3>Products & services</h3><p>Explore Vanman products and place a request.</p></a><a class=card href="{{ url_for('crm') }}"><h3>CRM</h3><p>Manage leads and customers.</p></a><a class=card href="{{ url_for('desk') }}"><h3>Desk & Cloud</h3><p>Track service and support requests.</p></a><a class=card href="{{ url_for('analytics') }}"><h3>Analytics</h3><p>Review your workspace activity.</p></a></div><section class=panel><h2>Recent orders</h2>{% for o in orders %}<div class=row><div><strong>{{ o.order_number }}</strong><small>{{ o.created_at.strftime('%d %b %Y') }}</small></div><span class=status>{{ o.status }}</span></div>{% else %}<p class=muted>No orders yet. Explore the catalogue to get started.</p>{% endfor %}</section>""",u=u,w=w,stats=stats,orders=orders)
+ return page("Workspace","""<div class=heading><div><div class=eyebrow>YOUR WORKSPACE</div><h1>{{ w.name }}</h1><p class=muted>Welcome, {{ u.email }} · {{ w.role }}</p></div><span class=role>{{ w.role }}</span></div><div class=metrics>{% for k,v in stats.items() %}<div class=metric><span>{{ k|title }}</span><strong>{{ v }}</strong><small>Workspace records</small></div>{% endfor %}</div><div class=cards><a class=card href="{{ url_for('public_products') }}"><h3>Products & services</h3><p>Explore Vanman products and place a request.</p></a><a class=card href="{{ url_for('crm') }}"><h3>CRM</h3><p>Manage leads and customers.</p></a><a class=card href="{{ url_for('desk') }}"><h3>Desk & Cloud</h3><p>Track service and support requests.</p></a><a class=card href="{{ url_for('analytics') }}"><h3>Analytics</h3><p>Review your workspace activity.</p></a></div><section class=panel><h2>Recent orders</h2>{% for o in orders %}<div class=row><div><strong>{{ o.order_number }}</strong><small>{{ o.created_at.strftime('%d %b %Y') }}</small></div><span class=status>{{ o.status }}</span></div>{% else %}<p class=muted>No orders yet. Explore the catalogue to get started.</p>{% endfor %}</section>""",u=u,w=w,stats=stats,orders=orders)
 
 @app.get("/app/products")
 @require_login
@@ -409,7 +409,76 @@ def quote(oid):
  if r.rowcount!=1:abort(404)
  flash("Quote saved. Customer can now pay.","success");return redirect(url_for("admin"))
 
-@app.errorhandler(503)
+
+@app.get("/products")
+def public_products():
+ items=[]
+ try:
+  with engine().connect() as conn:
+   items=[dict(x) for x in conn.execute(text("select name,category,summary,price_kes,billing_model from public.v2_products where active=true order by display_order")).mappings()]
+ except Exception:
+  items=[]
+ return page("Products","""<div class=heading><div><div class=eyebrow>VANMAN PRODUCTS</div><h1>Tools for your next stage.</h1><p class=muted>Four connected SaaS products plus AI-powered business services.</p></div></div><div class=cards>{% for p in items %}<article class=card><div class=eyebrow>{{ p.category }}</div><h3>{{ p.name }}</h3><p>{{ p.summary }}</p><div class=price>{% if p.price_kes and p.price_kes>0 %}KSh {{ '{:,.2f}'.format(p.price_kes) }}{% else %}Contact for pricing{% endif %}</div><a href="{{ url_for('signup') }}">Create an account to request →</a></article>{% else %}<article class=card><h3>Vanman CRM</h3><p>Manage leads and customer relationships.</p></article><article class=card><h3>Desk & Cloud</h3><p>Coordinate support and operations.</p></article><article class=card><h3>Analytics</h3><p>Understand business performance.</p></article><article class=card><h3>Connect & Developer</h3><p>Build secure integrations.</p></article>{% endfor %}</div>""",items=items)
+
+@app.route("/app/crm/deals",methods=["GET","POST"])
+@require_login
+def crm_deals():
+ u=current_user();w=workspace(u)
+ if request.method=="POST":
+  title=request.form.get("title","").strip();stage=request.form.get("stage","new")
+  try:value=Decimal(request.form.get("value_kes","0"))
+  except Exception:value=Decimal("-1")
+  contact=request.form.get("contact_id") or None
+  if len(title)<2 or not value.is_finite() or value<0 or stage not in ("new","qualified","proposal","won","lost"):
+   flash("Check the deal title, value and stage.","error")
+  else:
+   with user_db(u) as conn:
+    if contact:
+     valid=conn.execute(text("select 1 from public.v2_crm_contacts where id=cast(:id as uuid) and workspace_id=cast(:w as uuid)"),{"id":contact,"w":w["id"]}).first()
+     if not valid:abort(400)
+    conn.execute(text("""insert into public.v2_crm_deals(workspace_id,contact_id,title,value_kes,stage)
+      values(cast(:w as uuid),cast(:contact as uuid),:title,:value,:stage)"""),
+      {"w":w["id"],"contact":contact,"title":title[:180],"value":value,"stage":stage})
+   flash("Deal added to your pipeline.","success")
+  return redirect(url_for("crm_deals"))
+ with user_db(u) as conn:
+  contacts=[dict(x) for x in conn.execute(text("select id::text,name from public.v2_crm_contacts where workspace_id=cast(:w as uuid) order by name"),{"w":w["id"]}).mappings()]
+  deals=[dict(x) for x in conn.execute(text("""select d.title,d.value_kes,d.stage,d.created_at,c.name contact_name
+   from public.v2_crm_deals d left join public.v2_crm_contacts c on c.id=d.contact_id
+   where d.workspace_id=cast(:w as uuid) order by d.created_at desc limit 250"""),{"w":w["id"]}).mappings()]
+ return page("CRM Pipeline","""<div class=heading><div><div class=eyebrow>VANMAN CRM</div><h1>Sales pipeline</h1><p class=muted>Track opportunities and expected value.</p></div></div><div class=split><section class=panel><h2>Add a deal</h2><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Deal name<input name=title required></label><label class=field>Contact<select name=contact_id><option value="">No contact linked</option>{% for c in contacts %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label><label class=field>Value (KSh)<input type=number min=0 step=.01 name=value_kes value=0></label><label class=field>Stage<select name=stage>{% for s in ['new','qualified','proposal','won','lost'] %}<option>{{ s }}</option>{% endfor %}</select></label><button class=button>Add deal</button></form></section><section class=panel><h2>Pipeline · {{ deals|length }}</h2>{% for d in deals %}<div class=row><div><strong>{{ d.title }}</strong><small>{{ d.contact_name or 'No contact' }} · KSh {{ '{:,.2f}'.format(d.value_kes) }}</small></div><span class=status>{{ d.stage }}</span></div>{% else %}<p class=muted>No deals yet.</p>{% endfor %}</section></div>""",contacts=contacts,deals=deals)
+
+@app.post("/app/desk/<ticket_id>/reply")
+@require_login
+def desk_reply(ticket_id):
+ u=current_user();w=workspace(u);body=request.form.get("body","").strip()
+ if len(body)<2 or len(body)>3000:
+  flash("Enter a reply between 2 and 3,000 characters.","error")
+ else:
+  with user_db(u) as conn:
+   ticket=conn.execute(text("select id from public.v2_desk_tickets where id=cast(:id as uuid) and workspace_id=cast(:w as uuid)"),{"id":ticket_id,"w":w["id"]}).first()
+   if not ticket:abort(404)
+   conn.execute(text("insert into public.v2_desk_messages(ticket_id,author_id,body,internal) values(cast(:t as uuid),cast(:u as uuid),:b,false)"),{"t":ticket_id,"u":u["id"],"b":body})
+  flash("Reply added to the ticket.","success")
+ return redirect(url_for("desk"))
+
+@app.route("/app/developer/apps",methods=["GET","POST"])
+@require_login
+def developer_apps():
+ u=current_user();w=workspace(u)
+ if request.method=="POST":
+  name=request.form.get("name","").strip();description=request.form.get("description","").strip()
+  if len(name)<2:flash("Enter an application name.","error")
+  else:
+   with engine().begin() as conn:conn.execute(text("""insert into public.v2_developer_apps(workspace_id,created_by,name,description)
+    values(cast(:w as uuid),cast(:u as uuid),:n,:d)"""),{"w":w["id"],"u":u["id"],"n":name[:120],"d":description[:500]})
+   flash("Developer application created.","success")
+  return redirect(url_for("developer_apps"))
+ with user_db(u) as conn:
+  apps=[dict(x) for x in conn.execute(text("select id::text,name,description,active,created_at from public.v2_developer_apps where workspace_id=cast(:w as uuid) order by created_at desc"),{"w":w["id"]}).mappings()]
+ return page("Developer Apps","""<div class=heading><div><div class=eyebrow>CONNECT & DEVELOPER</div><h1>Connected applications</h1></div></div><div class=split><section class=panel><h2>Register an application</h2><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Application name<input name=name required></label><label class=field>Description<textarea name=description rows=3></textarea></label><button class=button>Create app</button></form></section><section class=panel><h2>Your apps</h2>{% for a in apps %}<div class=row><div><strong>{{ a.name }}</strong><small>{{ a.description }}</small></div><span class=status>{{ 'Active' if a.active else 'Paused' }}</span></div>{% else %}<p class=muted>No applications registered.</p>{% endfor %}</section></div>""",apps=apps)
+
+\n@app.errorhandler(503)
 def unavailable(e):return page("Setup required","<section class=auth><h1>Vanman is being configured</h1><p class=muted>The secure Supabase connection is not ready. Please try again later.</p></section>"),503
 
 if __name__=="__main__":app.run(host="0.0.0.0",port=int(os.getenv("PORT","5000")))
