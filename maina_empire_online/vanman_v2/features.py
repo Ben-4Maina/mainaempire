@@ -150,7 +150,7 @@ def register(app, h):
                 conn.execute(text("""
                     insert into public.v2_workspace_invites(workspace_id,email,role,invited_by,token_hash)
                     values(cast(:w as uuid),:email,:role,cast(:u as uuid),:hash)
-                    on conflict (workspace_id,email) do update set role=excluded.role,
+                    on conflict do update set role=excluded.role,
                       invited_by=excluded.invited_by,token_hash=excluded.token_hash,
                       expires_at=now()+interval '7 days',accepted_at=null,created_at=now()
                 """), {"w": w["id"], "email": email, "role": role, "u": user["id"],
@@ -159,7 +159,7 @@ def register(app, h):
             flash("Invitation created. Copy the secure link and send it to the invited person.", "success")
             return redirect(url_for("vanman_features.team"))
         invite_link = session.pop("vanman_invite_link", None)
-        with user_db(user) as conn:
+        with engine().connect() as conn:
             members = [dict(x) for x in conn.execute(text("""
                 select m.user_id::text,u.email,m.role,m.created_at
                 from public.v2_workspace_members m join auth.users u on u.id=m.user_id
@@ -170,6 +170,7 @@ def register(app, h):
                 where workspace_id=cast(:w as uuid) and accepted_at is null and expires_at>now()
                 order by created_at desc
             """), {"w": w["id"]}).mappings()]
+        with user_db(user) as conn:
             workspaces = [dict(x) for x in conn.execute(text("""
                 select w.id::text,w.name,m.role from public.v2_workspaces w
                 join public.v2_workspace_members m on m.workspace_id=w.id
