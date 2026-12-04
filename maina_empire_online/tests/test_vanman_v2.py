@@ -28,6 +28,24 @@ class VanmanV2Tests(unittest.TestCase):
         self.assertEqual(make_url(_database_url("postgresql://user:pass@host/db")).drivername, "postgresql+psycopg")
         self.assertEqual(make_url(_database_url("postgres://user:pass@host/db")).drivername, "postgresql+psycopg")
 
+
+    def test_workspace_features_are_registered(self):
+        rules = {rule.rule for rule in app.url_map.iter_rules()}
+        for path in ("/app/team", "/app/files", "/app/subscriptions",
+                     "/app/invitations/<token>", "/api/v1/workspace",
+                     "/api/v1/contacts", "/api/v1/orders"):
+            self.assertIn(path, rules)
+
+    def test_api_docs_route_is_registered(self):
+        rules = {rule.rule for rule in app.url_map.iter_rules()}
+        self.assertIn("/app/developer/docs", rules)
+
+    def test_gemini_worker_refuses_to_fake_delivery_without_credentials(self):
+        from vanman_v2.worker import generate
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "", "GEMINI_MODEL": ""}):
+            with self.assertRaisesRegex(RuntimeError, "Gemini is not configured"):
+                generate("Maina-AI Business Profile", "Test brief")
+
     def test_kes_to_paystack_subunits(self):
         self.assertEqual(minor(Decimal("1.00")), 100)
         self.assertEqual(minor(Decimal("1250.50")), 125050)
