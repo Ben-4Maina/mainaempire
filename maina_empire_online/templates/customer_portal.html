@@ -96,8 +96,54 @@ body.customer-dark .customer-home .customer-actions form button{background:#dbea
 @media(max-width:850px){.customer-home .launch-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.customer-home .launch-grid{grid-template-columns:1fr}.customer-home .section-heading{flex-direction:column}.customer-home .request-filters{grid-template-columns:1fr}.customer-home .request-filters input,.customer-home .request-filters select{grid-row:auto}.customer-home .customer-top .theme-toggle{width:100%;justify-content:center}}
 @media(prefers-reduced-motion:reduce){.customer-home .launch-card,.customer-home .customer-stat{transition:none}}
-</style></head>
+
+/* Customer portal navigation sidebar */
+.customer-shell{display:grid;grid-template-columns:248px minmax(0,1fr);gap:1.35rem;max-width:1580px;margin:0 auto;padding:1.25rem 1.5rem 3rem;align-items:start}
+.customer-sidebar{position:sticky;top:1rem;align-self:start;min-height:calc(100vh - 2rem);padding:1rem .85rem;background:#fff;border:1px solid #e6eaf0;border-radius:18px;box-shadow:0 5px 22px #1018280a;display:flex;flex-direction:column;gap:.7rem;z-index:20}
+.customer-brand{display:flex;align-items:center;gap:.7rem;padding:.45rem .55rem .95rem;border-bottom:1px solid #e6eaf0;color:#172033;text-decoration:none;font-weight:850;letter-spacing:.08em}
+.customer-brand-mark{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:linear-gradient(135deg,#17395b,#17818a);color:#fff;font-weight:900}
+.customer-side-label{margin:.65rem .65rem .2rem;color:#8492a6;font-size:.66rem;font-weight:800;letter-spacing:.13em}
+.customer-side-nav{display:grid;gap:.25rem}
+.customer-side-nav a,.customer-side-bottom a{display:flex;align-items:center;gap:.75rem;padding:.72rem .75rem;border-radius:10px;color:#526176;text-decoration:none;font-size:.88rem;font-weight:650;transition:background .15s,color .15s}
+.customer-side-nav a:hover,.customer-side-bottom a:hover{background:#f0f5f8;color:#17496b}
+.customer-side-nav a.active{background:#eaf3f8;color:#17496b}
+.customer-side-nav .side-icon{width:22px;text-align:center;font-size:1.05rem}
+.customer-side-bottom{margin-top:auto;padding-top:.7rem;border-top:1px solid #e6eaf0;display:grid;gap:.2rem}
+.customer-main{min-width:0}
+.customer-mobile-bar{display:none;align-items:center;justify-content:space-between;gap:.8rem;margin:0 0 .75rem;padding:.6rem .75rem;background:#fff;border:1px solid #e6eaf0;border-radius:12px}
+.customer-menu-button{border:1px solid #d8e0e9;background:#fff;color:#172033;padding:.55rem .7rem;border-radius:9px;font-weight:750;cursor:pointer}
+body.customer-dark .customer-sidebar,body.customer-dark .customer-mobile-bar{background:#121d2d;border-color:#29384d}
+body.customer-dark .customer-brand{color:#e7eef8;border-color:#29384d}
+body.customer-dark .customer-side-label{color:#91a4bb}
+body.customer-dark .customer-side-nav a,body.customer-dark .customer-side-bottom a{color:#b8c7d9}
+body.customer-dark .customer-side-nav a:hover,body.customer-dark .customer-side-bottom a:hover,body.customer-dark .customer-side-nav a.active{background:#1c3042;color:#9dd8ef}
+body.customer-dark .customer-side-bottom{border-color:#29384d}
+body.customer-dark .customer-menu-button{background:#172638;border-color:#40536a;color:#e7eef8}
+@media(max-width:900px){.customer-shell{grid-template-columns:1fr;padding:.7rem}.customer-mobile-bar{display:flex}.customer-sidebar{position:fixed;left:0;top:0;bottom:0;width:min(290px,84vw);min-height:0;height:100dvh;box-sizing:border-box;border-radius:0 18px 18px 0;transform:translateX(-110%);transition:transform .2s ease;overflow-y:auto}.customer-shell.menu-open .customer-sidebar{transform:translateX(0)}.customer-shell.menu-open:after{content:"";position:fixed;inset:0;background:#08142680;z-index:15}.customer-main{width:100%}}
+@media(prefers-reduced-motion:reduce){.customer-sidebar{transition:none}}
+\n</style></head>
 <body>
+<div class="customer-shell" id="customer-shell">
+<aside class="customer-sidebar" id="customer-sidebar" aria-label="Customer navigation">
+<a class="customer-brand" href="{{ url_for('customer_portal') }}"><span class="customer-brand-mark">V</span><span>VANMAN</span></a>
+<div class="customer-side-label">CUSTOMER MENU</div>
+<nav class="customer-side-nav">
+<a class="active" href="{{ url_for('customer_portal') }}"><span class="side-icon">⌂</span>Overview</a>
+<a href="{{ url_for('saas_workspace.workspace_home') }}"><span class="side-icon">▦</span>Workspace & CRM</a>
+<a href="{{ url_for('customer_product_hub') }}"><span class="side-icon">◈</span>My products</a>
+<a href="{{ url_for('automatic_services.service_catalogue') }}"><span class="side-icon">＋</span>Explore services</a>
+<a href="#new-request"><span class="side-icon">✎</span>Request a service</a>
+<a href="{{ url_for('customer_notifications') }}"><span class="side-icon">♧</span>Notifications{% if unread_notifications %} ({{ unread_notifications }}){% endif %}</a>
+<a href="{{ url_for('customer_chat') }}"><span class="side-icon">☏</span>Support</a>
+</nav>
+<div class="customer-side-label">ACCOUNT</div>
+<div class="customer-side-bottom">
+<a href="{{ url_for('customer_change_password') }}"><span class="side-icon">⌑</span>Security & password</a>
+<a href="{{ url_for('public_home') }}"><span class="side-icon">↗</span>Visit Vanman website</a>
+</div>
+</aside>
+<div class="customer-main">
+<div class="customer-mobile-bar"><strong>VANMAN · CUSTOMER PORTAL</strong><button class="customer-menu-button" id="customer-menu-button" type="button" aria-expanded="false" aria-controls="customer-sidebar">☰ Menu</button></div>
 <main class="customer-home">
 <header class="customer-top">
 <div><div class="eyebrow">VANMAN · CUSTOMER PORTAL</div><h1>Good to see you, {{ customer.name }}.</h1><p>{{ customer.email }}{% if customer.organization %} · {{ customer.organization }}{% endif %}</p><p>Manage your services, track progress and stay connected with your Vanman team.</p></div>
@@ -169,7 +215,7 @@ body.customer-dark .customer-home .customer-actions form button{background:#dbea
 <label for="profile-org">Organisation</label><input id="profile-org" name="organization" maxlength="160" value="{{ customer.organization }}">
 <button type="submit">Save profile</button></form></section>
 <footer><a href="{{ url_for('public_home') }}">Vanman public website</a> · <a href="{{ url_for('privacy_notice') }}">Privacy notice</a></footer>
-</main><script>
+</main></div></div><script>
 (function(){
   const body=document.body;
   const button=document.getElementById('theme-toggle');
