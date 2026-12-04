@@ -1,0 +1,14 @@
+<section class="vw-panel" id="workspace-invitations">
+<h2>Invite your team</h2>
+<p class="muted">Create a private, single-use invitation link. The invited person must sign in with the exact email address you invited. Links expire after seven days.</p>
+{% if membership.role in ['owner','admin'] %}
+<form method="post" action="{{ url_for('saas_workspace.workspace_create_invitation') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label for="workspace-invite-email">Email address</label>
+<input id="workspace-invite-email" type="email" name="email" required maxlength="180" placeholder="colleague@company.com">
+<label for="workspace-invite-role">Workspace role</label>
+<select id="workspace-invite-role" name="role"><option value="member">Member</option><option value="viewer">Viewer (read only)</option><option value="admin">Admin</option></select>
+<button type="submit">Create invitation link</button>
+</form>
+{% else %}<p>Your role does not allow inviting team members.</p>{% endif %}
+</section>
