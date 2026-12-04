@@ -50,6 +50,52 @@
 .customer-home .customer-section[aria-label="Billing summary"]{background:linear-gradient(120deg,#f6f9fc,#fff);border-color:#dce6ef}
 @media(max-width:850px){.customer-home .customer-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.customer-home{padding:.7rem}.customer-top{padding:1.3rem;border-radius:15px}.customer-actions{width:100%}.customer-actions .btn{flex:1;text-align:center}.customer-home>section{padding:1rem}}
+ 
+/* Customer portal workspace refresh */
+.customer-home{max-width:1320px}
+.customer-home .customer-top{border-radius:22px;padding:2rem 2.1rem}
+.customer-home .customer-top .theme-toggle{position:relative;z-index:2;display:inline-flex;align-items:center;gap:.45rem;padding:.65rem .85rem;background:#ffffff14;color:#fff;border:1px solid #ffffff45;border-radius:10px;cursor:pointer;font-weight:650}
+.customer-home .customer-top .theme-toggle:hover{background:#ffffff25}
+.customer-home .section-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;margin-bottom:1rem}
+.customer-home .section-heading h2{margin:.25rem 0 .35rem}
+.customer-home .section-heading p{margin:0;color:var(--customer-muted,#667085);font-size:.9rem}
+.customer-home .section-kicker{font-size:.68rem;letter-spacing:.14em;font-weight:800;color:#397b9e}
+.customer-home .subtle-link{font-size:.88rem;font-weight:700;color:#28658a;text-decoration:none;white-space:nowrap}
+.customer-home .launch-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem}
+.customer-home .launch-card{display:flex;align-items:center;gap:.8rem;min-width:0;padding:1rem;border:1px solid var(--customer-line,#e6eaf0);border-radius:13px;background:var(--customer-card,#fff);color:var(--customer-ink,#172033);text-decoration:none;transition:border-color .15s,transform .15s,background .15s}
+.customer-home .launch-card:hover{border-color:#83abc5;transform:translateY(-2px)}
+.customer-home .launch-card>span:nth-child(2){flex:1;min-width:0}
+.customer-home .launch-card strong,.customer-home .launch-card small{display:block}
+.customer-home .launch-card strong{font-size:.9rem}
+.customer-home .launch-card small{margin-top:.25rem;color:var(--customer-muted,#667085);font-size:.77rem;line-height:1.4}
+.customer-home .launch-card>b{color:#6c8294}
+.customer-home .launch-icon{width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border-radius:11px;background:var(--customer-icon-bg,#edf4f8);color:var(--customer-icon,#245b80);font-size:1.15rem;font-weight:800}
+.customer-home .request-filters{display:grid;grid-template-columns:minmax(180px,1fr) minmax(150px,.35fr);gap:.35rem .8rem;align-items:center;margin:1rem 0}
+.customer-home .request-filters label{font-size:.78rem;font-weight:700;color:var(--customer-muted,#667085);margin:0}
+.customer-home .request-filters input,.customer-home .request-filters select{grid-row:2}
+.customer-home .request-row[hidden]{display:none}
+.customer-home .empty-filter{display:none;padding:1.2rem;text-align:center;color:var(--customer-muted,#667085)}
+.customer-home .empty-filter.visible{display:block}
+.customer-home .customer-stat{transition:transform .15s}
+.customer-home .customer-stat:hover{transform:translateY(-2px)}
+body.customer-dark{--customer-bg:#0b1220;--customer-card:#121d2d;--customer-line:#29384d;--customer-ink:#e7eef8;--customer-muted:#a2b2c7;--customer-icon-bg:#1c3042;--customer-icon:#9dd8ef;background:var(--customer-bg);color:var(--customer-ink)}
+body.customer-dark .customer-home{color:var(--customer-ink)}
+body.customer-dark .customer-home>section,body.customer-dark .customer-home .customer-section,body.customer-dark .customer-home .customer-stat{background:var(--customer-card);border-color:var(--customer-line);color:var(--customer-ink);box-shadow:none}
+body.customer-dark .customer-home .customer-stat strong{color:var(--customer-ink)}
+body.customer-dark .customer-home .customer-stat span,body.customer-dark .customer-home .customer-section>p,body.customer-dark .customer-home table small,body.customer-dark .customer-home footer{color:var(--customer-muted)}
+body.customer-dark .customer-home .customer-section[aria-label="Billing summary"]{background:#172638;border-color:#344b62}
+body.customer-dark .customer-home input,body.customer-dark .customer-home select,body.customer-dark .customer-home textarea{background:#0c1726;color:var(--customer-ink);border-color:#3a4b61}
+body.customer-dark .customer-home table th{color:#a2b2c7}
+body.customer-dark .customer-home table td{color:#d6e0ed;border-color:#29384d}
+body.customer-dark .customer-home .launch-card{background:#101b2a;border-color:#2b3b50;color:#e7eef8}
+body.customer-dark .customer-home .launch-card small,body.customer-dark .customer-home .section-heading p{color:#a2b2c7}
+body.customer-dark .customer-home .subtle-link,body.customer-dark .customer-home details summary,body.customer-dark .customer-home footer a{color:#9dd8ef}
+body.customer-dark .customer-home .section-kicker{color:#9dd8ef}
+body.customer-dark .customer-home .customer-actions .btn.secondary{background:#15283b;border-color:#4b6077;color:#e7eef8}
+body.customer-dark .customer-home .customer-actions form button{background:#dbeafe;color:#142033}
+@media(max-width:850px){.customer-home .launch-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.customer-home .launch-grid{grid-template-columns:1fr}.customer-home .section-heading{flex-direction:column}.customer-home .request-filters{grid-template-columns:1fr}.customer-home .request-filters input,.customer-home .request-filters select{grid-row:auto}.customer-home .customer-top .theme-toggle{width:100%;justify-content:center}}
+@media(prefers-reduced-motion:reduce){.customer-home .launch-card,.customer-home .customer-stat{transition:none}}
 </style></head>
 <body>
 <main class="customer-home">
@@ -61,9 +107,20 @@
 <a class="btn secondary" href="{{ url_for('automatic_services.service_catalogue') }}">Browse services</a>
 <a class="btn secondary" href="{{ url_for('customer_chat') }}">Support chat</a>
 <a class="btn secondary" href="{{ url_for('customer_notifications') }}">Notifications{% if unread_notifications %} ({{ unread_notifications }}){% endif %}</a>
+<button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false" aria-label="Switch to dark mode">☾ <span>Dark mode</span></button>
 <form method="post" action="{{ url_for('portal_logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit">Sign out</button></form>
 </div>
 </header>
+<section class="client-launchpad customer-section" aria-label="Workspace tools">
+<div class="section-heading"><div><span class="section-kicker">YOUR WORKSPACE</span><h2>Everything you need, in one place</h2><p>Open a tool, manage your work and pick up where you left off.</p></div><a class="subtle-link" href="{{ url_for('saas_workspace.workspace_home') }}">Go to workspace →</a></div>
+<div class="launch-grid">
+<a class="launch-card" href="{{ url_for('saas_workspace.workspace_home') }}"><span class="launch-icon">▦</span><span><strong>Workspace & CRM</strong><small>Manage contacts, tasks and team activity</small></span><b>→</b></a>
+<a class="launch-card" href="{{ url_for('customer_product_hub') }}"><span class="launch-icon">◈</span><span><strong>My products</strong><small>View your products and service access</small></span><b>→</b></a>
+<a class="launch-card" href="{{ url_for('automatic_services.service_catalogue') }}"><span class="launch-icon">＋</span><span><strong>Explore services</strong><small>Find a service and request a quotation</small></span><b>→</b></a>
+<a class="launch-card" href="{{ url_for('customer_chat') }}"><span class="launch-icon">☏</span><span><strong>Contact support</strong><small>Ask a question or follow up with our team</small></span><b>→</b></a>
+<a class="launch-card" href="{{ url_for('customer_notifications') }}"><span class="launch-icon">♧</span><span><strong>Notifications</strong><small>{{ unread_notifications }} unread update{% if unread_notifications != 1 %}s{% endif %}</small></span><b>→</b></a>
+<a class="launch-card" href="{{ url_for('customer_change_password') }}"><span class="launch-icon">⌑</span><span><strong>Account security</strong><small>Keep your sign-in details up to date</small></span><b>→</b></a>
+</div></section>
 {% for category, message in get_flashed_messages(with_categories=true) %}<p class="alert {{ category }}" role="status">{{ message }}</p>{% endfor %}
 <section class="customer-stats" aria-label="Account summary">
 <div class="customer-stat"><span>All requests</span><strong>{{ requests|length }}</strong></div>
@@ -88,9 +145,10 @@
 <label for="description">Describe what you need (at least 10 characters)</label><textarea id="description" name="description" required minlength="10" rows="4"></textarea>
 <label for="budget">Estimated budget in KSh (optional)</label><input id="budget" type="number" name="budget_kes" min="0" step="0.01" value="0">
 <button type="submit">Submit service request</button></form></section>
-<section class="customer-section"><h2>Your service requests</h2>
+<section class="customer-section"><div class="section-heading"><div><span class="section-kicker">SERVICE ACTIVITY</span><h2>Your service requests</h2><p>Search your requests and quickly find the latest status.</p></div><a class="subtle-link" href="#new-request">＋ New request</a></div>
+<div class="request-filters"><label for="request-search">Search requests</label><input id="request-search" type="search" placeholder="Search by reference, service or division"><label for="request-status">Filter by status</label><select id="request-status"><option value="">All statuses</option><option value="open">Open / in progress</option><option value="completed">Completed</option><option value="paid">Paid</option></select></div>
 {% if requests %}<div class="customer-table-wrap"><table><thead><tr><th>Reference</th><th>Division / service</th><th>Status</th><th>Agreed price & payment</th><th>Updates</th></tr></thead><tbody>
-{% for item in requests %}<tr><td>{{ item.reference_code or ('#' ~ item.id) }}<small>{{ item.created_at.strftime('%d %b %Y') }}</small></td><td>{{ item.division }}<br>{{ item.service }}</td><td>{{ item.status|replace('_',' ') }}{% if item.automatic_job and item.automatic_job.status == 'GENERATED' %}<p><a href="{{ url_for('automatic_services.download_deliverable', request_id=item.id) }}">Download deliverable</a></p>{% endif %}</td><td>{% if item.quote %}<a href="{{ url_for('customer_quotation', request_id=item.id) }}">View / print quotation</a><br>KSh {{ "{:,.0f}".format(item.quote.amount_kes) }}{% if item.quote.status == 'PAID' %}<strong> · PAID</strong>{% elif item.status == 'ACCEPTED' %}<form method="post" action="{{ url_for('pay_service_request', request_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label for="phone-{{ item.id }}">M-Pesa phone</label><input id="phone-{{ item.id }}" name="phone_number" value="{{ customer.phone }}" placeholder="07XXXXXXXX" required><button type="submit">Pay with M-Pesa STK Push</button></form>
+{% for item in requests %}<tr class="request-row" data-status="{{ 'paid' if item.quote and item.quote.status == 'PAID' else ('completed' if item.status|lower in ['completed','delivered'] else 'open') }}"><td>{{ item.reference_code or ('#' ~ item.id) }}<small>{{ item.created_at.strftime('%d %b %Y') }}</small></td><td>{{ item.division }}<br>{{ item.service }}</td><td>{{ item.status|replace('_',' ') }}{% if item.automatic_job and item.automatic_job.status == 'GENERATED' %}<p><a href="{{ url_for('automatic_services.download_deliverable', request_id=item.id) }}">Download deliverable</a></p>{% endif %}</td><td>{% if item.quote %}<a href="{{ url_for('customer_quotation', request_id=item.id) }}">View / print quotation</a><br>KSh {{ "{:,.0f}".format(item.quote.amount_kes) }}{% if item.quote.status == 'PAID' %}<strong> · PAID</strong>{% elif item.status == 'ACCEPTED' %}<form method="post" action="{{ url_for('pay_service_request', request_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label for="phone-{{ item.id }}">M-Pesa phone</label><input id="phone-{{ item.id }}" name="phone_number" value="{{ customer.phone }}" placeholder="07XXXXXXXX" required><button type="submit">Pay with M-Pesa STK Push</button></form>
 {% if manual_payment_number %}
 <div class="manual-mpesa">
 <p><strong>Prefer Send Money?</strong> Send KSh {{ "{:,.0f}".format(item.quote.amount_kes) }} to M-Pesa number <strong>{{ manual_payment_number }}</strong>. Then submit your transaction details below.</p>
@@ -111,4 +169,40 @@
 <label for="profile-org">Organisation</label><input id="profile-org" name="organization" maxlength="160" value="{{ customer.organization }}">
 <button type="submit">Save profile</button></form></section>
 <footer><a href="{{ url_for('public_home') }}">Vanman public website</a> · <a href="{{ url_for('privacy_notice') }}">Privacy notice</a></footer>
-</main></body></html>
+</main><script>
+(function(){
+  const body=document.body;
+  const button=document.getElementById('theme-toggle');
+  const key='vanman-customer-theme';
+  function applyTheme(theme){
+    const dark=theme==='dark';
+    body.classList.toggle('customer-dark',dark);
+    if(button){button.setAttribute('aria-pressed',String(dark));button.setAttribute('aria-label',dark?'Switch to light mode':'Switch to dark mode');button.innerHTML=dark?'☀ <span>Light mode</span>':'☾ <span>Dark mode</span>';}
+  }
+  let saved=null;
+  try{saved=localStorage.getItem(key);}catch(_error){}
+  applyTheme(saved||(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
+  if(button)button.addEventListener('click',function(){
+    const next=body.classList.contains('customer-dark')?'light':'dark';
+    applyTheme(next);
+    try{localStorage.setItem(key,next);}catch(_error){}
+  });
+  const search=document.getElementById('request-search');
+  const status=document.getElementById('request-status');
+  const rows=Array.from(document.querySelectorAll('.request-row'));
+  if(search&&status){
+    const empty=document.createElement('p');empty.className='empty-filter';empty.textContent='No requests match your search and filter.';search.closest('.customer-table-wrap')?.after(empty);
+    function filterRows(){
+      const term=search.value.trim().toLowerCase(),selected=status.value;
+      let shown=0;
+      rows.forEach(function(row){
+        const matchesText=row.textContent.toLowerCase().includes(term);
+        const matchesStatus=!selected||row.dataset.status===selected;
+        row.hidden=!(matchesText&&matchesStatus);if(!row.hidden)shown++;
+      });
+      empty.classList.toggle('visible',rows.length>0&&shown===0);
+    }
+    search.addEventListener('input',filterRows);status.addEventListener('change',filterRows);
+  }
+})();
+</script></body></html>
