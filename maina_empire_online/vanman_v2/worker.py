@@ -13,10 +13,15 @@ from sqlalchemy import create_engine,text
 logging.basicConfig(level=os.getenv("LOG_LEVEL","INFO"))
 log=logging.getLogger("vanman-v2-worker")
 
+def _database_url(uri):
+ uri=(uri or "").strip()
+ if uri.startswith("postgres://"): return uri.replace("postgres://","postgresql+psycopg://",1)
+ if uri.startswith("postgresql://"): return uri.replace("postgresql://","postgresql+psycopg://",1)
+ return uri
+
 def get_engine():
- uri=os.getenv("SUPABASE_DB_URL","").strip()
+ uri=_database_url(os.getenv("SUPABASE_DB_URL",""))
  if not uri: raise RuntimeError("SUPABASE_DB_URL is required for the delivery worker.")
- if uri.startswith("postgres://"):uri=uri.replace("postgres://","postgresql://",1)
  return create_engine(uri,pool_pre_ping=True,pool_size=2,max_overflow=1,future=True)
 
 def generate(product,brief):
