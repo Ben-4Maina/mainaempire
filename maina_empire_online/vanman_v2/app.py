@@ -1,0 +1,410 @@
+"""Fresh Supabase-first Vanman platform. Start: gunicorn vanman_v2.app:app"""
+import os,json,re,secrets,hashlib,hmac,time,urllib.request,urllib.error
+from uuid import uuid4
+from decimal import Decimal,InvalidOperation
+from contextlib import contextmanager
+from functools import wraps
+from flask import Flask,request,session,g,redirect,url_for,flash,jsonify,abort,render_template_string
+from flask_wtf.csrf import CSRFProtect
+from markupsafe import Markup
+from sqlalchemy import create_engine,text
+from sqlalchemy.engine import Engine
+
+app=Flask(__name__)
+key=os.getenv("SECRET_KEY","")
+if os.getenv("RENDER","").lower()=="true" and not key: raise RuntimeError("SECRET_KEY is required.")
+app.config.update(SECRET_KEY=key or "local-dev-change-before-deploy",SESSION_COOKIE_HTTPONLY=True,
+ SESSION_COOKIE_SECURE=os.getenv("RENDER","").lower()=="true",SESSION_COOKIE_SAMESITE="Lax",
+ PERMANENT_SESSION_LIFETIME=1209600,MAX_CONTENT_LENGTH=2*1024*1024)
+csrf=CSRFProtect(app); _engine=None; _uri=""
+BASE="""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>
+<title>{{ title }} · Vanman</title><style>
+:root{font-family:Inter,ui-sans-serif,system-ui;color:#172033;background:#f5f7fb}*{box-sizing:border-box}body{margin:0}.top{background:#101c34;color:white;padding:15px max(22px,calc((100% - 1160px)/2));display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}.brand{font-weight:850;letter-spacing:.12em;color:white;text-decoration:none}.brand span{display:inline-grid;place-items:center;background:#6b8cff;color:#fff;width:34px;height:34px;border-radius:10px;margin-right:9px}.brand small{display:block;font-size:9px;letter-spacing:.16em;color:#9daecb;margin-left:44px;margin-top:-7px}.nav{display:flex;gap:17px;align-items:center;flex-wrap:wrap}.nav a,.nav button{color:#dbe4f7;text-decoration:none;font-size:13px;background:none;border:0;cursor:pointer}.wrap{max-width:1160px;margin:36px auto;padding:0 22px;min-height:72vh}.hero{padding:65px 0 55px}.eyebrow{font-size:11px;font-weight:800;letter-spacing:.16em;color:#5474d8;text-transform:uppercase}.hero h1{font-size:clamp(42px,7vw,72px);line-height:1.04;letter-spacing:-.055em;margin:17px 0}.hero h1 span{color:#5979df}.hero p{font-size:18px;color:#65718a;max-width:650px;line-height:1.7}.button{display:inline-block;background:#315be8;color:white;border:0;border-radius:10px;padding:12px 18px;font-weight:700;text-decoration:none;cursor:pointer}.secondary{background:white;color:#28416d;border:1px solid #dce3f0}.button.full{width:100%;text-align:center}.button.small{padding:8px 12px;font-size:12px}.cards,.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:22px 0 34px}.card,.panel,.metric,.auth{background:white;border:1px solid #e5eaf3;border-radius:16px;padding:22px;box-shadow:0 5px 20px #15284a08}.card h3,.panel h2{margin:10px 0}.card p,.muted{color:#68758d;line-height:1.6}.card a{color:#315be8;text-decoration:none;font-weight:700}.metric span,.metric small{display:block;color:#738098;font-size:13px}.metric strong{display:block;font-size:29px;margin:8px 0}.heading{display:flex;justify-content:space-between;align-items:end;gap:18px;flex-wrap:wrap;margin-bottom:24px}.heading h1{font-size:36px;letter-spacing:-.04em;margin:8px 0}.role,.status{font-size:11px;background:#edf2ff;color:#3659bc;padding:6px 9px;border-radius:20px}.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}.auth{max-width:460px;margin:45px auto;padding:32px}.auth h1{font-size:32px;margin:8px 0}.auth p{color:#68758d}.field{display:block;margin:15px 0;font-size:13px;font-weight:700}.field input,.field textarea,.field select{display:block;width:100%;padding:12px;margin-top:7px;border:1px solid #dbe2ee;border-radius:9px;font:inherit;background:#fff}.notice{padding:12px 15px;border-radius:10px;margin:10px 0;background:#eaf1ff;color:#23458e}.notice.error{background:#fff0ef;color:#9e2d26}.notice.success{background:#eaf8f0;color:#17623b}.table{width:100%;border-collapse:collapse}.table th,.table td{text-align:left;padding:12px;border-bottom:1px solid #edf0f5;font-size:13px}.table th{color:#77839a}.row{display:flex;justify-content:space-between;gap:14px;align-items:center;padding:13px 0;border-bottom:1px solid #edf0f5}.row small{display:block;color:#77839a;margin-top:5px}.inline{display:inline}.price{font-size:21px;font-weight:800;margin:12px 0}.footer{text-align:center;color:#8a94a8;font-size:12px;padding:25px}.brief{font-size:12px;color:#718099}.keybox{overflow-wrap:anywhere;background:#101c34;color:#fff;padding:15px;border-radius:9px}.warning{border-color:#f3d49b;background:#fffaf0}
+</style></head><body><header class=top><a class=brand href="{{ url_for('home') }}"><span>V</span>VANMAN<small>BUSINESS OPERATING SYSTEM</small></a><nav class=nav>{% if user %}<a href="{{ url_for('dashboard') }}">Workspace</a><a href="{{ url_for('catalogue') }}">Products</a><a href="{{ url_for('crm') }}">CRM</a><a href="{{ url_for('desk') }}">Desk</a><a href="{{ url_for('analytics') }}">Analytics</a><a href="{{ url_for('developer') }}">Developer</a>{% if admin %}<a href="{{ url_for('admin') }}">Admin</a>{% endif %}<form class=inline method=post action="{{ url_for('logout') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button>Sign out</button></form>{% else %}<a href="{{ url_for('login') }}">Sign in</a><a class=button href="{{ url_for('signup') }}">Get started</a>{% endif %}</nav></header><main class=wrap>{% for category,msg in messages %}<div class="notice {{ category }}">{{ msg }}</div>{% endfor %}{{ body }}</main><footer class=footer>© {{ year }} Vanman Technologies · Secure business tools</footer></body></html>"""
+
+def page(title,body,**ctx):
+ user=current_user()
+ admin=bool(user and os.getenv("VANMAN_ADMIN_EMAIL","").strip().casefold()==user.get("email","").casefold())
+ return render_template_string(BASE,title=title,body=Markup(render_template_string(body,**ctx)),
+   user=user,admin=admin,messages=__import__("flask").get_flashed_messages(with_categories=True),
+   year=__import__("datetime").datetime.now().year,csrf_token=__import__("flask_wtf.csrf",fromlist=["generate_csrf"]).generate_csrf)
+
+def engine():
+ global _engine,_uri
+ uri=os.getenv("SUPABASE_DB_URL","").strip()
+ if not uri: raise RuntimeError("SUPABASE_DB_URL is not configured.")
+ if uri.startswith("postgres://"): uri=uri.replace("postgres://","postgresql://",1)
+ if uri!=_uri:
+  if _engine: _engine.dispose()
+  _engine=create_engine(uri,pool_pre_ping=True,pool_size=3,max_overflow=2,pool_recycle=300,future=True);_uri=uri
+ return _engine
+
+def configured(): return all(os.getenv(k,"").strip() for k in ("SUPABASE_URL","SUPABASE_ANON_KEY","SUPABASE_DB_URL"))
+
+def auth_call(path,payload=None,token=None):
+ base=os.getenv("SUPABASE_URL","").rstrip("/"); anon=os.getenv("SUPABASE_ANON_KEY","")
+ if not base or not anon: raise RuntimeError("Supabase Auth is not configured.")
+ headers={"apikey":anon,"Content-Type":"application/json"}
+ if token: headers["Authorization"]="Bearer "+token
+ data=json.dumps(payload).encode() if payload is not None else None
+ req=urllib.request.Request(base+"/auth/v1/"+path,data=data,headers=headers,method="POST" if data else "GET")
+ try:
+  with urllib.request.urlopen(req,timeout=15) as r:return json.loads(r.read().decode())
+ except urllib.error.HTTPError as e:
+  try:
+   d=json.loads(e.read().decode());msg=d.get("msg") or d.get("message") or d.get("error_description") or "Authentication failed."
+  except Exception:msg="Authentication failed."
+  raise ValueError(str(msg)[:200]) from e
+ except Exception as e: raise RuntimeError("Supabase Auth is unavailable. Try again.") from e
+
+def current_user():
+ if "v2user" in g:return g.v2user
+ token=session.get("access_token")
+ if not token:g.v2user=None;return None
+ try:u=auth_call("user",token=token)
+ except ValueError:
+  refresh=session.get("refresh_token")
+  try:
+   d=auth_call("token?grant_type=refresh_token",{"refresh_token":refresh})
+   session["access_token"]=d["access_token"];session["refresh_token"]=d.get("refresh_token",refresh);u=d["user"]
+  except Exception:session.clear();u=None
+ except Exception:u=None
+ g.v2user=u;return u
+
+def ensure_workspace(user):
+ uid=user["id"];name=((user.get("user_metadata") or {}).get("full_name") or user.get("email","").split("@")[0] or "My").strip()
+ with engine().begin() as c:
+  c.execute(text("insert into public.v2_profiles(id,full_name) values(cast(:u as uuid),:n) on conflict(id) do nothing"),{"u":uid,"n":name[:120]})
+  exists=c.execute(text("select workspace_id from public.v2_workspace_members where user_id=cast(:u as uuid) limit 1"),{"u":uid}).first()
+  if not exists:
+   wid=str(uuid4());slug=re.sub(r"[^a-z0-9]+","-",name.lower()).strip("-")[:32] or "workspace"
+   slug=slug+"-"+secrets.token_hex(3)
+   c.execute(text("insert into public.v2_workspaces(id,name,slug,owner_id) values(cast(:id as uuid),:n,:s,cast(:u as uuid))"),{"id":wid,"n":name[:100]+" Workspace","s":slug,"u":uid})
+   c.execute(text("insert into public.v2_workspace_members(workspace_id,user_id,role) values(cast(:w as uuid),cast(:u as uuid),'owner')"),{"w":wid,"u":uid})
+
+def require_login(fn):
+ @wraps(fn)
+ def wrapped(*a,**kw):
+  u=current_user()
+  if not u:return redirect(url_for("login",next=request.path))
+  if not configured():abort(503)
+  ensure_workspace(u);return fn(*a,**kw)
+ return wrapped
+
+def require_admin(fn):
+ @wraps(fn)
+ @require_login
+ def wrapped(*a,**kw):
+  expected=os.getenv("VANMAN_ADMIN_EMAIL","").strip().casefold()
+  if not expected or not hmac.compare_digest(expected,current_user().get("email","").casefold()):abort(403)
+  return fn(*a,**kw)
+ return wrapped
+
+@contextmanager
+def user_db(user):
+ claims=json.dumps({"sub":user["id"],"role":"authenticated","aud":"authenticated"})
+ with engine().begin() as c:
+  c.execute(text("set local role authenticated"))
+  c.execute(text("select set_config('request.jwt.claim.sub',:u,true)"),{"u":user["id"]})
+  c.execute(text("select set_config('request.jwt.claims',:v,true)"),{"v":claims})
+  yield c
+
+def workspace(user):
+ with user_db(user) as c:
+  r=c.execute(text("""select w.id::text id,w.name,w.slug,m.role from public.v2_workspaces w
+   join public.v2_workspace_members m on m.workspace_id=w.id where m.user_id=cast(:u as uuid) order by m.created_at limit 1"""),{"u":user["id"]}).mappings().first()
+  if not r:raise RuntimeError("Workspace membership not found.")
+  return dict(r)
+
+def paystack(path,payload):
+ key=os.getenv("PAYSTACK_SECRET_KEY","").strip()
+ if not key:raise RuntimeError("Paystack test/live key is not configured.")
+ req=urllib.request.Request("https://api.paystack.co/"+path,data=json.dumps(payload).encode(),
+  headers={"Authorization":"Bearer "+key,"Content-Type":"application/json"},method="POST")
+ try:
+  with urllib.request.urlopen(req,timeout=25) as r:d=json.loads(r.read().decode())
+ except Exception as e:raise RuntimeError("Paystack could not be reached; no payment was confirmed.") from e
+ if not d.get("status"):raise RuntimeError(str(d.get("message") or "Paystack declined the request.")[:180])
+ return d.get("data") or {}
+
+def minor(kes):return int((Decimal(str(kes))*100).quantize(Decimal("1")))
+
+def valid_signature(raw,headers):
+ modern=headers.get("Paystack-Signature","").strip();whsec=os.getenv("PAYSTACK_WEBHOOK_SECRET","").strip()
+ if modern:
+  if not whsec:return False
+  t=None;signatures=[]
+  for part in modern.split(","):
+   k,sep,v=part.strip().partition("=")
+   if not sep:continue
+   if k=="t":
+    if t is not None or not v.isdigit():return False
+    t=int(v)
+   elif k=="v1":
+    kid,colon,sig=v.partition(":")
+    if colon:signatures.append(sig)
+  if t is None or abs(int(time.time())-t)>300:return False
+  expected=hmac.new(whsec.encode(),str(t).encode()+b"."+raw,hashlib.sha512).hexdigest()
+  return any(re.fullmatch(r"[0-9a-f]{128}",s) and hmac.compare_digest(expected,s) for s in signatures)
+ old=headers.get("X-Paystack-Signature","");secret=os.getenv("PAYSTACK_SECRET_KEY","")
+ return bool(old and secret and re.fullmatch(r"[0-9a-f]{128}",old) and hmac.compare_digest(hmac.new(secret.encode(),raw,hashlib.sha512).hexdigest(),old))
+
+@app.after_request
+def headers(r):
+ r.headers.setdefault("X-Content-Type-Options","nosniff");r.headers.setdefault("X-Frame-Options","DENY")
+ r.headers.setdefault("Referrer-Policy","strict-origin-when-cross-origin");r.headers.setdefault("Cache-Control","no-store")
+ if os.getenv("RENDER","").lower()=="true":r.headers.setdefault("Strict-Transport-Security","max-age=31536000; includeSubDomains")
+ return r
+
+@app.get("/healthz")
+def health():
+ out={"auth_configured":bool(os.getenv("SUPABASE_URL") and os.getenv("SUPABASE_ANON_KEY")),
+  "database_configured":bool(os.getenv("SUPABASE_DB_URL")),"paystack_configured":bool(os.getenv("PAYSTACK_SECRET_KEY")),
+  "webhook_secret_configured":bool(os.getenv("PAYSTACK_WEBHOOK_SECRET")),
+  "gemini_configured":bool(os.getenv("GEMINI_API_KEY") and os.getenv("GEMINI_MODEL"))}
+ try:
+  if out["database_configured"]:
+   with engine().connect() as c:c.execute(text("select 1"))
+   out["database_connected"]=True
+  else:out["database_connected"]=False
+ except Exception:out["database_connected"]=False
+ out["ready"]=out["auth_configured"] and out["database_connected"]
+ return jsonify(out),200 if out["ready"] else 503
+
+@app.get("/")
+def home():
+ return page("One platform. Better business.", """<section class=hero><div class=eyebrow>THE BUSINESS OPERATING SYSTEM</div><h1>Run your business.<br><span>Move it forward.</span></h1><p>Customer relationships, service operations, business intelligence and developer integrations in one connected platform.</p><p><a class=button href="{{ url_for('signup') }}">Create your workspace</a> <a class="button secondary" href="{{ url_for('catalogue') }}">Explore products</a></p></section><div class=cards><article class=card><div class=eyebrow>01 · SALES</div><h3>Vanman CRM</h3><p>Leads, customers and sales pipelines.</p></article><article class=card><div class=eyebrow>02 · OPERATIONS</div><h3>Desk & Cloud</h3><p>Support tickets and team workflows.</p></article><article class=card><div class=eyebrow>03 · INTELLIGENCE</div><h3>Vanman Analytics</h3><p>Understand business performance.</p></article><article class=card><div class=eyebrow>04 · INTEGRATIONS</div><h3>Connect & Developer</h3><p>API access and connected applications.</p></article></div>""")
+
+AUTH="""<section class=auth><div class=eyebrow>VANMAN ACCOUNT</div><h1>{{ 'Create your workspace' if mode=='signup' else 'Welcome back' }}</h1><p>Secure access to your Vanman business workspace.</p><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}">{% if mode=='signup' %}<label class=field>Full name<input name=full_name required minlength=2></label>{% endif %}<label class=field>Email<input type=email name=email required></label><label class=field>Password<input type=password name=password required minlength="{{ 12 if mode=='signup' else 1 }}"></label><button class='button full'>{{ 'Create account' if mode=='signup' else 'Sign in' }}</button></form><p>{% if mode=='signup' %}Already registered? <a href="{{ url_for('login') }}">Sign in</a>{% else %}New to Vanman? <a href="{{ url_for('signup') }}">Create account</a>{% endif %}</p></section>"""
+@app.route("/signup",methods=["GET","POST"])
+def signup():
+ if request.method=="POST":
+  if not configured():flash("The platform's Supabase connection is not configured yet.","error")
+  else:
+   email=request.form.get("email","").strip().lower();password=request.form.get("password","");name=request.form.get("full_name","").strip()
+   if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+",email) or len(password)<12 or len(name)<2:flash("Enter a valid email, name and password of at least 12 characters.","error")
+   else:
+    try:
+     d=auth_call("signup",{"email":email,"password":password,"data":{"full_name":name}})
+     s=d.get("session") or d
+     if s.get("access_token"):
+      session.clear();session["access_token"]=s["access_token"];session["refresh_token"]=s.get("refresh_token","");session.permanent=True
+      ensure_workspace(d.get("user") or d);return redirect(url_for("dashboard"))
+     flash("Check your email to confirm your account, then sign in.","success");return redirect(url_for("login"))
+    except Exception as e:flash(str(e),"error")
+ return page("Create account",AUTH,mode="signup")
+
+@app.route("/login",methods=["GET","POST"])
+def login():
+ if request.method=="POST":
+  try:
+   d=auth_call("token?grant_type=password",{"email":request.form.get("email","").strip().lower(),"password":request.form.get("password","")})
+   session.clear();session["access_token"]=d["access_token"];session["refresh_token"]=d.get("refresh_token","");session.permanent=True
+   ensure_workspace(d["user"]);return redirect(url_for("dashboard"))
+  except Exception as e:flash(str(e),"error")
+ return page("Sign in",AUTH,mode="login")
+
+@app.post("/logout")
+def logout():session.clear();return redirect(url_for("home"))
+
+@app.get("/app")
+@require_login
+def dashboard():
+ u=current_user();w=workspace(u)
+ with user_db(u) as c:
+  stats={k:c.execute(text(q),{"w":w["id"]}).scalar_one() for k,q in {
+   "orders":"select count(*) from public.v2_service_orders where workspace_id=cast(:w as uuid)",
+   "contacts":"select count(*) from public.v2_crm_contacts where workspace_id=cast(:w as uuid)",
+   "deals":"select count(*) from public.v2_crm_deals where workspace_id=cast(:w as uuid)",
+   "tickets":"select count(*) from public.v2_desk_tickets where workspace_id=cast(:w as uuid)"}.items()}
+  orders=[dict(x) for x in c.execute(text("select order_number,status,amount_kes,created_at from public.v2_service_orders where workspace_id=cast(:w as uuid) order by created_at desc limit 8"),{"w":w["id"]}).mappings()]
+ return page("Workspace","""<div class=heading><div><div class=eyebrow>YOUR WORKSPACE</div><h1>{{ w.name }}</h1><p class=muted>Welcome, {{ u.email }} · {{ w.role }}</p></div><span class=role>{{ w.role }}</span></div><div class=metrics>{% for k,v in stats.items() %}<div class=metric><span>{{ k|title }}</span><strong>{{ v }}</strong><small>Workspace records</small></div>{% endfor %}</div><div class=cards><a class=card href="{{ url_for('catalogue') }}"><h3>Products & services</h3><p>Explore Vanman products and place a request.</p></a><a class=card href="{{ url_for('crm') }}"><h3>CRM</h3><p>Manage leads and customers.</p></a><a class=card href="{{ url_for('desk') }}"><h3>Desk & Cloud</h3><p>Track service and support requests.</p></a><a class=card href="{{ url_for('analytics') }}"><h3>Analytics</h3><p>Review your workspace activity.</p></a></div><section class=panel><h2>Recent orders</h2>{% for o in orders %}<div class=row><div><strong>{{ o.order_number }}</strong><small>{{ o.created_at.strftime('%d %b %Y') }}</small></div><span class=status>{{ o.status }}</span></div>{% else %}<p class=muted>No orders yet. Explore the catalogue to get started.</p>{% endfor %}</section>""",u=u,w=w,stats=stats,orders=orders)
+
+@app.get("/app/products")
+@require_login
+def catalogue():
+ with user_db(current_user()) as c:items=[dict(x) for x in c.execute(text("select * from public.v2_products where active=true order by display_order")).mappings()]
+ return page("Products","""<div class=heading><div><div class=eyebrow>PRODUCT CATALOGUE</div><h1>Products and services</h1><p class=muted>Submit a request. We confirm custom pricing before payment.</p></div></div><div class=cards>{% for p in items %}<article class=card><div class=eyebrow>{{ p.category }}</div><h3>{{ p.name }}</h3><p>{{ p.summary }}</p><div class=price>{% if p.price_kes and p.price_kes>0 %}KSh {{ '{:,.2f}'.format(p.price_kes) }}{% else %}Contact for pricing{% endif %}</div><form method=post action="{{ url_for('order_create',slug=p.slug) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>What do you need?<textarea name=brief rows=3 maxlength=5000 placeholder='Describe your requirements'></textarea></label><button class='button full'>Request this service</button></form></article>{% endfor %}</div>""",items=items)
+
+@app.post("/app/products/<slug>/order")
+@require_login
+def order_create(slug):
+ u=current_user();w=workspace(u)
+ with user_db(u) as c:p=c.execute(text("select id::text,price_kes from public.v2_products where slug=:s and active=true"),{"s":slug}).mappings().first()
+ if not p:abort(404)
+ brief=request.form.get("brief","").strip()
+ if len(brief)>5000:flash("Please keep the brief under 5,000 characters.","error");return redirect(url_for("catalogue"))
+ oid=str(uuid4());number="VAN-"+secrets.token_hex(5).upper();amount=Decimal(str(p["price_kes"] or 0))
+ with engine().begin() as c:c.execute(text("""insert into public.v2_service_orders(id,order_number,workspace_id,customer_user_id,product_id,status,amount_kes,requirements)
+ values(cast(:id as uuid),:n,cast(:w as uuid),cast(:u as uuid),cast(:p as uuid),'awaiting_payment',:a,jsonb_build_object('brief',:b))"""),
+ {"id":oid,"n":number,"w":w["id"],"u":u["id"],"p":p["id"],"a":amount,"b":brief})
+ flash("Order request created. "+("You can proceed to payment." if amount>0 else "Vanman will confirm the price before payment."),"success")
+ return redirect(url_for("order_detail",oid=oid))
+
+@app.get("/app/orders/<oid>")
+@require_login
+def order_detail(oid):
+ u=current_user()
+ with user_db(u) as c:
+  o=c.execute(text("""select o.id::text,o.order_number,o.status,o.amount_kes,o.requirements,o.created_at,p.name product
+  from public.v2_service_orders o join public.v2_products p on p.id=o.product_id
+  where o.id=cast(:id as uuid) and o.customer_user_id=cast(:u as uuid)"""),{"id":oid,"u":u["id"]}).mappings().first()
+  if not o:abort(404)
+  pays=[dict(x) for x in c.execute(text("select provider_reference,status,channel,amount_kes from public.v2_payment_transactions where order_id=cast(:id as uuid) order by created_at desc"),{"id":oid}).mappings()]
+  job=c.execute(text("select status,output,error_message from public.v2_delivery_jobs where order_id=cast(:id as uuid)"),{"id":oid}).mappings().first()
+ return page(o["order_number"],"""<div class=heading><div><div class=eyebrow>{{ o.order_number }}</div><h1>{{ o.product }}</h1><p class=muted>Status: {{ o.status }}</p></div></div><div class=split><section class=panel><h2>Order summary</h2><p>{{ o.requirements.brief if o.requirements else '' }}</p><div class=price>KSh {{ '{:,.2f}'.format(o.amount_kes) }}</div>{% if o.amount_kes>0 and o.status=='awaiting_payment' %}<form method=post action="{{ url_for('pay_order',oid=o.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Payment method<select name=channel><option value=card>Card checkout</option><option value=mpesa>M-PESA STK push</option></select></label><label class=field>M-PESA phone number<input name=phone placeholder=0712345678></label><button class='button full'>Pay securely with Paystack</button></form>{% else %}<p class=muted>Pricing must be confirmed before payment is available.</p>{% endif %}</section><section class=panel><h2>Payments</h2>{% for p in pays %}<div class=row><strong>{{ p.provider_reference }}</strong><span class=status>{{ p.status }}</span></div>{% else %}<p class=muted>No payment attempts.</p>{% endfor %}<h2>Delivery</h2>{% if job %}<p>{{ job.status }}</p>{% if job.output %}<pre>{{ job.output.text }}</pre>{% endif %}{% else %}<p class=muted>Delivery begins after verified payment.</p>{% endif %}</section></div>""",o=dict(o),pays=pays,job=dict(job) if job else None)
+
+@app.post("/app/orders/<oid>/pay")
+@require_login
+def pay_order(oid):
+ u=current_user();channel=request.form.get("channel","card");phone=request.form.get("phone","")
+ with user_db(u) as c:o=c.execute(text("""select o.id::text,o.order_number,o.amount_kes,o.status,p.name from public.v2_service_orders o join public.v2_products p on p.id=o.product_id
+ where o.id=cast(:id as uuid) and o.customer_user_id=cast(:u as uuid)"""),{"id":oid,"u":u["id"]}).mappings().first()
+ if not o:abort(404)
+ amount=Decimal(str(o["amount_kes"]))
+ if o["status"]!="awaiting_payment" or amount<=0:flash("A confirmed price is required before payment.","error");return redirect(url_for("order_detail",oid=oid))
+ if channel not in ("card","mpesa"):abort(400)
+ ref="VM"+secrets.token_hex(12).upper();payload={"email":u["email"],"amount":minor(amount),"currency":"KES","reference":ref,"metadata":{"order_id":oid,"order_number":o["order_number"]}}
+ try:
+  if channel=="card":
+   payload["callback_url"]=url_for("payment_return",_external=True);payload["channels"]=["card"];data=paystack("transaction/initialize",payload);auth_url=data.get("authorization_url");display=""
+  else:
+   digits=re.sub(r"\D","",phone)
+   if len(digits)==10 and digits.startswith("0"):digits="254"+digits[1:]
+   elif len(digits)==9 and digits[0] in "17":digits="254"+digits
+   if not re.fullmatch(r"254[17]\d{8}",digits):raise ValueError("Enter a valid Kenyan mobile number.")
+   payload["mobile_money"]={"phone":"+"+digits,"provider":"mpesa"};data=paystack("charge",payload);auth_url=data.get("authorization_url");display=data.get("display_text","")
+  with engine().begin() as c:c.execute(text("""insert into public.v2_payment_transactions(order_id,provider,provider_reference,channel,amount_kes,status,authorization_url,provider_payload)
+  values(cast(:o as uuid),'paystack',:r,:ch,:a,'pending',:url,cast(:p as jsonb))"""),
+  {"o":oid,"r":ref,"ch":channel,"a":amount,"url":auth_url,"p":json.dumps({"status":data.get("status"),"display_text":display})})
+  if auth_url:return redirect(auth_url)
+  flash(display or "Payment prompt sent. The order stays unpaid until Paystack confirms it.","success")
+ except Exception as e:flash(str(e),"error")
+ return redirect(url_for("order_detail",oid=oid))
+
+@app.get("/payments/return")
+@require_login
+def payment_return():
+ flash("Payment is being verified. Your order updates only after Paystack confirms it.","success");return redirect(url_for("dashboard"))
+
+@app.post("/webhooks/paystack")
+@csrf.exempt
+def paystack_webhook():
+ raw=request.get_data(cache=False,as_text=False)
+ if not valid_signature(raw,request.headers):return jsonify(ok=False),401
+ try:
+  event=json.loads(raw.decode());data=event.get("data") or {}
+  if event.get("event")!="charge.success":return jsonify(ok=True,ignored=True)
+  ref=str(data.get("reference") or "")
+  if not ref or data.get("currency")!="KES" or data.get("status")!="success":return jsonify(ok=False),400
+  with engine().begin() as c:
+   p=c.execute(text("""select t.id::text,t.order_id::text,t.amount_kes,o.workspace_id,o.product_id,pr.delivery_mode
+   from public.v2_payment_transactions t join public.v2_service_orders o on o.id=t.order_id join public.v2_products pr on pr.id=o.product_id
+   where t.provider_reference=:r for update"""),{"r":ref}).mappings().first()
+   if not p:return jsonify(ok=True,ignored=True)
+   if int(data.get("amount") or 0)!=minor(p["amount_kes"]):return jsonify(ok=False,error="amount_mismatch"),400
+   c.execute(text("""insert into public.v2_webhook_events(provider,event_id,event_type,payload,signature_verified,processed_at)
+    values('paystack',:id,'charge.success',cast(:p as jsonb),true,now()) on conflict(provider,event_id) do nothing"""),
+    {"id":ref+":charge.success","p":json.dumps(event)})
+   c.execute(text("update public.v2_payment_transactions set status='success',verified_at=now(),updated_at=now() where id=cast(:id as uuid) and status<>'success'"),{"id":p["id"]})
+   c.execute(text("update public.v2_service_orders set status='paid',updated_at=now() where id=cast(:id as uuid) and status in ('awaiting_payment','paid')"),{"id":p["order_id"]})
+   if p["delivery_mode"] in ("automatic","assisted","manual"):
+    status="queued" if p["delivery_mode"]=="automatic" else "manual_review"
+    c.execute(text("insert into public.v2_delivery_jobs(order_id,status) values(cast(:o as uuid),:s) on conflict(order_id) do nothing"),{"o":p["order_id"],"s":status})
+    if status=="queued":c.execute(text("update public.v2_service_orders set status='queued' where id=cast(:o as uuid)"),{"o":p["order_id"]})
+   elif p["delivery_mode"]=="workspace":
+    c.execute(text("insert into public.v2_subscriptions(workspace_id,product_id,status,starts_at) select workspace_id,product_id,'active',now() from public.v2_service_orders where id=cast(:o as uuid)"),{"o":p["order_id"]})
+  return jsonify(ok=True)
+ except Exception:app.logger.exception("Paystack webhook failed");return jsonify(ok=False),500
+
+@app.route("/app/crm",methods=["GET","POST"])
+@require_login
+def crm():
+ u=current_user();w=workspace(u)
+ if request.method=="POST":
+  n=request.form.get("name","").strip()
+  if len(n)<2:flash("Enter a contact name.","error")
+  else:
+   with user_db(u) as c:c.execute(text("insert into public.v2_crm_contacts(workspace_id,owner_id,name,email,phone,company) values(cast(:w as uuid),cast(:u as uuid),:n,:e,:p,:co)"),
+    {"w":w["id"],"u":u["id"],"n":n,"e":request.form.get("email","")[:180],"p":request.form.get("phone","")[:50],"co":request.form.get("company","")[:180]})
+   flash("Contact saved.","success")
+  return redirect(url_for("crm"))
+ with user_db(u) as c:rows=[dict(x) for x in c.execute(text("select name,email,phone,company,status from public.v2_crm_contacts where workspace_id=cast(:w as uuid) order by created_at desc limit 250"),{"w":w["id"]}).mappings()]
+ return page("CRM","""<div class=heading><div><div class=eyebrow>VANMAN CRM</div><h1>Customer relationships</h1></div></div><div class=split><section class=panel><h2>Add contact</h2><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}">{% for f in ['name','email','phone','company'] %}<label class=field>{{ f|title }}<input name={{ f }} {% if f=='name' %}required{% endif %}></label>{% endfor %}<button class=button>Save contact</button></form></section><section class=panel><h2>Contacts · {{ rows|length }}</h2>{% for r in rows %}<div class=row><div><strong>{{ r.name }}</strong><small>{{ r.company or r.email or r.phone }}</small></div><span class=status>{{ r.status }}</span></div>{% else %}<p class=muted>No contacts yet.</p>{% endfor %}</section></div>""",rows=rows,w=w)
+
+@app.route("/app/desk",methods=["GET","POST"])
+@require_login
+def desk():
+ u=current_user();w=workspace(u)
+ if request.method=="POST":
+  s=request.form.get("subject","").strip();d=request.form.get("description","").strip()
+  if len(s)<4 or len(d)<5:flash("Add a subject and description.","error")
+  else:
+   with user_db(u) as c:c.execute(text("""insert into public.v2_desk_tickets(workspace_id,created_by,ticket_number,subject,description)
+    values(cast(:w as uuid),cast(:u as uuid),:n,:s,:d)"""),{"w":w["id"],"u":u["id"],"n":"VD-"+secrets.token_hex(4).upper(),"s":s[:180],"d":d[:5000]})
+   flash("Support ticket created.","success")
+  return redirect(url_for("desk"))
+ with user_db(u) as c:rows=[dict(x) for x in c.execute(text("select ticket_number,subject,status,priority,created_at from public.v2_desk_tickets where workspace_id=cast(:w as uuid) order by created_at desc limit 150"),{"w":w["id"]}).mappings()]
+ return page("Desk & Cloud","""<div class=heading><div><div class=eyebrow>VANMAN DESK & CLOUD</div><h1>Service desk</h1></div></div><div class=split><section class=panel><h2>Create ticket</h2><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Subject<input name=subject required minlength=4></label><label class=field>Description<textarea name=description required rows=5></textarea></label><button class=button>Create ticket</button></form></section><section class=panel><h2>Tickets</h2>{% for r in rows %}<div class=row><div><strong>{{ r.ticket_number }} · {{ r.subject }}</strong><small>{{ r.created_at.strftime('%d %b %Y') }}</small></div><span class=status>{{ r.status }}</span></div>{% else %}<p class=muted>No tickets yet.</p>{% endfor %}</section></div>""",rows=rows)
+
+@app.get("/app/analytics")
+@require_login
+def analytics():
+ u=current_user();w=workspace(u)
+ with user_db(u) as c:
+  stats={k:c.execute(text(q),{"w":w["id"]}).scalar_one() for k,q in {
+   "orders":"select count(*) from public.v2_service_orders where workspace_id=cast(:w as uuid)",
+   "paid_orders":"select count(*) from public.v2_service_orders where workspace_id=cast(:w as uuid) and status in ('paid','queued','processing','delivered')",
+   "revenue_kes":"select coalesce(sum(amount_kes),0) from public.v2_service_orders where workspace_id=cast(:w as uuid) and status in ('paid','queued','processing','delivered')",
+   "contacts":"select count(*) from public.v2_crm_contacts where workspace_id=cast(:w as uuid)",
+   "open_tickets":"select count(*) from public.v2_desk_tickets where workspace_id=cast(:w as uuid) and status not in ('resolved','closed')"}.items()}
+ return page("Analytics","""<div class=heading><div><div class=eyebrow>VANMAN ANALYTICS</div><h1>Business overview</h1></div></div><div class=metrics>{% for k,v in stats.items() %}<div class=metric><span>{{ k|replace('_',' ')|title }}</span><strong>{% if k=='revenue_kes' %}KSh {{ '{:,.2f}'.format(v) }}{% else %}{{ v }}{% endif %}</strong></div>{% endfor %}</div><section class=panel><p class=muted>Revenue includes only orders with a verified successful payment. Pending and failed transactions are excluded.</p></section>""",stats=stats)
+
+@app.route("/app/developer",methods=["GET","POST"])
+@require_login
+def developer():
+ u=current_user();w=workspace(u);issued=session.pop("v2_api_key",None)
+ if request.method=="POST":
+  label=request.form.get("label","").strip()
+  if len(label)<2:flash("Enter a key label.","error")
+  else:
+   raw="vm_live_"+secrets.token_urlsafe(32)
+   with engine().begin() as c:c.execute(text("insert into public.v2_api_keys(workspace_id,label,prefix,key_hash) values(cast(:w as uuid),:l,:p,:h)"),
+    {"w":w["id"],"l":label[:100],"p":raw[:16],"h":hashlib.sha256(raw.encode()).hexdigest()})
+   session["v2_api_key"]=raw;return redirect(url_for("developer"))
+ return page("Connect & Developer","""<div class=heading><div><div class=eyebrow>CONNECT & DEVELOPER</div><h1>Developer workspace</h1></div></div>{% if issued %}<section class='panel warning'><h2>Copy your API key now</h2><p>This is the only time it will be shown.</p><div class=keybox>{{ issued }}</div></section>{% endif %}<section class=panel><h2>Create API key</h2><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Key label<input name=label required placeholder='Production app'></label><button class=button>Generate key</button></form></section>""",issued=issued)
+
+@app.get("/admin")
+@require_admin
+def admin():
+ with engine().connect() as c:
+  stats={k:c.execute(text(q)).scalar_one() for k,q in {
+   "users":"select count(*) from auth.users","workspaces":"select count(*) from public.v2_workspaces",
+   "orders":"select count(*) from public.v2_service_orders","paid_payments":"select count(*) from public.v2_payment_transactions where status='success'",
+   "queued_deliveries":"select count(*) from public.v2_delivery_jobs where status='queued'"}.items()}
+  products=[dict(x) for x in c.execute(text("select id::text,name,price_kes,billing_model,delivery_mode from public.v2_products order by display_order")).mappings()]
+  orders=[dict(x) for x in c.execute(text("select o.id::text,o.order_number,o.status,o.amount_kes,o.created_at,p.name product from public.v2_service_orders o join public.v2_products p on p.id=o.product_id order by o.created_at desc limit 40")).mappings()]
+ return page("Platform admin","""<div class=heading><div><div class=eyebrow>PLATFORM CONTROL</div><h1>Administrator console</h1></div></div><div class=metrics>{% for k,v in stats.items() %}<div class=metric><span>{{ k|replace('_',' ')|title }}</span><strong>{{ v }}</strong></div>{% endfor %}</div><section class=panel><h2>Product pricing</h2>{% for p in products %}<form class=row method=post action="{{ url_for('set_price',pid=p.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><div><strong>{{ p.name }}</strong><small>{{ p.delivery_mode }}</small></div><input type=number name=price min=0 step=.01 value="{{ p.price_kes or '' }}" placeholder=Price required><button class='button small'>Save</button></form>{% endfor %}</section><section class=panel><h2>Recent orders · quote requests</h2>{% for o in orders %}<form class=row method=post action="{{ url_for('quote',oid=o.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><div><strong>{{ o.order_number }} · {{ o.product }}</strong><small>{{ o.status }}</small></div><input type=number name=amount min=.01 step=.01 value="{{ o.amount_kes if o.amount_kes else '' }}" placeholder=Quote required><button class='button small'>Set quote</button></form>{% endfor %}</section>""",stats=stats,products=products,orders=orders)
+
+@app.post("/admin/products/<pid>/price")
+@require_admin
+def set_price(pid):
+ try:a=Decimal(request.form.get("price",""));assert a.is_finite() and a>=0
+ except Exception:flash("Enter a valid price.","error");return redirect(url_for("admin"))
+ with engine().begin() as c:r=c.execute(text("update public.v2_products set price_kes=:a,billing_model=case when :a=0 then 'free' else 'one_time' end,updated_at=now() where id=cast(:id as uuid)"),{"a":a,"id":pid})
+ if r.rowcount!=1:abort(404)
+ flash("Price updated.","success");return redirect(url_for("admin"))
+
+@app.post("/admin/orders/<oid>/quote")
+@require_admin
+def quote(oid):
+ try:a=Decimal(request.form.get("amount",""));assert a.is_finite() and a>0
+ except Exception:flash("Enter a valid quote.","error");return redirect(url_for("admin"))
+ with engine().begin() as c:r=c.execute(text("update public.v2_service_orders set amount_kes=:a,updated_at=now() where id=cast(:id as uuid) and status='awaiting_payment'"),{"a":a,"id":oid})
+ if r.rowcount!=1:abort(404)
+ flash("Quote saved. Customer can now pay.","success");return redirect(url_for("admin"))
+
+@app.errorhandler(503)
+def unavailable(e):return page("Setup required","<section class=auth><h1>Vanman is being configured</h1><p class=muted>The secure Supabase connection is not ready. Please try again later.</p></section>"),503
+
+if __name__=="__main__":app.run(host="0.0.0.0",port=int(os.getenv("PORT","5000")))
