@@ -5,7 +5,7 @@ import pytest
 
 from app import app, db, limiter, CustomerAccount
 from saas_workspace import (
-    Workspace, WorkspaceMembership, CRMContact, WorkspaceDocument,
+    Workspace, WorkspaceMembership, WorkspaceInvitation, CRMContact, WorkspaceDocument,
     DeskTicket, WorkspaceAPIKey,
 )
 from test_db_safety import assert_isolated_test_database
