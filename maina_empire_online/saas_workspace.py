@@ -651,3 +651,85 @@ def workspace_api_tickets():
         "status": ticket.status, "created_at": ticket.created_at.isoformat(),
         "updated_at": ticket.updated_at.isoformat(),
     } for ticket in tickets]})
+
+
+class WorkspaceInvitation(db.Model):
+    """Single-use, email-bound invitation to a private customer workspace."""
+    id = db.Column(db.Integer, primary_key=True)
+    workspace_id = db.Column(db.Integer, db.ForeignKey("workspace.id"), nullable=False, index=True)
+    email = db.Column(db.String(180), nullable=False, index=True)
+    role = db.Column(db.String(16), nullable=False, default="member")
+    token_hash = db.Column(db.String(64), nullable=False, unique=True)
+    invited_by_customer_id = db.Column(db.Integer, db.ForeignKey("customer_account.id"), nullable=False)
+    expires_at = db.Column(db.DateTime, nullable=False)
+    accepted_at = db.Column(db.DateTime)
+    revoked_at = db.Column(db.DateTime)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+
+@saas_workspace.route("/workspace/invitations", methods=["POST"])
+@_minimum_role("admin")
+def workspace_create_invitation(account, workspace, membership):
+    email = request.form.get("email", "").strip().lower()
+    role = request.form.get("role", "member").strip().lower()
+    if (not email or len(email) > 180 or "@" not in email
+            or role not in ("admin", "member", "viewer")):
+        abort(400)
+    from app import CustomerAccount
+    invited_account = CustomerAccount.query.filter_by(email=email, active=True).first()
+    if invited_account and WorkspaceMembership.query.filter_by(
+            workspace_id=workspace.id, customer_id=invited_account.id).first():
+        flash("That customer is already a member of this workspace.", "info")
+        return redirect(url_for("saas_workspace.workspace_home") + "#team")
+
+    from datetime import timedelta
+    now = utcnow()
+    WorkspaceInvitation.query.filter_by(
+        workspace_id=workspace.id, email=email, accepted_at=None, revoked_at=None
+    ).update({"revoked_at": now}, synchronize_session=False)
+    raw_token = secrets.token_urlsafe(32)
+    invitation = WorkspaceInvitation(
+        workspace_id=workspace.id, email=email, role=role,
+        token_hash=hashlib.sha256(raw_token.encode("utf-8")).hexdigest(),
+        invited_by_customer_id=account.id,
+        expires_at=now + timedelta(days=7),
+    )
+    db.session.add(invitation)
+    db.session.commit()
+    invite_url = url_for("saas_workspace.workspace_accept_invitation",
+                         token=raw_token, _external=True)
+    flash("Invitation created. Share this private, single-use link with " + email
+          + " (valid for 7 days): " + invite_url, "success")
+    return redirect(url_for("saas_workspace.workspace_home") + "#team")
+
+
+@saas_workspace.route("/workspace/invitations/<token>", methods=["GET", "POST"])
+def workspace_accept_invitation(token):
+    account = current_customer()
+    if not account:
+        flash("Sign in or create a customer account using the invited email, then open the invitation link again.", "info")
+        return redirect(url_for("portal_login"))
+    digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    invitation = WorkspaceInvitation.query.filter_by(token_hash=digest).first()
+    now = utcnow()
+    if (not invitation or invitation.accepted_at or invitation.revoked_at
+            or invitation.expires_at <= now):
+        abort(404)
+    if (account.email or "").strip().lower() != invitation.email:
+        abort(403)
+    workspace = db.session.get(Workspace, invitation.workspace_id)
+    if not workspace:
+        abort(404)
+    if request.method == "POST":
+        existing = WorkspaceMembership.query.filter_by(
+            workspace_id=workspace.id, customer_id=account.id).first()
+        if not existing:
+            db.session.add(WorkspaceMembership(
+                workspace_id=workspace.id, customer_id=account.id, role=invitation.role))
+        invitation.accepted_at = now
+        db.session.commit()
+        session["active_workspace_id"] = workspace.id
+        flash("You joined " + workspace.name + ".", "success")
+        return redirect(url_for("saas_workspace.workspace_home"))
+    return render_template("workspace_invitation.html",
+                           invitation=invitation, workspace=workspace, account=account)

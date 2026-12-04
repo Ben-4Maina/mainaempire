@@ -5,7 +5,7 @@ import pytest
 
 from app import app, db, limiter, CustomerAccount
 from saas_workspace import (
-    Workspace, WorkspaceMembership, CRMContact, WorkspaceDocument,
+    Workspace, WorkspaceMembership, WorkspaceInvitation, CRMContact, WorkspaceDocument,
     DeskTicket, WorkspaceAPIKey,
 )
 from test_db_safety import assert_isolated_test_database
@@ -219,3 +219,54 @@ def test_workspace_api_can_create_contact_and_update_own_ticket_only(workspace_c
             workspace_id=workspace_a_id, name="API Contact").count() == 1
         assert db.session.get(DeskTicket, ticket_a_id).status == "IN_PROGRESS"
         assert db.session.get(DeskTicket, ticket_b_id).status == "OPEN"
+
+
+
+def test_workspace_invitation_is_email_bound_single_use_and_role_scoped(workspace_client):
+    _, workspace_a_id, _ = workspace_client
+    owner = _owner_client("owner-a@example.test", workspace_a_id)
+    created = owner.post("/workspace/invitations", data={
+        "email": "new-member@example.test", "role": "member",
+    }, follow_redirects=False)
+    assert created.status_code == 302
+    with owner.session_transaction() as session:
+        flashes = session.get("_flashes", [])
+    message = " ".join(item[1] for item in flashes)
+    marker = "/workspace/invitations/"
+    assert marker in message, message
+    token = message.split(marker, 1)[1].split()[0]
+
+    with app.app_context():
+        invitee = CustomerAccount(name="New Member", email="new-member@example.test")
+        invitee.set_password("StrongWorkspacePassword123!")
+        wrong_user = CustomerAccount(name="Wrong Email", email="wrong@example.test")
+        wrong_user.set_password("StrongWorkspacePassword123!")
+        db.session.add_all([invitee, wrong_user])
+        db.session.commit()
+        invitee_id = invitee.id
+
+    wrong_client = _owner_client("wrong@example.test", workspace_a_id)
+    assert wrong_client.get(f"/workspace/invitations/{token}").status_code == 403
+
+    invitee_client = _owner_client("new-member@example.test", workspace_a_id)
+    accepted_page = invitee_client.get(f"/workspace/invitations/{token}")
+    assert accepted_page.status_code == 200
+    accepted = invitee_client.post(f"/workspace/invitations/{token}")
+    assert accepted.status_code == 302
+    with app.app_context():
+        membership = WorkspaceMembership.query.filter_by(
+            workspace_id=workspace_a_id, customer_id=invitee_id
+        ).one()
+        assert membership.role == "member"
+        assert WorkspaceInvitation.query.filter_by(
+            workspace_id=workspace_a_id, email="new-member@example.test"
+        ).one().accepted_at is not None
+    assert invitee_client.get(f"/workspace/invitations/{token}").status_code == 404
+
+
+def test_viewer_cannot_create_workspace_invitation(workspace_client):
+    client, _, _ = workspace_client
+    response = client.post("/workspace/invitations", data={
+        "email": "someone@example.test", "role": "member",
+    })
+    assert response.status_code == 403
