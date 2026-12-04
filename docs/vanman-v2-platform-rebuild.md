@@ -9,14 +9,17 @@ V2 is a clean Supabase-first platform, separate from the legacy Flask/SQLite/Pos
 - **Web application:** Flask, served with `gunicorn vanman_v2.app:app`.
 - **Identity:** Supabase Auth email/password. The server validates sessions with Supabase Auth and refreshes expired access tokens.
 - **Database:** Supabase PostgreSQL using a server-only connection URI. Normal workspace reads and writes run under the PostgreSQL `authenticated` role with JWT claims set so row-level security is enforced.
-- **Tenant model:** one workspace per new account by default, with role-based membership records and workspace-scoped CRM, tickets, orders, subscriptions and reporting.
+- **Tenant model:** one workspace per new account by default, with workspace invitations, member/manager roles, workspace switching and workspace-scoped CRM, tickets, files, orders, subscriptions and reporting.
+- **File storage:** private Supabase Storage bucket with workspace-member-only object policies and a 10 MB allow-listed upload limit.
+- **Developer API:** bearer API keys stored as SHA-256 hashes, revocation, workspace/contacts/orders endpoints, and a 120-request-per-minute per-key limit.
+- **Subscription access:** CRM, Desk & Cloud, Analytics and Connect & Developer routes are gated by an active product entitlement. One-time purchases grant permanent entitlement; monthly purchases grant one month and require manual renewal. Automatic recurring Paystack billing is not implemented.
 - **Payments:** Paystack Checkout for cards and Paystack Charge API for Kenyan M-PESA STK push. Amounts are sourced from server-side order quotes; the browser cannot set an amount.
 - **Fulfilment:** a separate worker claims queued jobs using `FOR UPDATE SKIP LOCKED` and generates Maina-AI deliverables through Gemini. Missing AI configuration sends work to manual review; it is never marked delivered.
 - **Platform owner:** the administrator console is enabled only for the email configured in `VANMAN_ADMIN_EMAIL`.
 
 ## Database
 
-The V2 tables are prefixed with `v2_` to keep the new schema clearly separated. They include profiles, workspaces, workspace members, products, subscriptions, service orders, payment transactions, delivery jobs, CRM contacts/deals, Desk tickets/messages, analytics events, developer apps/API keys, audit events and webhook events.
+The V2 tables are prefixed with `v2_` to keep the new schema clearly separated. They include profiles, workspaces, workspace members/invitations, private file metadata, products, subscriptions, service orders, payment transactions, delivery jobs, CRM contacts/deals, Desk tickets/messages, analytics events, developer apps/API keys/request events, audit events and webhook events.
 
 RLS is enabled across all V2 tables. Client access to API-key hashes and webhook event payloads is explicitly denied. Payment and fulfilment rows are read-only to customers. Trusted server routes and workers perform privileged writes after validating the authenticated user, order ownership, payment signature, amount and currency.
 
@@ -52,7 +55,7 @@ Set these as private Render environment variables (never in GitHub or browser co
 | `PAYSTACK_SECRET_KEY` | Paystack test key initially, live key only after acceptance |
 | `PAYSTACK_WEBHOOK_SECRET` | Paystack webhook signing secret (`whsec_...`) |
 | `GEMINI_API_KEY` | Google Gemini API key |
-| `GEMINI_MODEL` | Exact Gemini model ID available to the account |
+| `GEMINI_MODEL` | `gemini-3.8-flash` is the selected current stable Flash default; verify availability with the API key |
 
 Do not change the legacy service's existing `DATABASE_URL` while it is still serving production traffic.
 
@@ -77,5 +80,7 @@ Four SaaS products and four Maina-AI service products are seeded. Prices intenti
 - Supabase Auth email confirmation, the Auth redirect URL, and the V2 environment variables still need configuration.
 - The web app and worker need a clean build, route tests and a sandbox signup/order/payment/webhook/delivery test.
 - The owner must set approved product prices and the correct admin email.
-- CRM contacts and Desk tickets are implemented; deal management, ticket replies/assignment, full analytics charts, app registration and public API endpoints remain follow-on work.
+- The developer API currently exposes workspace profile, contacts (list/create) and recent orders; additional CRUD resources, webhooks, richer analytics and full subscription renewal flows remain follow-on work.
+- Team invitations generate secure, expiring links that an owner/manager must share with the invited person; outbound invitation email delivery is not configured.
+- Private files are limited to PDF, PNG, JPG, TXT, CSV, DOCX and XLSX up to 10 MB each.
 - No production payment can be processed until Paystack test webhooks pass end-to-end verification.
