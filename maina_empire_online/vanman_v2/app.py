@@ -265,6 +265,8 @@ def pay_order(oid):
  if o["status"]!="awaiting_payment" or amount<=0:flash("A confirmed price is required before payment.","error");return redirect(url_for("order_detail",oid=oid))
  if channel not in ("card","mpesa"):abort(400)
  ref="VM"+secrets.token_hex(12).upper();payload={"email":u["email"],"amount":minor(amount),"currency":"KES","reference":ref,"metadata":{"order_id":oid,"order_number":o["order_number"]}}
+ with engine().begin() as c:c.execute(text("""insert into public.v2_payment_transactions(order_id,provider,provider_reference,channel,amount_kes,status)
+  values(cast(:o as uuid),'paystack',:r,:ch,:a,'initiated')"""),{"o":oid,"r":ref,"ch":channel,"a":amount})
  try:
   if channel=="card":
    payload["callback_url"]=url_for("payment_return",_external=True);payload["channels"]=["card"];data=paystack("transaction/initialize",payload);auth_url=data.get("authorization_url");display=""
@@ -274,12 +276,14 @@ def pay_order(oid):
    elif len(digits)==9 and digits[0] in "17":digits="254"+digits
    if not re.fullmatch(r"254[17]\d{8}",digits):raise ValueError("Enter a valid Kenyan mobile number.")
    payload["mobile_money"]={"phone":"+"+digits,"provider":"mpesa"};data=paystack("charge",payload);auth_url=data.get("authorization_url");display=data.get("display_text","")
-  with engine().begin() as c:c.execute(text("""insert into public.v2_payment_transactions(order_id,provider,provider_reference,channel,amount_kes,status,authorization_url,provider_payload)
-  values(cast(:o as uuid),'paystack',:r,:ch,:a,'pending',:url,cast(:p as jsonb))"""),
-  {"o":oid,"r":ref,"ch":channel,"a":amount,"url":auth_url,"p":json.dumps({"status":data.get("status"),"display_text":display})})
+  with engine().begin() as c:c.execute(text("""update public.v2_payment_transactions set status='pending',authorization_url=:url,
+   provider_payload=cast(:p as jsonb),updated_at=now() where provider_reference=:r"""),
+   {"url":auth_url,"p":json.dumps({"status":data.get("status"),"display_text":display}),"r":ref})
   if auth_url:return redirect(auth_url)
   flash(display or "Payment prompt sent. The order stays unpaid until Paystack confirms it.","success")
- except Exception as e:flash(str(e),"error")
+ except Exception as e:
+  with engine().begin() as c:c.execute(text("update public.v2_payment_transactions set status='failed',updated_at=now() where provider_reference=:r and status='initiated'"),{"r":ref})
+  flash(str(e),"error")
  return redirect(url_for("order_detail",oid=oid))
 
 @app.get("/payments/return")
