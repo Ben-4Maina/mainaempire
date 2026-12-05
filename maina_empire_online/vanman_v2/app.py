@@ -175,7 +175,7 @@ def health():
  out={"auth_configured":bool(os.getenv("SUPABASE_URL") and os.getenv("SUPABASE_ANON_KEY")),
   "database_configured":bool(os.getenv("SUPABASE_DB_URL")),"paystack_configured":bool(os.getenv("PAYSTACK_SECRET_KEY")),
   "webhook_secret_configured":bool(os.getenv("PAYSTACK_WEBHOOK_SECRET")),
-  "openai_configured":bool(os.getenv("OPENAI_API_KEY") and os.getenv("OPENAI_MODEL","gpt-6.2-sol"))}
+  "gemini_configured":bool(os.getenv("GEMINI_API_KEY") and os.getenv("GEMINI_MODEL","gemini-2.5-flash"))}
  try:
   if out["database_configured"]:
    with engine().connect() as c:c.execute(text("select 1"))
