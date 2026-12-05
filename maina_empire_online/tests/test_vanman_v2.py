@@ -40,6 +40,32 @@ class VanmanV2Tests(unittest.TestCase):
         rules = {rule.rule for rule in app.url_map.iter_rules()}
         self.assertIn("/app/developer/docs", rules)
 
+
+    def test_openai_worker_parses_responses_api_output(self):
+        from vanman_v2.worker import generate
+
+        class FakeResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return json.dumps({"output": [{"content": [
+                    {"type": "output_text", "text": "Vanman test draft"}
+                ]}]}).encode()
+
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "unit-test-key", "OPENAI_MODEL": "gpt-6.2-sol"}):
+            with patch("urllib.request.urlopen", return_value=FakeResponse()) as mocked:
+                result = generate("Maina-AI Business Profile", "Test brief")
+
+        self.assertEqual(result["text"], "Vanman test draft")
+        request = mocked.call_args.args[0]
+        self.assertEqual(request.full_url, "https://api.openai.com/v1/responses")
+        self.assertEqual(request.get_header("Authorization"), "Bearer unit-test-key")
+        self.assertEqual(json.loads(request.data)["model"], "gpt-6.2-sol")
+
     def test_openai_worker_refuses_to_fake_delivery_without_credentials(self):
         from vanman_v2.worker import generate
         with patch.dict(os.environ, {"OPENAI_API_KEY": "", "OPENAI_MODEL": ""}):
