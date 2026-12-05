@@ -28,7 +28,6 @@ class VanmanV2Tests(unittest.TestCase):
         self.assertEqual(make_url(_database_url("postgresql://user:pass@host/db")).drivername, "postgresql+psycopg")
         self.assertEqual(make_url(_database_url("postgres://user:pass@host/db")).drivername, "postgresql+psycopg")
 
-
     def test_workspace_features_are_registered(self):
         rules = {rule.rule for rule in app.url_map.iter_rules()}
         for path in ("/app/team", "/app/files", "/app/subscriptions",
@@ -40,8 +39,7 @@ class VanmanV2Tests(unittest.TestCase):
         rules = {rule.rule for rule in app.url_map.iter_rules()}
         self.assertIn("/app/developer/docs", rules)
 
-
-    def test_openai_worker_parses_responses_api_output(self):
+    def test_gemini_worker_parses_generate_content_output(self):
         from vanman_v2.worker import generate
 
         class FakeResponse:
@@ -52,24 +50,26 @@ class VanmanV2Tests(unittest.TestCase):
                 return False
 
             def read(self):
-                return json.dumps({"output": [{"content": [
-                    {"type": "output_text", "text": "Vanman test draft"}
-                ]}]}).encode()
+                return json.dumps({"candidates": [{"content": {"parts": [
+                    {"text": "Vanman test draft"}
+                ]}}]}).encode()
 
-        with patch.dict(os.environ, {"OPENAI_API_KEY": "unit-test-key", "OPENAI_MODEL": "gpt-6.2-sol"}):
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "unit-test-key", "GEMINI_MODEL": "gemini-2.5-flash"}):
             with patch("urllib.request.urlopen", return_value=FakeResponse()) as mocked:
                 result = generate("Maina-AI Business Profile", "Test brief")
 
         self.assertEqual(result["text"], "Vanman test draft")
         request = mocked.call_args.args[0]
-        self.assertEqual(request.full_url, "https://api.openai.com/v1/responses")
-        self.assertEqual(request.get_header("Authorization"), "Bearer unit-test-key")
-        self.assertEqual(json.loads(request.data)["model"], "gpt-6.2-sol")
+        self.assertIn("generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", request.full_url)
+        self.assertEqual(request.get_header("X-goog-api-key"), "unit-test-key")
+        payload = json.loads(request.data)
+        self.assertEqual(payload["generationConfig"]["maxOutputTokens"], 5000)
+        self.assertIn("Test brief", payload["contents"][0]["parts"][0]["text"])
 
-    def test_openai_worker_refuses_to_fake_delivery_without_credentials(self):
+    def test_gemini_worker_refuses_to_fake_delivery_without_credentials(self):
         from vanman_v2.worker import generate
-        with patch.dict(os.environ, {"OPENAI_API_KEY": "", "OPENAI_MODEL": ""}):
-            with self.assertRaisesRegex(RuntimeError, "OpenAI is not configured"):
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "", "GEMINI_MODEL": ""}):
+            with self.assertRaisesRegex(RuntimeError, "Gemini is not configured"):
                 generate("Maina-AI Business Profile", "Test brief")
 
     def test_kes_to_paystack_subunits(self):
