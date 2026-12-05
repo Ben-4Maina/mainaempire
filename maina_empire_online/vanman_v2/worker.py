@@ -25,9 +25,9 @@ def get_engine():
  return create_engine(uri,pool_pre_ping=True,pool_size=2,max_overflow=1,future=True)
 
 def generate(product,brief):
- key=os.getenv("GEMINI_API_KEY","").strip()
- model=os.getenv("GEMINI_MODEL","").strip()
- if not key or not model:raise RuntimeError("Gemini is not configured; human review is required.")
+ key=os.getenv("OPENAI_API_KEY","").strip()
+ model=os.getenv("OPENAI_MODEL","gpt-6.2-sol").strip()
+ if not key:raise RuntimeError("OpenAI is not configured; human review is required.")
  task_prompts={
   "Maina-AI Business Profile":"Create a polished, accurate business profile with overview, services, audience, differentiators and contact section.",
   "Maina-AI Social Media Content":"Create a practical social media content pack with platform-ready captions, calls to action and a short content calendar.",
@@ -36,21 +36,25 @@ def generate(product,brief):
  }
  instruction=task_prompts.get(product,"Prepare a useful, accurate business deliverable based on the brief.")
  prompt=("You are the fulfilment assistant for Vanman. "+instruction+
-  "\nUse only facts supplied in the customer brief. Do not invent company facts, testimonials, statistics, prices or promises. "
+  "\\nUse only facts supplied in the customer brief. Do not invent company facts, testimonials, statistics, prices or promises. "
   "If essential facts are missing, clearly list questions or use labelled placeholders. Produce a well-structured, customer-ready draft. "
-  "End with a short quality-check note identifying any assumptions.\n\nCUSTOMER BRIEF:\n"+(brief or "No brief supplied.")[:5000])
- url="https://generativelanguage.googleapis.com/v1beta/models/"+quote(model,safe="")+":generateContent?key="+quote(key,safe="")
- body=json.dumps({"contents":[{"parts":[{"text":prompt}]}],"generationConfig":{"temperature":0.35,"maxOutputTokens":5000}}).encode()
- req=urllib.request.Request(url,data=body,headers={"Content-Type":"application/json"},method="POST")
+  "End with a short quality-check note identifying any assumptions.\\n\\nCUSTOMER BRIEF:\\n"+(brief or "No brief supplied.")[:5000])
+ body=json.dumps({"model":model,"instructions":"You are Vanman's careful business fulfilment assistant. Follow the supplied task instructions, protect customer privacy, and never fabricate facts.","input":prompt,"max_output_tokens":5000}).encode()
+ req=urllib.request.Request("https://api.openai.com/v1/responses",data=body,
+  headers={"Authorization":"Bearer "+key,"Content-Type":"application/json"},method="POST")
  try:
   with urllib.request.urlopen(req,timeout=90) as r:data=json.loads(r.read().decode())
  except urllib.error.HTTPError as e:
-  raise RuntimeError("Gemini generation request failed with HTTP "+str(e.code)) from e
- except Exception as e:raise RuntimeError("Gemini generation service could not be reached.") from e
- candidates=data.get("candidates") or []
- parts=((candidates[0].get("content") or {}).get("parts") or []) if candidates else []
- result="\n".join(p.get("text","") for p in parts if p.get("text"))
- if not result.strip():raise RuntimeError("Gemini returned no usable content.")
+  raise RuntimeError("OpenAI generation request failed with HTTP "+str(e.code)) from e
+ except Exception as e:raise RuntimeError("OpenAI generation service could not be reached.") from e
+ result=(data.get("output_text") or "").strip()
+ if not result:
+  chunks=[]
+  for item in data.get("output") or []:
+   for part in item.get("content") or []:
+    if part.get("type") in ("output_text","text") and part.get("text"):chunks.append(part["text"])
+  result="\\n".join(chunks).strip()
+ if not result:raise RuntimeError("OpenAI returned no usable text.")
  return {"text":result,"model":model,"generated_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),
          "delivery_note":"AI-generated draft. Customer should review business facts and assumptions."}
 
@@ -94,7 +98,7 @@ def run_once(engine):
 
 def main():
  if len(sys.argv)>1 and sys.argv[1]=="--self-test":
-  result=generate("Maina-AI Business Profile","Connectivity self-test only. Return a short confirmation that the Gemini model is reachable.")
+  result=generate("Maina-AI Business Profile","Connectivity self-test only. Return a short confirmation that the OpenAI model is reachable.")
   log.info("Gemini self-test passed: model=%s output_chars=%s",result["model"],len(result["text"]))
   return
  engine=get_engine()
