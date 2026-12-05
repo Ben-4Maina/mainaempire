@@ -26,7 +26,7 @@ def get_engine():
 
 def generate(product,brief):
  key=os.getenv("OPENAI_API_KEY","").strip()
- model=os.getenv("OPENAI_MODEL","gpt-6.2-sol").strip()
+ model=os.getenv("OPENAI_MODEL","").strip() or "gpt-6.2-sol"
  if not key:raise RuntimeError("OpenAI is not configured; human review is required.")
  task_prompts={
   "Maina-AI Business Profile":"Create a polished, accurate business profile with overview, services, audience, differentiators and contact section.",
@@ -36,7 +36,7 @@ def generate(product,brief):
  }
  instruction=task_prompts.get(product,"Prepare a useful, accurate business deliverable based on the brief.")
  prompt=("You are the fulfilment assistant for Vanman. "+instruction+
-  "\\nUse only facts supplied in the customer brief. Do not invent company facts, testimonials, statistics, prices or promises. "
+  "\nUse only facts supplied in the customer brief. Do not invent company facts, testimonials, statistics, prices or promises. "
   "If essential facts are missing, clearly list questions or use labelled placeholders. Produce a well-structured, customer-ready draft. "
   "End with a short quality-check note identifying any assumptions.\\n\\nCUSTOMER BRIEF:\\n"+(brief or "No brief supplied.")[:5000])
  body=json.dumps({"model":model,"instructions":"You are Vanman's careful business fulfilment assistant. Follow the supplied task instructions, protect customer privacy, and never fabricate facts.","input":prompt,"max_output_tokens":5000}).encode()
@@ -99,7 +99,7 @@ def run_once(engine):
 def main():
  if len(sys.argv)>1 and sys.argv[1]=="--self-test":
   result=generate("Maina-AI Business Profile","Connectivity self-test only. Return a short confirmation that the OpenAI model is reachable.")
-  log.info("Gemini self-test passed: model=%s output_chars=%s",result["model"],len(result["text"]))
+  log.info("OpenAI self-test passed: model=%s output_chars=%s",result["model"],len(result["text"]))
   return
  engine=get_engine()
  log.info("Vanman V2 worker started")
