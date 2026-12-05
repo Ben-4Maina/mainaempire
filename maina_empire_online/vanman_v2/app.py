@@ -407,7 +407,22 @@ def admin():
    "queued_deliveries":"select count(*) from public.v2_delivery_jobs where status='queued'"}.items()}
   products=[dict(x) for x in c.execute(text("select id::text,name,price_kes,billing_model,delivery_mode from public.v2_products order by display_order")).mappings()]
   orders=[dict(x) for x in c.execute(text("select o.id::text,o.order_number,o.status,o.amount_kes,o.created_at,p.name product from public.v2_service_orders o join public.v2_products p on p.id=o.product_id order by o.created_at desc limit 40")).mappings()]
- return page("Platform admin","""<div class=heading><div><div class=eyebrow>PLATFORM CONTROL</div><h1>Administrator console</h1></div></div><div class=metrics>{% for k,v in stats.items() %}<div class=metric><span>{{ k|replace('_',' ')|title }}</span><strong>{{ v }}</strong></div>{% endfor %}</div><section class=panel><h2>Product pricing</h2>{% for p in products %}<form class=row method=post action="{{ url_for('set_price',pid=p.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><div><strong>{{ p.name }}</strong><small>{{ p.delivery_mode }}</small></div><input type=number name=price min=0 step=.01 value="{{ p.price_kes or '' }}" placeholder=Price required><select name=billing_model><option value=contact_sales {% if p.billing_model=='contact_sales' %}selected{% endif %}>Quote first</option><option value=one_time {% if p.billing_model=='one_time' %}selected{% endif %}>One-time</option><option value=subscription {% if p.billing_model=='subscription' %}selected{% endif %}>Monthly subscription</option></select><button class='button small'>Save</button></form>{% endfor %}</section><section class=panel><h2>Recent orders · quote requests</h2>{% for o in orders %}<form class=row method=post action="{{ url_for('quote',oid=o.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><div><strong>{{ o.order_number }} · {{ o.product }}</strong><small>{{ o.status }}</small></div><input type=number name=amount min=.01 step=.01 value="{{ o.amount_kes if o.amount_kes else '' }}" placeholder=Quote required><button class='button small'>Set quote</button></form>{% endfor %}</section>""",stats=stats,products=products,orders=orders)
+ return page("Platform admin","""<div class=heading><div><div class=eyebrow>PLATFORM CONTROL</div><h1>Administrator console</h1></div><form method=post action="{{ url_for('admin_run_delivery_once') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button class="button small">Process one queued delivery</button></form></div><div class=metrics>{% for k,v in stats.items() %}<div class=metric><span>{{ k|replace('_',' ')|title }}</span><strong>{{ v }}</strong></div>{% endfor %}</div><section class=panel><h2>Product pricing</h2>{% for p in products %}<form class=row method=post action="{{ url_for('set_price',pid=p.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><div><strong>{{ p.name }}</strong><small>{{ p.delivery_mode }}</small></div><input type=number name=price min=0 step=.01 value="{{ p.price_kes or '' }}" placeholder=Price required><select name=billing_model><option value=contact_sales {% if p.billing_model=='contact_sales' %}selected{% endif %}>Quote first</option><option value=one_time {% if p.billing_model=='one_time' %}selected{% endif %}>One-time</option><option value=subscription {% if p.billing_model=='subscription' %}selected{% endif %}>Monthly subscription</option></select><button class='button small'>Save</button></form>{% endfor %}</section><section class=panel><h2>Recent orders · quote requests</h2>{% for o in orders %}<form class=row method=post action="{{ url_for('quote',oid=o.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><div><strong>{{ o.order_number }} · {{ o.product }}</strong><small>{{ o.status }}</small></div><input type=number name=amount min=.01 step=.01 value="{{ o.amount_kes if o.amount_kes else '' }}" placeholder=Quote required><button class='button small'>Set quote</button></form>{% endfor %}</section>""",stats=stats,products=products,orders=orders)
+
+@app.post("/admin/deliveries/run-once")
+@require_admin
+def admin_run_delivery_once():
+ try:
+  from vanman_v2.worker import get_engine,run_once
+  worker_engine=get_engine()
+  try:processed=run_once(worker_engine)
+  finally:worker_engine.dispose()
+  flash("One queued delivery was processed." if processed else "No eligible queued deliveries were found.","success")
+ except Exception:
+  app.logger.exception("On-demand delivery processing failed")
+  flash("Delivery processing could not run. Check the database and Gemini settings; no delivery success was reported.","error")
+ return redirect(url_for("admin"))
+
 
 @app.post("/admin/products/<pid>/price")
 @require_admin
