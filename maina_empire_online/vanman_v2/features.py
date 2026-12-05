@@ -1,0 +1,419 @@
+"""Workspace collaboration, private files, subscription entitlements and public API."""
+import hashlib
+import hmac
+import io
+import json
+import os
+import re
+import secrets
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from functools import wraps
+from uuid import uuid4
+
+from flask import Blueprint, abort, current_app, flash, g, jsonify, redirect, render_template_string, request, send_file, session, url_for
+from markupsafe import escape
+from werkzeug.utils import secure_filename
+from sqlalchemy import text
+
+bp = Blueprint("vanman_features", __name__)
+BUCKET = "vanman-workspace-files"
+MAX_FILE_BYTES = 10 * 1024 * 1024
+ALLOWED_MIME = {
+    "application/pdf", "image/png", "image/jpeg", "text/plain", "text/csv",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+}
+ALLOWED_EXT = {".pdf", ".png", ".jpg", ".jpeg", ".txt", ".csv", ".docx", ".xlsx"}
+
+def register(app, h):
+    current_user = h["current_user"]
+    require_login = h["require_login"]
+    workspace = h["workspace"]
+    ensure_workspace = h["ensure_workspace"]
+    user_db = h["user_db"]
+    page = h["page"]
+    engine = h["engine"]
+    auth_configured = h["configured"]
+
+    def has_entitlement(user, slug):
+        ensure_workspace(user)
+        w = workspace(user)
+        with user_db(user) as conn:
+            return bool(conn.execute(text("""
+                select 1 from public.v2_subscriptions s
+                join public.v2_products p on p.id=s.product_id
+                where s.workspace_id=cast(:w as uuid) and p.slug=:slug
+                  and s.status='active'
+                  and (s.starts_at is null or s.starts_at<=now())
+                  and (s.ends_at is null or s.ends_at>now())
+                limit 1
+            """), {"w": w["id"], "slug": slug}).first())
+
+    @bp.before_app_request
+    def enforce_product_entitlements():
+        gates = {
+            "/app/crm": "crm",
+            "/app/crm/deals": "crm",
+            "/app/desk": "desk-cloud",
+            "/app/analytics": "analytics",
+            "/app/developer": "connect-developer",
+            "/app/developer/apps": "connect-developer",
+            "/app/developer/keys": "connect-developer",
+            "/app/developer/docs": "connect-developer",
+            "/app/files": "desk-cloud",
+        }
+        slug = gates.get(request.path)
+        if not slug:
+            return None
+        user = current_user()
+        if not user:
+            return None
+        if not auth_configured():
+            return None
+        try:
+            if not has_entitlement(user, slug):
+                flash("This workspace feature needs an active "+slug.replace("-", " ").title()+" subscription.", "error")
+                return redirect(url_for("vanman_features.subscriptions"))
+        except Exception:
+            current_app.logger.exception("Entitlement check failed")
+            return ("Subscription access could not be verified. Please try again.", 503)
+        return None
+
+    def storage_request(method, path, token, data=None, content_type=None):
+        base = os.getenv("SUPABASE_URL", "").rstrip("/")
+        anon = os.getenv("SUPABASE_ANON_KEY", "")
+        if not base or not anon or not token:
+            raise RuntimeError("Supabase Storage is not configured for this account.")
+        headers = {"apikey": anon, "Authorization": "Bearer "+token}
+        if content_type:
+            headers["Content-Type"] = content_type
+        if method == "POST":
+            headers["x-upsert"] = "false"
+        req = urllib.request.Request(base+"/storage/v1/"+path, data=data, headers=headers, method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=45) as response:
+                return response.read(), dict(response.headers)
+        except urllib.error.HTTPError as exc:
+            try:
+                detail = exc.read().decode("utf-8", "replace")
+                parsed = json.loads(detail)
+                message = parsed.get("message") or parsed.get("error") or "Storage request failed."
+            except Exception:
+                message = "Storage request failed."
+            raise RuntimeError(str(message)[:180]) from exc
+        except Exception as exc:
+            raise RuntimeError("Supabase Storage could not be reached.") from exc
+
+    @bp.route("/app/subscriptions", methods=["GET"])
+    @require_login
+    def subscriptions():
+        user = current_user()
+        w = workspace(user)
+        with user_db(user) as conn:
+            active = [dict(x) for x in conn.execute(text("""
+                select p.name,p.slug,s.status,s.billing_cycle,s.starts_at,s.ends_at
+                from public.v2_subscriptions s join public.v2_products p on p.id=s.product_id
+                where s.workspace_id=cast(:w as uuid) order by s.created_at desc
+            """), {"w": w["id"]}).mappings()]
+            products = [dict(x) for x in conn.execute(text("""
+                select id::text,slug,name,price_kes,billing_model
+                from public.v2_products where active=true and delivery_mode='workspace'
+                order by display_order
+            """)).mappings()]
+        return page("Subscriptions", """<div class=heading><div><div class=eyebrow>WORKSPACE BILLING</div><h1>Subscriptions & access</h1><p class=muted>Paid SaaS access is enabled only after Paystack confirms a successful payment.</p></div></div><section class=panel><h2>Your subscriptions</h2>{% for s in active %}<div class=row><div><strong>{{ s.name }}</strong><small>{{ s.billing_cycle }} · {% if s.ends_at %}ends {{ s.ends_at.strftime('%d %b %Y') }}{% else %}no expiry recorded{% endif %}</small></div><span class=status>{{ s.status }}</span></div>{% else %}<p class=muted>No active subscriptions yet.</p>{% endfor %}</section><section class=panel><h2>Available Vanman products</h2><p class=muted>Prices are confirmed by Vanman before payment. Request a product from the catalogue to receive a quote.</p>{% for p in products %}<div class=row><div><strong>{{ p.name }}</strong><small>{% if p.price_kes %}KSh {{ '{:,.2f}'.format(p.price_kes) }}{% else %}Contact for pricing{% endif %} · {{ p.billing_model }}</small></div><a href="{{ url_for('catalogue') }}">View catalogue</a></div>{% endfor %}</section>""", active=active, products=products)
+
+    @bp.route("/app/team", methods=["GET", "POST"])
+    @require_login
+    def team():
+        user = current_user()
+        w = workspace(user)
+        if request.method == "POST":
+            if w["role"] not in ("owner", "manager"):
+                abort(403)
+            email = request.form.get("email", "").strip().lower()
+            role = request.form.get("role", "member")
+            if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email) or role not in ("member", "manager"):
+                flash("Enter a valid email and team role.", "error")
+                return redirect(url_for("vanman_features.team"))
+            token = secrets.token_urlsafe(32)
+            with engine().begin() as conn:
+                exists = conn.execute(text("""
+                    select 1 from public.v2_workspace_members m join auth.users u on u.id=m.user_id
+                    where m.workspace_id=cast(:w as uuid) and lower(u.email)=:email
+                """), {"w": w["id"], "email": email}).first()
+                if exists:
+                    flash("That person is already a workspace member.", "error")
+                    return redirect(url_for("vanman_features.team"))
+                conn.execute(text("""
+                    insert into public.v2_workspace_invites(workspace_id,email,role,invited_by,token_hash)
+                    values(cast(:w as uuid),:email,:role,cast(:u as uuid),:hash)
+                    on conflict do update set role=excluded.role,
+                      invited_by=excluded.invited_by,token_hash=excluded.token_hash,
+                      expires_at=now()+interval '7 days',accepted_at=null,created_at=now()
+                """), {"w": w["id"], "email": email, "role": role, "u": user["id"],
+                       "hash": hashlib.sha256(token.encode()).hexdigest()})
+            session["vanman_invite_link"] = url_for("vanman_features.accept_invite", token=token, _external=True)
+            flash("Invitation created. Copy the secure link and send it to the invited person.", "success")
+            return redirect(url_for("vanman_features.team"))
+        invite_link = session.pop("vanman_invite_link", None)
+        with engine().connect() as conn:
+            members = [dict(x) for x in conn.execute(text("""
+                select m.user_id::text,u.email,m.role,m.created_at
+                from public.v2_workspace_members m join auth.users u on u.id=m.user_id
+                where m.workspace_id=cast(:w as uuid) order by m.created_at
+            """), {"w": w["id"]}).mappings()]
+            invites = [dict(x) for x in conn.execute(text("""
+                select email,role,expires_at,created_at from public.v2_workspace_invites
+                where workspace_id=cast(:w as uuid) and accepted_at is null and expires_at>now()
+                order by created_at desc
+            """), {"w": w["id"]}).mappings()]
+        with user_db(user) as conn:
+            workspaces = [dict(x) for x in conn.execute(text("""
+                select w.id::text,w.name,m.role from public.v2_workspaces w
+                join public.v2_workspace_members m on m.workspace_id=w.id
+                where m.user_id=cast(:u as uuid) order by m.created_at
+            """), {"u": user["id"]}).mappings()]
+        return page("Team", """<div class=heading><div><div class=eyebrow>WORKSPACE ACCESS</div><h1>Team & permissions</h1><p class=muted>Invite teammates as members or managers. Invitations expire after seven days.</p></div></div>{% if invite_link %}<section class='panel warning'><h2>Invitation link</h2><p>Copy and send this link to the invited person. They must sign in using the invited email address.</p><div class=keybox>{{ invite_link }}</div></section>{% endif %}<div class=split><section class=panel><h2>Invite a teammate</h2>{% if can_manage %}<form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Email address<input type=email name=email required></label><label class=field>Role<select name=role><option value=member>Member</option><option value=manager>Manager</option></select></label><button class=button>Create invitation</button></form>{% else %}<p class=muted>Only workspace owners and managers can invite teammates.</p>{% endif %}</section><section class=panel><h2>Members · {{ members|length }}</h2>{% for m in members %}<div class=row><div><strong>{{ m.email }}</strong><small>{{ m.created_at.strftime('%d %b %Y') }}</small></div><span class=status>{{ m.role }}</span></div>{% endfor %}<h2>Pending invitations</h2>{% for i in invites %}<div class=row><div><strong>{{ i.email }}</strong><small>Expires {{ i.expires_at.strftime('%d %b %Y') }}</small></div><span class=status>{{ i.role }}</span></div>{% else %}<p class=muted>No pending invitations.</p>{% endfor %}</section></div><section class=panel><h2>Your workspaces</h2>{% for x in workspaces %}<form method=post action="{{ url_for('vanman_features.switch_workspace') }}" class=row><input type=hidden name=csrf_token value="{{ csrf_token() }}"><input type=hidden name=workspace_id value="{{ x.id }}"><div><strong>{{ x.name }}</strong><small>{{ x.role }}</small></div><button class='button small secondary'>Switch workspace</button></form>{% endfor %}</section>""", invite_link=invite_link, members=members, invites=invites, can_manage=w["role"] in ("owner","manager"), workspaces=workspaces)
+
+    @bp.post("/app/team/switch")
+    @require_login
+    def switch_workspace():
+        user = current_user()
+        wid = request.form.get("workspace_id", "")
+        with user_db(user) as conn:
+            valid = conn.execute(text("""
+                select 1 from public.v2_workspace_members where workspace_id=cast(:w as uuid)
+                and user_id=cast(:u as uuid)
+            """), {"w": wid, "u": user["id"]}).first()
+        if not valid:
+            abort(403)
+        session["active_workspace_id"] = wid
+        flash("Workspace switched.", "success")
+        return redirect(url_for("dashboard"))
+
+    @bp.route("/app/invitations/<token>", methods=["GET", "POST"])
+    @require_login
+    def accept_invite(token):
+        user = current_user()
+        token_hash = hashlib.sha256(token.encode()).hexdigest()
+        with engine().begin() as conn:
+            invite = conn.execute(text("""
+                select id::text,workspace_id::text,email,role from public.v2_workspace_invites
+                where token_hash=:hash and accepted_at is null and expires_at>now()
+                for update
+            """), {"hash": token_hash}).mappings().first()
+            if not invite:
+                abort(404)
+            if user.get("email", "").strip().lower() != invite["email"].strip().lower():
+                abort(403)
+            if request.method == "POST":
+                conn.execute(text("""
+                    insert into public.v2_workspace_members(workspace_id,user_id,role)
+                    values(cast(:w as uuid),cast(:u as uuid),:role)
+                    on conflict (workspace_id,user_id) do nothing
+                """), {"w": invite["workspace_id"], "u": user["id"], "role": invite["role"]})
+                conn.execute(text("update public.v2_workspace_invites set accepted_at=now() where id=cast(:id as uuid)"), {"id": invite["id"]})
+                session["active_workspace_id"] = invite["workspace_id"]
+                flash("You joined the workspace.", "success")
+                return redirect(url_for("dashboard"))
+        return page("Accept invitation", """<section class=auth><div class=eyebrow>WORKSPACE INVITATION</div><h1>Join this team?</h1><p>You are signed in as {{ email }}. Accept to join as {{ role }}.</p><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button class=button>Accept invitation</button></form></section>""", email=user.get("email"), role=invite["role"])
+
+    @bp.route("/app/files", methods=["GET", "POST"])
+    @require_login
+    def files():
+        user = current_user()
+        w = workspace(user)
+        if request.method == "POST":
+            uploaded = request.files.get("file")
+            if not uploaded or not uploaded.filename:
+                flash("Choose a file to upload.", "error")
+                return redirect(url_for("vanman_features.files"))
+            name = secure_filename(uploaded.filename)[:180]
+            data = uploaded.read(MAX_FILE_BYTES + 1)
+            mime = uploaded.mimetype or "application/octet-stream"
+            ext = os.path.splitext(name.lower())[1]
+            if not name or len(data) > MAX_FILE_BYTES or ext not in ALLOWED_EXT or mime not in ALLOWED_MIME:
+                flash("Allowed files: PDF, PNG, JPG, TXT, CSV, DOCX or XLSX, up to 10 MB.", "error")
+                return redirect(url_for("vanman_features.files"))
+            object_path = w["id"]+"/"+secrets.token_hex(12)+"_"+name
+            try:
+                storage_request("POST", "object/"+BUCKET+"/"+urllib.parse.quote(object_path, safe="/"), session.get("access_token"), data, mime)
+                with user_db(user) as conn:
+                    conn.execute(text("""
+                        insert into public.v2_files(workspace_id,uploader_id,object_path,original_name,mime_type,size_bytes)
+                        values(cast(:w as uuid),cast(:u as uuid),:path,:name,:mime,:size)
+                    """), {"w": w["id"], "u": user["id"], "path": object_path, "name": name, "mime": mime, "size": len(data)})
+                flash("File uploaded to your private workspace storage.", "success")
+            except Exception as exc:
+                flash(str(exc), "error")
+            return redirect(url_for("vanman_features.files"))
+        with user_db(user) as conn:
+            rows = [dict(x) for x in conn.execute(text("""
+                select id::text,original_name,mime_type,size_bytes,created_at
+                from public.v2_files where workspace_id=cast(:w as uuid) order by created_at desc
+            """), {"w": w["id"]}).mappings()]
+        return page("Files", """<div class=heading><div><div class=eyebrow>DESK & CLOUD</div><h1>Private workspace files</h1><p class=muted>Files are private and visible only to workspace members. Maximum 10 MB each.</p></div></div><section class=panel><h2>Upload a file</h2><form method=post enctype=multipart/form-data><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Choose file<input type=file name=file required accept='.pdf,.png,.jpg,.jpeg,.txt,.csv,.docx,.xlsx'></label><button class=button>Upload securely</button></form></section><section class=panel><h2>Stored files · {{ rows|length }}</h2>{% for f in rows %}<div class=row><div><strong>{{ f.original_name }}</strong><small>{{ (f.size_bytes/1024)|round(1) }} KB · {{ f.created_at.strftime('%d %b %Y') }}</small></div><span><a href="{{ url_for('vanman_features.download_file',file_id=f.id) }}">Download</a> · <form class=inline method=post action="{{ url_for('vanman_features.delete_file',file_id=f.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button>Delete</button></form></span></div>{% else %}<p class=muted>No files uploaded yet.</p>{% endfor %}</section>""", rows=rows)
+
+    @bp.get("/app/files/<file_id>/download")
+    @require_login
+    def download_file(file_id):
+        user = current_user()
+        w = workspace(user)
+        with user_db(user) as conn:
+            row = conn.execute(text("""
+                select object_path,original_name,mime_type from public.v2_files
+                where id=cast(:id as uuid) and workspace_id=cast(:w as uuid)
+            """), {"id": file_id, "w": w["id"]}).mappings().first()
+        if not row:
+            abort(404)
+        data, headers = storage_request("GET", "object/authenticated/"+BUCKET+"/"+urllib.parse.quote(row["object_path"], safe="/"), session.get("access_token"))
+        return send_file(io.BytesIO(data), mimetype=row["mime_type"], as_attachment=True, download_name=row["original_name"])
+
+    @bp.post("/app/files/<file_id>/delete")
+    @require_login
+    def delete_file(file_id):
+        user = current_user()
+        w = workspace(user)
+        with user_db(user) as conn:
+            row = conn.execute(text("""
+                select object_path from public.v2_files where id=cast(:id as uuid)
+                and workspace_id=cast(:w as uuid)
+            """), {"id": file_id, "w": w["id"]}).mappings().first()
+        if not row:
+            abort(404)
+        try:
+            storage_request("DELETE", "object/"+BUCKET+"/"+urllib.parse.quote(row["object_path"], safe="/"), session.get("access_token"))
+            with user_db(user) as conn:
+                conn.execute(text("delete from public.v2_files where id=cast(:id as uuid) and workspace_id=cast(:w as uuid)"), {"id": file_id, "w": w["id"]})
+            flash("File deleted.", "success")
+        except Exception as exc:
+            flash(str(exc), "error")
+        return redirect(url_for("vanman_features.files"))
+
+    @bp.route("/app/developer/keys", methods=["GET"])
+    @require_login
+    def api_keys():
+        user = current_user()
+        w = workspace(user)
+        with user_db(user) as conn:
+            keys = [dict(x) for x in conn.execute(text("""
+                select id::text,label,prefix,created_at,last_used_at,revoked_at
+                from public.v2_api_keys where workspace_id=cast(:w as uuid) order by created_at desc
+            """), {"w": w["id"]}).mappings()]
+        return page("API keys", """<div class=heading><div><div class=eyebrow>CONNECT & DEVELOPER</div><h1>API keys</h1><p class=muted>Keys are displayed only once. Revoke a key immediately if it is exposed.</p></div></div><section class=panel>{% for k in keys %}<div class=row><div><strong>{{ k.label }} · {{ k.prefix }}</strong><small>Created {{ k.created_at.strftime('%d %b %Y') }} · {% if k.last_used_at %}Last used {{ k.last_used_at.strftime('%d %b %Y') }}{% else %}Never used{% endif %}</small></div>{% if k.revoked_at %}<span class=status>Revoked</span>{% else %}<form method=post action="{{ url_for('vanman_features.revoke_key',key_id=k.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button class='button small secondary'>Revoke</button></form>{% endif %}</div>{% else %}<p class=muted>No API keys created yet.</p>{% endfor %}</section><p><a href="{{ url_for('developer') }}">Generate another key</a> · <a href="{{ url_for('vanman_features.api_docs') }}">API documentation</a></p>""", keys=keys)
+
+    @bp.post("/app/developer/keys/<key_id>/revoke")
+    @require_login
+    def revoke_key(key_id):
+        user = current_user()
+        w = workspace(user)
+        with user_db(user) as conn:
+            result = conn.execute(text("""
+                update public.v2_api_keys set revoked_at=now()
+                where id=cast(:id as uuid) and workspace_id=cast(:w as uuid) and revoked_at is null
+            """), {"id": key_id, "w": w["id"]})
+        if result.rowcount != 1:
+            abort(404)
+        flash("API key revoked.", "success")
+        return redirect(url_for("vanman_features.api_keys"))
+
+    @bp.get("/app/developer/docs")
+    @require_login
+    def api_docs():
+        return page("Developer API", """<div class=heading><div><div class=eyebrow>DEVELOPER DOCUMENTATION</div><h1>Vanman API v1</h1><p class=muted>Use a workspace API key in the Authorization header. Never expose a key in browser code.</p></div></div><section class=panel><h2>Authentication</h2><pre>Authorization: Bearer vm_live_YOUR_KEY</pre><h2>Endpoints</h2><p><strong>GET /api/v1/workspace</strong> — workspace profile</p><p><strong>GET /api/v1/contacts</strong> — list up to 100 contacts</p><p><strong>POST /api/v1/contacts</strong> — create a contact using JSON: name, email, phone, company</p><p><strong>GET /api/v1/orders</strong> — recent service orders</p><p>Responses use JSON. Rate limit: 120 requests per minute per API key. All data is restricted to the key's workspace.</p></section>""")
+
+    def api_auth(fn):
+        @wraps(fn)
+        def wrapped(*args, **kwargs):
+            header = request.headers.get("Authorization", "")
+            raw = header[7:].strip() if header.lower().startswith("bearer ") else ""
+            if not raw or len(raw) > 256:
+                return jsonify(error="A valid bearer API key is required."), 401
+            digest = hashlib.sha256(raw.encode()).hexdigest()
+            with engine().begin() as conn:
+                key = conn.execute(text("""
+                    select k.id::text key_id,k.workspace_id::text workspace_id,w.owner_id::text owner_id
+                    from public.v2_api_keys k join public.v2_workspaces w on w.id=k.workspace_id
+                    where k.key_hash=:hash and k.revoked_at is null
+                """), {"hash": digest}).mappings().first()
+                if not key:
+                    return jsonify(error="Invalid or revoked API key."), 401
+                entitled = conn.execute(text("""
+                    select 1 from public.v2_subscriptions s
+                    join public.v2_products p on p.id=s.product_id
+                    where s.workspace_id=cast(:w as uuid) and p.slug='connect-developer'
+                      and s.status='active'
+                      and (s.starts_at is null or s.starts_at<=now())
+                      and (s.ends_at is null or s.ends_at>now())
+                    limit 1
+                """), {"w": key["workspace_id"]}).first()
+                if not entitled:
+                    return jsonify(error="An active Vanman Connect & Developer subscription is required."), 403
+                count = conn.execute(text("""
+                    select count(*) from public.v2_api_request_events
+                    where api_key_id=cast(:id as uuid) and occurred_at>now()-interval '1 minute'
+                """), {"id": key["key_id"]}).scalar_one()
+                if count >= 120:
+                    return jsonify(error="API rate limit exceeded. Try again shortly."), 429
+                conn.execute(text("update public.v2_api_keys set last_used_at=now() where id=cast(:id as uuid)"), {"id": key["key_id"]})
+                conn.execute(text("""
+                    insert into public.v2_api_request_events(workspace_id,api_key_id,method,path,status_code)
+                    values(cast(:w as uuid),cast(:id as uuid),:method,:path,200)
+                """), {"w": key["workspace_id"], "id": key["key_id"], "method": request.method, "path": request.path})
+            g.api_key = dict(key)
+            g.api_user = {"id": key["owner_id"]}
+            return fn(*args, **kwargs)
+        return wrapped
+
+    @bp.get("/api/v1/workspace")
+    @api_auth
+    def api_workspace():
+        with user_db(g.api_user) as conn:
+            w = conn.execute(text("""
+                select id::text,name,slug,plan_key from public.v2_workspaces
+                where id=cast(:w as uuid)
+            """), {"w": g.api_key["workspace_id"]}).mappings().first()
+        return jsonify(data=dict(w) if w else {})
+
+    @bp.route("/api/v1/contacts", methods=["GET", "POST"])
+    @api_auth
+    def api_contacts():
+        with user_db(g.api_user) as conn:
+            if request.method == "GET":
+                try:
+                    limit = max(1, min(100, int(request.args.get("limit", "50"))))
+                except ValueError:
+                    limit = 50
+                rows = [dict(x) for x in conn.execute(text("""
+                    select id::text,name,email,phone,company,status,created_at
+                    from public.v2_crm_contacts where workspace_id=cast(:w as uuid)
+                    order by created_at desc limit :limit
+                """), {"w": g.api_key["workspace_id"], "limit": limit}).mappings()]
+                return jsonify(data=rows, count=len(rows))
+            body = request.get_json(silent=True) or {}
+            name = str(body.get("name", "")).strip()
+            if len(name) < 2 or len(name) > 180:
+                return jsonify(error="Contact name must be 2–180 characters."), 400
+            values = {k: str(body.get(k, "")).strip()[:limit] for k, limit in (("email",180),("phone",50),("company",180))}
+            row = conn.execute(text("""
+                insert into public.v2_crm_contacts(workspace_id,owner_id,name,email,phone,company)
+                values(cast(:w as uuid),cast(:u as uuid),:name,:email,:phone,:company)
+                returning id::text,name,email,phone,company,status,created_at
+            """), {"w": g.api_key["workspace_id"], "u": g.api_user["id"], "name": name, **values}).mappings().one()
+            return jsonify(data=dict(row)), 201
+
+    @bp.get("/api/v1/orders")
+    @api_auth
+    def api_orders():
+        with user_db(g.api_user) as conn:
+            rows = [dict(x) for x in conn.execute(text("""
+                select order_number,status,amount_kes,currency,created_at
+                from public.v2_service_orders where workspace_id=cast(:w as uuid)
+                order by created_at desc limit 50
+            """), {"w": g.api_key["workspace_id"]}).mappings()]
+        return jsonify(data=rows, count=len(rows))
+
+    app.register_blueprint(bp)

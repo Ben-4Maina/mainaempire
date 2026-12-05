@@ -6,7 +6,7 @@ Run as a separate Render background worker:
 Jobs are claimed transactionally with SKIP LOCKED. Missing AI credentials move
 jobs to manual_review; they are never falsely marked delivered.
 """
-import os,json,time,logging,urllib.request,urllib.error
+import os,json,time,logging,sys,urllib.request,urllib.error
 from urllib.parse import quote
 from sqlalchemy import create_engine,text
 
@@ -26,8 +26,8 @@ def get_engine():
 
 def generate(product,brief):
  key=os.getenv("GEMINI_API_KEY","").strip()
- model=os.getenv("GEMINI_MODEL","").strip()
- if not key or not model:raise RuntimeError("Gemini is not configured; human review is required.")
+ model=os.getenv("GEMINI_MODEL","").strip() or "gemini-2.5-flash"
+ if not key:raise RuntimeError("Gemini is not configured; human review is required.")
  task_prompts={
   "Maina-AI Business Profile":"Create a polished, accurate business profile with overview, services, audience, differentiators and contact section.",
   "Maina-AI Social Media Content":"Create a practical social media content pack with platform-ready captions, calls to action and a short content calendar.",
@@ -39,18 +39,23 @@ def generate(product,brief):
   "\nUse only facts supplied in the customer brief. Do not invent company facts, testimonials, statistics, prices or promises. "
   "If essential facts are missing, clearly list questions or use labelled placeholders. Produce a well-structured, customer-ready draft. "
   "End with a short quality-check note identifying any assumptions.\n\nCUSTOMER BRIEF:\n"+(brief or "No brief supplied.")[:5000])
- url="https://generativelanguage.googleapis.com/v1beta/models/"+quote(model,safe="")+":generateContent?key="+quote(key,safe="")
- body=json.dumps({"contents":[{"parts":[{"text":prompt}]}],"generationConfig":{"temperature":0.35,"maxOutputTokens":5000}}).encode()
- req=urllib.request.Request(url,data=body,headers={"Content-Type":"application/json"},method="POST")
+ body=json.dumps({"contents":[{"role":"user","parts":[{"text":prompt}]}],
+  "systemInstruction":{"parts":[{"text":"You are Vanman's careful business fulfilment assistant. Follow task instructions, protect customer privacy, and never fabricate facts."}]},
+  "generationConfig":{"maxOutputTokens":5000,"temperature":0.4}}).encode()
+ endpoint="https://generativelanguage.googleapis.com/v1beta/models/"+quote(model,safe="")+":generateContent"
+ req=urllib.request.Request(endpoint,data=body,
+  headers={"x-goog-api-key":key,"Content-Type":"application/json"},method="POST")
  try:
   with urllib.request.urlopen(req,timeout=90) as r:data=json.loads(r.read().decode())
  except urllib.error.HTTPError as e:
   raise RuntimeError("Gemini generation request failed with HTTP "+str(e.code)) from e
  except Exception as e:raise RuntimeError("Gemini generation service could not be reached.") from e
- candidates=data.get("candidates") or []
- parts=((candidates[0].get("content") or {}).get("parts") or []) if candidates else []
- result="\n".join(p.get("text","") for p in parts if p.get("text"))
- if not result.strip():raise RuntimeError("Gemini returned no usable content.")
+ chunks=[]
+ for candidate in data.get("candidates") or []:
+  for part in (candidate.get("content") or {}).get("parts") or []:
+   if part.get("text"):chunks.append(part["text"])
+ result="\n".join(chunks).strip()
+ if not result:raise RuntimeError("Gemini returned no usable text.")
  return {"text":result,"model":model,"generated_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),
          "delivery_note":"AI-generated draft. Customer should review business facts and assumptions."}
 
@@ -93,6 +98,10 @@ def run_once(engine):
  return True
 
 def main():
+ if len(sys.argv)>1 and sys.argv[1]=="--self-test":
+  result=generate("Maina-AI Business Profile","Connectivity self-test only. Return a short confirmation that the Gemini model is reachable.")
+  log.info("Gemini self-test passed: model=%s output_chars=%s",result["model"],len(result["text"]))
+  return
  engine=get_engine()
  log.info("Vanman V2 worker started")
  try:
