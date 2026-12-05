@@ -38,7 +38,7 @@ def generate(product,brief):
  prompt=("You are the fulfilment assistant for Vanman. "+instruction+
   "\nUse only facts supplied in the customer brief. Do not invent company facts, testimonials, statistics, prices or promises. "
   "If essential facts are missing, clearly list questions or use labelled placeholders. Produce a well-structured, customer-ready draft. "
-  "End with a short quality-check note identifying any assumptions.\\n\\nCUSTOMER BRIEF:\\n"+(brief or "No brief supplied.")[:5000])
+  "End with a short quality-check note identifying any assumptions.\n\nCUSTOMER BRIEF:\n"+(brief or "No brief supplied.")[:5000])
  body=json.dumps({"model":model,"instructions":"You are Vanman's careful business fulfilment assistant. Follow the supplied task instructions, protect customer privacy, and never fabricate facts.","input":prompt,"max_output_tokens":5000}).encode()
  req=urllib.request.Request("https://api.openai.com/v1/responses",data=body,
   headers={"Authorization":"Bearer "+key,"Content-Type":"application/json"},method="POST")
