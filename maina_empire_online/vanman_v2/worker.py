@@ -53,7 +53,7 @@ def generate(product,brief):
   for item in data.get("output") or []:
    for part in item.get("content") or []:
     if part.get("type") in ("output_text","text") and part.get("text"):chunks.append(part["text"])
-  result="\\n".join(chunks).strip()
+  result="\n".join(chunks).strip()
  if not result:raise RuntimeError("OpenAI returned no usable text.")
  return {"text":result,"model":model,"generated_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),
          "delivery_note":"AI-generated draft. Customer should review business facts and assumptions."}
