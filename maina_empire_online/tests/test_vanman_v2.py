@@ -40,10 +40,10 @@ class VanmanV2Tests(unittest.TestCase):
         rules = {rule.rule for rule in app.url_map.iter_rules()}
         self.assertIn("/app/developer/docs", rules)
 
-    def test_gemini_worker_refuses_to_fake_delivery_without_credentials(self):
+    def test_openai_worker_refuses_to_fake_delivery_without_credentials(self):
         from vanman_v2.worker import generate
-        with patch.dict(os.environ, {"GEMINI_API_KEY": "", "GEMINI_MODEL": ""}):
-            with self.assertRaisesRegex(RuntimeError, "Gemini is not configured"):
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "", "OPENAI_MODEL": ""}):
+            with self.assertRaisesRegex(RuntimeError, "OpenAI is not configured"):
                 generate("Maina-AI Business Profile", "Test brief")
 
     def test_kes_to_paystack_subunits(self):
