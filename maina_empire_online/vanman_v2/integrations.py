@@ -1,0 +1,115 @@
+"""Admin-only live integration checks for Vanman V2.
+
+Checks never display credentials or create payments, orders, or delivery jobs.
+"""
+import json
+import os
+import urllib.error
+import urllib.request
+
+from flask import Blueprint, flash, redirect, url_for
+from sqlalchemy import text
+
+bp = Blueprint("vanman_integrations", __name__)
+
+
+def register(app, helpers):
+    require_admin = helpers["require_admin"]
+    engine = helpers["engine"]
+    page = helpers["page"]
+
+    @bp.get("/")
+    @require_admin
+    def index():
+        status = {
+            "Supabase Auth": bool(os.getenv("SUPABASE_URL") and os.getenv("SUPABASE_ANON_KEY")),
+            "Supabase database credentials": bool(os.getenv("SUPABASE_DB_URL")),
+            "Gemini API key": bool(os.getenv("GEMINI_API_KEY")),
+            "Paystack API key": bool(os.getenv("PAYSTACK_SECRET_KEY")),
+            "Paystack webhook secret": bool(os.getenv("PAYSTACK_WEBHOOK_SECRET")),
+        }
+        try:
+            with engine().connect() as conn:
+                conn.execute(text("select 1"))
+            database_live = True
+        except Exception:
+            app.logger.exception("Admin integration page database check failed")
+            database_live = False
+        return page(
+            "Integration checks",
+            """<div class=heading><div><div class=eyebrow>PLATFORM CONTROL</div>
+            <h1>Integration checks</h1><p class=muted>Credential presence and live, read-only connectivity checks.
+            No secret values are displayed.</p></div></div>
+            <section class=panel><h2>Configuration</h2>
+            {% for name,configured in status.items() %}
+            <div class=row><strong>{{ name }}</strong><span class=status>{{ 'Configured' if configured else 'Missing' }}</span></div>
+            {% endfor %}
+            <div class=row><strong>Supabase database connection</strong>
+            <span class=status>{{ 'Connected' if database_live else 'Not connected' }}</span></div>
+            <div class=row><strong>Delivery execution</strong><span class=status>Admin-triggered, no paid worker</span></div>
+            </section>
+            <div class=split>
+            <section class=panel><h2>Test Gemini</h2>
+            <p class=muted>Sends a short connectivity prompt to the configured Gemini model.
+            It does not create or deliver a customer order.</p>
+            <form method=post action="{{ url_for('vanman_integrations.test_gemini') }}">
+            <input type=hidden name=csrf_token value="{{ csrf_token() }}">
+            <button class=button>Run Gemini test</button></form></section>
+            <section class=panel><h2>Test Paystack credentials</h2>
+            <p class=muted>Performs a read-only bank-list API request using the configured key.
+            No charge, transfer, or transaction is initiated.</p>
+            <form method=post action="{{ url_for('vanman_integrations.test_paystack') }}">
+            <input type=hidden name=csrf_token value="{{ csrf_token() }}">
+            <button class=button>Verify Paystack key</button></form></section>
+            </div>
+            <p><a href="{{ url_for('admin') }}">Back to administrator console</a></p>""",
+            status=status,
+            database_live=database_live,
+        )
+
+    @bp.post("/gemini")
+    @require_admin
+    def test_gemini():
+        try:
+            from vanman_v2.worker import generate
+            result = generate(
+                "Maina-AI Business Profile",
+                "Connectivity test only. Reply with a brief confirmation that Gemini is reachable.",
+            )
+            flash(
+                "Gemini test passed using " + result["model"] +
+                ". A response was received; no customer delivery was created.",
+                "success",
+            )
+        except Exception:
+            app.logger.exception("Admin-triggered Gemini connectivity test failed")
+            flash("Gemini test failed. Check the private API key, model setting and Render logs.", "error")
+        return redirect(url_for("vanman_integrations.index"))
+
+    @bp.post("/paystack")
+    @require_admin
+    def test_paystack():
+        key = os.getenv("PAYSTACK_SECRET_KEY", "").strip()
+        if not key:
+            flash("Paystack API key is missing. Add the test key privately in Render.", "error")
+            return redirect(url_for("vanman_integrations.index"))
+        req = urllib.request.Request(
+            "https://api.paystack.co/bank?country=kenya",
+            headers={"Authorization": "Bearer " + key, "Accept": "application/json"},
+            method="GET",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=20) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            if not payload.get("status"):
+                raise RuntimeError("Paystack rejected the credentials.")
+            flash("Paystack API key accepted by a read-only API request. No payment was made.", "success")
+        except urllib.error.HTTPError as exc:
+            app.logger.warning("Paystack credential check returned HTTP %s", exc.code)
+            flash("Paystack key check failed. Confirm that a Paystack test secret key is configured.", "error")
+        except Exception:
+            app.logger.exception("Admin-triggered Paystack credential check failed")
+            flash("Paystack could not be verified. Check the test key and Render logs.", "error")
+        return redirect(url_for("vanman_integrations.index"))
+
+    app.register_blueprint(bp, url_prefix="/admin/integrations")
