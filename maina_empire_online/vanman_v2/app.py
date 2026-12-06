@@ -181,7 +181,9 @@ def health():
    with engine().connect() as c:c.execute(text("select 1"))
    out["database_connected"]=True
   else:out["database_connected"]=False
- except Exception:out["database_connected"]=False
+ except Exception:
+  app.logger.exception("Supabase database health check failed")
+  out["database_connected"]=False
  out["ready"]=out["auth_configured"] and out["database_connected"]
  return jsonify(out),200 if out["ready"] else 503
 
