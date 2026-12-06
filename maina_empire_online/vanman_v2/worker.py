@@ -15,8 +15,22 @@ log=logging.getLogger("vanman-v2-worker")
 
 def _database_url(uri):
  uri=(uri or "").strip()
- if uri.startswith("postgres://"): return uri.replace("postgres://","postgresql+psycopg://",1)
- if uri.startswith("postgresql://"): return uri.replace("postgresql://","postgresql+psycopg://",1)
+ if uri.startswith("postgres://"): uri=uri.replace("postgres://","postgresql+psycopg://",1)
+ elif uri.startswith("postgresql://"): uri=uri.replace("postgresql://","postgresql+psycopg://",1)
+ # Supabase Session Pooler requires postgres.<project-ref>, not bare postgres.
+ try:
+  from urllib.parse import urlsplit,urlunsplit
+  parsed=urlsplit(uri)
+  project_host=urlsplit(os.getenv("SUPABASE_URL","")).hostname or ""
+  project_ref=project_host.split(".")[0]
+  if ((parsed.hostname or "").endswith(".pooler.supabase.com")
+      and parsed.username=="postgres" and project_ref):
+   auth="postgres."+project_ref
+   if parsed.password is not None: auth+=":"+parsed.password
+   netloc=auth+"@"+parsed.netloc.rsplit("@",1)[-1]
+   uri=urlunsplit(parsed._replace(netloc=netloc))
+ except Exception:
+  pass
  return uri
 
 def get_engine():
