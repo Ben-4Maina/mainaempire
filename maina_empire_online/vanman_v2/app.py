@@ -419,7 +419,7 @@ def admin_run_delivery_once():
   worker_engine=get_engine()
   try:processed=run_once(worker_engine)
   finally:worker_engine.dispose()
-  flash("One queued delivery was processed." if processed else "No eligible queued deliveries were found.","success")
+  flash("A queued delivery was attempted. Check its order status for delivered or manual review." if processed else "No eligible queued deliveries were found.","success")
  except Exception:
   app.logger.exception("On-demand delivery processing failed")
   flash("Delivery processing could not run. Check the database and Gemini settings; no delivery success was reported.","error")
