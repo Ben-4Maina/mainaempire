@@ -40,10 +40,21 @@ DIVISIONS = {
         "note": "The three monthly figures are earlier illustrative proposals, not market-tested or activated checkout prices. Final plan limits and prices require approval.",
         "links": [("Open all ten SaaS products", "/app/suite")],
         "branches": [
-            "CRM and customer management", "Finance and invoicing",
-            "Orders and service delivery", "Inventory and suppliers",
-            "Workforce and task management", "Automation engine",
-            "Communication centre", "Business intelligence and analytics",
+            ("CRM and customer management", "Included by plan"),
+            ("Finance and invoicing", "Included by plan"),
+            ("Orders and service delivery", "Included by plan"),
+            ("Inventory and suppliers", "Included by plan"),
+            ("Workforce and task management", "Included by plan"),
+            ("Automation engine", "Included by plan"),
+            ("Communication centre", "Included by plan"),
+            ("Business intelligence and analytics", "Included by plan"),
+        ],
+        "products": [
+            ("AutoBiz AI", "Contact for pricing"), ("SupportBot AI", "Contact for pricing"),
+            ("LeadGenius AI", "Contact for pricing"), ("ProfitPilot AI", "Contact for pricing"),
+            ("HireFlow AI", "Contact for pricing"), ("EstateFlow AI", "Contact for pricing"),
+            ("CommercePilot AI", "Contact for pricing"), ("MarketFlow AI", "Contact for pricing"),
+            ("EduFlow AI", "Contact for pricing"), ("WorkflowGenius AI", "Contact for pricing"),
         ],
     },
     "cybershield-ai": {
@@ -82,7 +93,7 @@ def register(app, helpers):
         d = DIVISIONS.get(slug)
         if not d:
             abort(404)
-        return page(d["name"], """<div class=heading><div><div class=eyebrow>VANMAN GROUP DIVISION</div><h1>{{ d.name }}</h1><p class=muted>{{ d.summary }}</p></div><a class='button secondary' href="{{ url_for('vanman_divisions.directory') }}">All divisions</a></div><section class=panel><h2>Services and pricing</h2><div class=cards>{% for name,price,period in d['items'] %}<article class=card><h3>{{ name }}</h3><div class=price>{{ price }}</div><p class=muted>{{ period }}</p></article>{% endfor %}</div><p class=brief>{{ d.note }}</p></section>{% if d.branches %}<section class=panel><h2>Business OS branches</h2><div class=cards>{% for branch in d.branches %}<article class=card><h3>{{ branch }}</h3></article>{% endfor %}</div></section>{% endif %}{% if d.links %}<section class=panel><h2>Open this division</h2>{% for label,path in d.links %}<p><a class=button href="{{ path }}">{{ label }}</a></p>{% endfor %}</section>{% endif %}<section class=panel><h2>Get started</h2><p class=muted>Final scope, availability and any custom quotation are confirmed before payment.</p><a class=button href="{{ url_for('signup') if not signed_in else '/app' }}">{{ 'Create an account' if not signed_in else 'Open your workspace' }}</a></section>""", d=d)
+        return page(d["name"], """<div class=heading><div><div class=eyebrow>VANMAN GROUP DIVISION</div><h1>{{ d.name }}</h1><p class=muted>{{ d.summary }}</p></div><a class='button secondary' href="{{ url_for('vanman_divisions.directory') }}">All divisions</a></div><section class=panel><h2>Services and pricing</h2><div class=cards>{% for name,price,period in d['items'] %}<article class=card><h3>{{ name }}</h3><div class=price>{{ price }}</div><p class=muted>{{ period }}</p></article>{% endfor %}</div><p class=brief>{{ d.note }}</p></section>{% if d.branches %}<section class=panel><h2>Business OS modules and included access</h2><div class=cards>{% for branch,price in d.branches %}<article class=card><h3>{{ branch }}</h3><div class=price>{{ price }}</div></article>{% endfor %}</div></section>{% endif %}{% if d.products %}<section class=panel><h2>Ten SaaS products and pricing</h2><div class=cards>{% for product,price in d.products %}<article class=card><h3>{{ product }}</h3><div class=price>{{ price }}</div></article>{% endfor %}</div><p class=brief>Individual product prices have not yet been approved; no checkout price is being advertised or charged.</p></section>{% endif %}{% if d.links %}<section class=panel><h2>Open this division</h2>{% for label,path in d.links %}<p><a class=button href="{{ path }}">{{ label }}</a></p>{% endfor %}</section>{% endif %}<section class=panel><h2>Get started</h2><p class=muted>Final scope, availability and any custom quotation are confirmed before payment.</p><a class=button href="{{ url_for('signup') if not signed_in else '/app' }}">{{ 'Create an account' if not signed_in else 'Open your workspace' }}</a></section>""", d=d)
 
     @bp.get("/divisions/<slug>")
     def public_division(slug):
