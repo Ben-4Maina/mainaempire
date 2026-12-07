@@ -76,7 +76,7 @@ def register(app, helpers):
  page=helpers["page"]; require_login=helpers["require_login"]; current_user=helpers["current_user"]
  @bp.get("/divisions")
  def directory():
-  return page("Vanman Group divisions", """<section class=hero><div class=eyebrow>VANMAN GROUP</div><h1>One group.<br><span>Distinct divisions.</span></h1><p>Explore each division, its branches and transparent pricing. Select a division to open its dedicated page.</p></section><div class=cards>{% for slug,d in divisions.items() %}<a class=card href="{{ url_for('vanman_divisions.public_division',slug=slug) }}"><div class=eyebrow>GROUP DIVISION · {{ d.branches|length }} BRANCHES</div><h3>{{ d.name }}</h3><p>{{ d.summary }}</p><strong>Open only {{ d.name }} →</strong></a>{% endfor %}</div>""",divisions=DIVISIONS)
+  return page("Vanman Group divisions", """<section class=hero><div class=eyebrow>VANMAN GROUP</div><h1>One group.<br><span>Distinct divisions.</span></h1><p>Explore each division, its branches and transparent pricing. Select a division to open its dedicated page.</p></section><div class=cards>{% for slug,d in divisions.items() %}<a class=card href="{{ url_for('vanman_divisions.public_division',slug=slug) }}"><div class=eyebrow>GROUP DIVISION · {{ d.branches|length }} BRANCHES</div><h3>{{ d.name }}</h3><p>{{ d.summary }}</p>{% for branch in d.branches %}<div class=row><div><strong>{{ branch[1] }}</strong><small>{{ branch[4] }}</small></div><span class=price>{{ branch[3] }}</span></div>{% endfor %}<strong>Open only {{ d.name }} →</strong></a>{% endfor %}</div>""",divisions=DIVISIONS)
  def render_division(slug,signed_in=False):
   d=DIVISIONS.get(slug)
   if not d: abort(404)
