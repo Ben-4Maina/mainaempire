@@ -87,6 +87,10 @@ def register(app, helpers):
  @bp.get("/divisions/<slug>")
  def public_division(slug): return render_division(slug,bool(current_user()))
  def branch_page(slug,branch_slug,signed_in=False):
+  if slug == "business-os" and branch_slug in ("supportbot-ai","leadgenius-ai","profitpilot-ai","hireflow-ai","estateflow-ai","commercepilot-ai","marketflow-ai","eduflow-ai","workflowgenius-ai"):
+   return redirect(url_for("vanman_suite.public_product",slug=branch_slug))
+  if slug == "business-os" and branch_slug == "autobiz-ai":
+   return redirect(url_for("vanman_autobiz.index"))
   d=DIVISIONS.get(slug)
   if not d: abort(404)
   b=next((x for x in d["branches"] if x[0]==branch_slug),None)
@@ -103,6 +107,11 @@ def register(app, helpers):
  @bp.get("/app/divisions/<slug>/branches/<branch_slug>")
  @require_login
  def workspace_branch(slug,branch_slug):
+  suite_routes={"supportbot-ai":"supportbot","leadgenius-ai":"leadgenius","profitpilot-ai":"profitpilot","hireflow-ai":"hireflow","estateflow-ai":"estateflow","commercepilot-ai":"commercepilot","marketflow-ai":"marketflow","eduflow-ai":"eduflow","workflowgenius-ai":"workflowgenius"}
+  if slug == "business-os" and branch_slug in suite_routes:
+   return redirect(url_for("vanman_suite.product",slug=suite_routes[branch_slug]))
+  if slug == "business-os" and branch_slug == "autobiz-ai":
+   return redirect(url_for("vanman_autobiz.index"))
   d=DIVISIONS.get(slug)
   if not d: abort(404)
   b=next((x for x in d["branches"] if x[0]==branch_slug),None)

@@ -95,12 +95,36 @@ def register(app, helpers):
     user_db = helpers["user_db"]
     page = helpers["page"]
 
+    PUBLIC_PRICING = {
+        "supportbot": "Contact for pricing · final price pending approval",
+        "leadgenius": "Contact for pricing · final price pending approval",
+        "profitpilot": "Contact for pricing · final price pending approval",
+        "hireflow": "Contact for pricing · final price pending approval",
+        "estateflow": "Contact for pricing · final price pending approval",
+        "commercepilot": "Contact for pricing · final price pending approval",
+        "marketflow": "Contact for pricing · final price pending approval",
+        "eduflow": "Contact for pricing · final price pending approval",
+        "workflowgenius": "Contact for pricing · final price pending approval",
+    }
+    PRODUCT_SLUGS = {key + "-ai": key for key in PRODUCTS}
+
+    @bp.get("/products/<slug>")
+    def public_product(slug):
+        key = PRODUCT_SLUGS.get(slug)
+        if not key:
+            abort(404)
+        p = PRODUCTS[key]
+        return page(p["name"], """<div class=heading><div><div class=eyebrow>VANMAN BUSINESS OS · PRODUCT</div><h1>{{ p.name }}</h1><p class=muted>{{ p.summary }}</p></div><a class='button secondary' href="{{ url_for('public_products') }}">All products</a></div>
+        <section class=panel><h2>Product pricing</h2><div class=price>{{ pricing }}</div><p class=muted>We will confirm your plan, usage limits and support before accepting payment. No automatic charge is enabled for this product.</p></section>
+        <section class=panel><h2>What this product does</h2><div class=cards>{% for t in p.types %}<article class=card><h3>{{ p.labels[t] }}</h3><p>{{ p.summary }}</p></article>{% endfor %}</div><p class=brief>{{ p.note }}</p><a class=button href="{{ url_for('signup') }}">Create account / request access</a></section>""", p=p, pricing=PUBLIC_PRICING[key])
+
     @bp.get("/app/suite")
+
     @require_login
     def hub():
         return page("Vanman SaaS Suite", """<div class=heading><div><div class=eyebrow>VANMAN · PRODUCT PORTFOLIO</div><h1>All ten SaaS products</h1><p class=muted>Shared workspace, sign-in and security foundation. Each product is an early MVP.</p></div></div><div class=cards>
         <a class=card href="{{ url_for('vanman_autobiz.index') }}"><div class=eyebrow>01 · SME OPERATIONS</div><h3>AutoBiz AI</h3><p>Customers, appointments and follow-ups.</p><strong>Open product →</strong></a>
-        {% for slug,p in products.items() %}<a class=card href="{{ url_for('vanman_suite.product',slug=slug) }}"><div class=eyebrow>{{ loop.index+1 }} · {{ p.category }}</div><h3>{{ p.name }}</h3><p>{{ p.summary }}</p><strong>Open MVP →</strong></a>{% endfor %}
+        {% for slug,p in products.items() %}<a class=card href="{{ url_for('vanman_suite.product',slug=slug) }}"><div class=eyebrow>{{ loop.index+1 }} · {{ p.category }}</div><h3>{{ p.name }}</h3><p>{{ p.summary }}</p><div class=price>Contact for pricing</div><strong>Open your {{ p.name }} homepage →</strong></a>{% endfor %}
         </div><section class=panel><strong>Release status:</strong> MVP foundations, not a claim of full production readiness. External publishing, AI customer communication, financial reconciliation and other high-risk integrations remain gated until separately tested.</section>""", products=PRODUCTS)
 
     @bp.get("/app/suite/<slug>")
@@ -121,7 +145,7 @@ def register(app, helpers):
             """), {"w": w["id"], "product": slug}).mappings()]
         for row in rows:
             row["metadata"] = row["metadata"] or {}
-        return page(p["name"], """<div class=heading><div><div class=eyebrow>{{ p.category }}</div><h1>{{ p.name }}</h1><p class=muted>{{ p.summary }}</p></div><a class='button secondary' href="{{ url_for('vanman_suite.hub') }}">All products</a></div>
+        return page(p["name"], """<div class=heading><div><div class=eyebrow>{{ p.category }} · YOUR PRODUCT HOMEPAGE</div><h1>{{ p.name }}</h1><p class=muted>{{ p.summary }}</p></div><a class='button secondary' href="{{ url_for('vanman_suite.hub') }}">All products</a></div><section class=panel><h2>Pricing</h2><div class=price>Contact for pricing</div><p class=brief>Final price and plan limits are pending approval. No checkout price is active.</p></section>
         <div class=split><section class=panel><h2>Create a record</h2><form method=post action="{{ url_for('vanman_suite.create_record',slug=slug) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}">
         <label class=field>Record type<select name=record_type>{% for t in p.types %}<option value="{{ t }}">{{ p.labels[t] }}</option>{% endfor %}</select></label>
         <label class=field>Title / reference<input name=title required minlength=2 maxlength=180></label>
