@@ -1,107 +1,111 @@
-"""Dedicated public and authenticated homepages for each Vanman group division."""
-from flask import Blueprint, abort
+"""Vanman group directory, division-specific portals and branch pricing."""
+from flask import Blueprint, abort, redirect, url_for
 
 bp = Blueprint("vanman_divisions", __name__)
 
 DIVISIONS = {
-    "maina-ai": {
-        "name": "Maina-AI",
-        "summary": "AI services, business automation and practical SME solutions.",
-        "items": [
-            ("Business profile", "KSh 2,500", "One-time"),
-            ("Social media content", "KSh 3,000", "One-time"),
-            ("Marketing strategy", "KSh 5,000", "One-time"),
-            ("Automation consultation", "KSh 7,500", "One-time"),
-            ("Proposal / quotation writing", "KSh 2,500", "One-time"),
-        ],
-        "note": "Approved introductory prices. Confirm scope and delivery date before payment.",
-        "links": [("Products and services", "/app/products")],
-    },
-    "vanguard-logistics": {
-        "name": "Vanguard Logistics",
-        "summary": "Shipment coordination, dispatch references and logistics support.",
-        "items": [
-            ("Shipment coordination", "Custom quotation", "Per shipment / route"),
-            ("Dispatch management", "Custom quotation", "Per assignment"),
-            ("Business logistics support", "Custom quotation", "By agreed scope"),
-        ],
-        "note": "Rates depend on route, cargo, distance and service scope. Request a quote.",
-        "links": [("Request a logistics service", "/app/products")],
-    },
-    "business-os": {
-        "name": "Vanman Business OS",
-        "summary": "Connected business tools for customers, finance, orders, inventory, teams and analytics.",
-        "items": [
-            ("Starter", "KSh 999", "Monthly · proposed"),
-            ("Business", "KSh 2,499", "Monthly · proposed"),
-            ("Professional", "KSh 4,999", "Monthly · proposed"),
-            ("Enterprise", "Custom quotation", "Monthly"),
-        ],
-        "note": "The three monthly figures are earlier illustrative proposals, not market-tested or activated checkout prices. Final plan limits and prices require approval.",
-        "links": [("Open all ten SaaS products", "/app/suite")],
-        "branches": [
-            ("CRM and customer management", "Included by plan"),
-            ("Finance and invoicing", "Included by plan"),
-            ("Orders and service delivery", "Included by plan"),
-            ("Inventory and suppliers", "Included by plan"),
-            ("Workforce and task management", "Included by plan"),
-            ("Automation engine", "Included by plan"),
-            ("Communication centre", "Included by plan"),
-            ("Business intelligence and analytics", "Included by plan"),
-        ],
-        "products": [
-            ("AutoBiz AI", "Contact for pricing"), ("SupportBot AI", "Contact for pricing"),
-            ("LeadGenius AI", "Contact for pricing"), ("ProfitPilot AI", "Contact for pricing"),
-            ("HireFlow AI", "Contact for pricing"), ("EstateFlow AI", "Contact for pricing"),
-            ("CommercePilot AI", "Contact for pricing"), ("MarketFlow AI", "Contact for pricing"),
-            ("EduFlow AI", "Contact for pricing"), ("WorkflowGenius AI", "Contact for pricing"),
-        ],
-    },
-    "cybershield-ai": {
-        "name": "CyberShield AI",
-        "summary": "Defensive domain visibility, DNS email-security checks and TLS certificate review.",
-        "items": [
-            ("Domain security check", "Custom quotation", "Per domain / scope"),
-            ("Email security review", "Custom quotation", "Per domain / scope"),
-            ("Security monitoring", "Custom quotation", "By agreement"),
-        ],
-        "note": "No CyberShield prices have been approved. Request a quote based on domains and monitoring requirements.",
-        "links": [("Open CyberShield AI", "/app/cybershield")],
-    },
-    "subsidiary-portfolio": {
-        "name": "Subsidiary Portfolio",
-        "summary": "Group company directory, launch waves and portfolio oversight.",
-        "items": [
-            ("Company launch support", "Custom quotation", "By scope"),
-            ("Portfolio reporting", "Custom quotation", "By agreement"),
-            ("Group administration", "Custom quotation", "By agreement"),
-        ],
-        "note": "Corporate and portfolio services are quoted to scope.",
-        "links": [],
-    },
+ "maina-ai": {
+  "name":"Maina-AI","summary":"AI products, business automation and practical SME solutions.",
+  "branches":[
+   ("ai-customer-support","AI Customer Support","AI-assisted customer service setup and knowledge workflows","KSh 50,000–250,000","One-time setup · proposed"),
+   ("business-automation","Business Automation","Workflow discovery, setup and business process automation","KSh 100,000–500,000","One-time setup · proposed"),
+   ("ai-marketing","AI Marketing Automation","Campaign planning, content workflows and marketing automation","KSh 30,000–150,000","Monthly · proposed"),
+   ("enterprise-ai","Enterprise AI Implementation","Custom AI implementation, integrations and deployment","KSh 1M–10M+","Project quote · proposed"),
+   ("ai-consulting","AI Consultation","Discovery, planning and practical AI adoption","Custom quote","By scope"),
+  ],
+  "note":"Prices marked proposed are earlier planning estimates, not approved checkout prices. Final quotes depend on scope, integrations and support."
+ },
+ "vanguard-logistics":{
+  "name":"Vanguard Logistics","summary":"Shipment coordination, dispatch operations and logistics technology.",
+  "branches":[
+   ("shipment-coordination","Shipment Coordination","Coordinate shipment requests and dispatch references","Custom quote","Per shipment / route"),
+   ("dispatch-management","Dispatch Management","Dispatch planning and assignment tracking","Custom quote","Per assignment"),
+   ("logistics-platform","Logistics Management Software","Workspace software for logistics operations","KSh 50,000–500,000","Monthly · proposed"),
+   ("business-logistics","Business Logistics Support","Operational logistics support for businesses","Custom quote","By scope"),
+  ],
+  "note":"Logistics rates depend on route, cargo, distance, frequency and service scope. Software range is a planning estimate, not an activated price."
+ },
+ "business-os":{
+  "name":"Vanman Business OS","summary":"A connected operating system with ten focused SaaS products.",
+  "branches":[
+   ("autobiz-ai","AutoBiz AI","Customers, appointments, tasks and follow-ups","KSh 2,000–50,000","Monthly SaaS range · proposed"),
+   ("supportbot-ai","SupportBot AI","Support knowledge, tickets and human handoffs","Included in plan / quote","Pricing not approved"),
+   ("leadgenius-ai","LeadGenius AI","Prospect qualification and sales follow-ups","Included in plan / quote","Pricing not approved"),
+   ("profitpilot-ai","ProfitPilot AI","Income, expense and cash-flow visibility","Included in plan / quote","Pricing not approved"),
+   ("hireflow-ai","HireFlow AI","Vacancies, candidates and interview stages","Included in plan / quote","Pricing not approved"),
+   ("estateflow-ai","EstateFlow AI","Property, tenancy and maintenance records","Included in plan / quote","Pricing not approved"),
+   ("commercepilot-ai","CommercePilot AI","Products, stock movements and order records","Included in plan / quote","Pricing not approved"),
+   ("marketflow-ai","MarketFlow AI","Campaign planning, drafts and approvals","Included in plan / quote","Pricing not approved"),
+   ("eduflow-ai","EduFlow AI","Classes, attendance and fee ledger notes","Included in plan / quote","Pricing not approved"),
+   ("workflowgenius-ai","WorkflowGenius AI","Workflow templates, runs and approvals","Included in plan / quote","Pricing not approved"),
+  ],
+  "plans":[("Starter","KSh 999","Monthly · proposed"),("Business","KSh 2,499","Monthly · proposed"),("Professional","KSh 4,999","Monthly · proposed"),("Enterprise","Custom quote","Monthly · scoped")],
+  "note":"Plan prices are earlier illustrative proposals, not approved market-tested checkout prices. Plan limits and product entitlements must be confirmed before charging."
+ },
+ "marketing":{
+  "name":"Marketing","summary":"Campaign strategy, content production, advertising operations and reporting.",
+  "branches":[
+   ("campaign-strategy","Campaign Strategy","Audience, positioning and campaign plans","Custom quote","By campaign"),
+   ("content-production","Content Production","Social posts, copywriting and creative briefs","KSh 3,000","Starting estimate · one-time"),
+   ("paid-advertising","Paid Advertising Management","Campaign setup, optimisation and reporting","Custom quote","Management fee; ad spend separate"),
+   ("marketing-automation","Marketing Automation","Lead capture and campaign follow-up workflows","KSh 30,000–150,000","Monthly · proposed"),
+  ],
+  "note":"Content estimate is a planning starting point. Ad spend is separate. Final rates depend on deliverables, channels and campaign complexity."
+ },
+ "cybershield-ai":{
+  "name":"CyberShield AI","summary":"Defensive domain visibility, DNS email-security checks and TLS review.",
+  "branches":[
+   ("domain-security","Domain Security Check","DNS, SPF, DMARC and TLS configuration review","Custom quote","Per domain"),
+   ("email-security","Email Security Review","Review SPF, DKIM readiness and DMARC posture","Custom quote","Per domain"),
+   ("security-monitoring","Security Monitoring","Recurring review and security posture reporting","Custom quote","Monthly · by agreement"),
+  ],
+  "note":"No CyberShield prices have been approved. The current MVP performs non-invasive checks; monitoring and incident response are not implied."
+ },
+ "subsidiary-portfolio":{
+  "name":"Subsidiary Portfolio","summary":"Group company directory, launch waves and portfolio oversight.",
+  "branches":[
+   ("company-registry","Company Registry","Maintain group company and subsidiary profiles","Internal group function","Not a public paid service"),
+   ("launch-management","Launch Management","Track launch waves, readiness and dependencies","Internal group function","Not a public paid service"),
+   ("portfolio-reporting","Portfolio Reporting","Group-level performance and governance reporting","Internal group function","By agreement"),
+  ],
+  "note":"Portfolio administration is primarily an internal group function. Any external consulting is separately scoped."
+ }
 }
 
 def register(app, helpers):
-    page = helpers["page"]
-    require_login = helpers["require_login"]
-
-    @bp.get("/divisions")
-    def directory():
-        return page("Vanman Group divisions", """<section class=hero><div class=eyebrow>VANMAN GROUP</div><h1>One group.<br><span>Distinct divisions.</span></h1><p>Choose a division to view only its services, branches and pricing.</p></section><div class=cards>{% for slug,d in divisions.items() %}<a class=card href="{{ url_for('vanman_divisions.public_division',slug=slug) }}"><div class=eyebrow>GROUP DIVISION</div><h3>{{ d.name }}</h3><p>{{ d.summary }}</p><strong>Open division →</strong></a>{% endfor %}</div><section class=panel><h2>Ten SaaS products</h2><p class=muted>AutoBiz AI and nine additional SaaS MVPs are grouped under Vanman Business OS. Individual SaaS prices remain contact-for-pricing until approved.</p><a class=button href="/products">View product catalogue</a></section>""", divisions=DIVISIONS)
-
-    def render_division(slug, signed_in=False):
-        d = DIVISIONS.get(slug)
-        if not d:
-            abort(404)
-        return page(d["name"], """<div class=heading><div><div class=eyebrow>VANMAN GROUP DIVISION</div><h1>{{ d.name }}</h1><p class=muted>{{ d.summary }}</p></div><a class='button secondary' href="{{ url_for('vanman_divisions.directory') }}">All divisions</a></div><section class=panel><h2>Services and pricing</h2><div class=cards>{% for name,price,period in d['items'] %}<article class=card><h3>{{ name }}</h3><div class=price>{{ price }}</div><p class=muted>{{ period }}</p></article>{% endfor %}</div><p class=brief>{{ d.note }}</p></section>{% if d.branches %}<section class=panel><h2>Business OS modules and included access</h2><div class=cards>{% for branch,price in d.branches %}<article class=card><h3>{{ branch }}</h3><div class=price>{{ price }}</div></article>{% endfor %}</div></section>{% endif %}{% if d.products %}<section class=panel><h2>Ten SaaS products and pricing</h2><div class=cards>{% for product,price in d.products %}<article class=card><h3>{{ product }}</h3><div class=price>{{ price }}</div></article>{% endfor %}</div><p class=brief>Individual product prices have not yet been approved; no checkout price is being advertised or charged.</p></section>{% endif %}{% if d.links %}<section class=panel><h2>Open this division</h2>{% for label,path in d.links %}<p><a class=button href="{{ path }}">{{ label }}</a></p>{% endfor %}</section>{% endif %}<section class=panel><h2>Get started</h2><p class=muted>Final scope, availability and any custom quotation are confirmed before payment.</p><a class=button href="{{ url_for('signup') if not signed_in else '/app' }}">{{ 'Create an account' if not signed_in else 'Open your workspace' }}</a></section>""", d=d)
-
-    @bp.get("/divisions/<slug>")
-    def public_division(slug):
-        return render_division(slug, bool(helpers["current_user"]()))
-
-    @bp.get("/app/divisions/<slug>")
-    @require_login
-    def workspace_division(slug):
-        return render_division(slug, True)
-
-    app.register_blueprint(bp)
+ page=helpers["page"]; require_login=helpers["require_login"]; current_user=helpers["current_user"]
+ @bp.get("/divisions")
+ def directory():
+  return page("Vanman Group divisions", """<section class=hero><div class=eyebrow>VANMAN GROUP</div><h1>One group.<br><span>Distinct divisions.</span></h1><p>Explore each division, its branches and transparent pricing. Select a division to open its dedicated page.</p></section><div class=cards>{% for slug,d in divisions.items() %}<a class=card href="{{ url_for('vanman_divisions.public_division',slug=slug) }}"><div class=eyebrow>GROUP DIVISION · {{ d.branches|length }} BRANCHES</div><h3>{{ d.name }}</h3><p>{{ d.summary }}</p>{% for branch in d.branches %}<div class=row><div><strong>{{ branch[1] }}</strong><small>{{ branch[4] }}</small></div><span class=price>{{ branch[3] }}</span></div>{% endfor %}<strong>Open only {{ d.name }} →</strong></a>{% endfor %}</div>""",divisions=DIVISIONS)
+ def render_division(slug,signed_in=False):
+  d=DIVISIONS.get(slug)
+  if not d: abort(404)
+  return page(d["name"], """<div class=heading><div><div class=eyebrow>VANMAN DIVISION PORTAL</div><h1>{{ d.name }}</h1><p class=muted>{{ d.summary }}</p></div><a class='button secondary' href="{{ url_for('vanman_divisions.directory') }}">All divisions</a></div>
+  {% if d.plans %}<section class=panel><h2>Business OS subscription plans</h2><div class=cards>{% for n,p,t in d.plans %}<article class=card><h3>{{ n }}</h3><div class=price>{{ p }}</div><p class=muted>{{ t }}</p></article>{% endfor %}</div></section>{% endif %}
+  <section class=panel><h2>{{ d.name }} branches and pricing</h2><div class=cards>{% for slug,name,summary,price,term in d.branches %}<a class=card href="{{ url_for('vanman_divisions.public_branch',slug=division_slug,branch_slug=slug) }}"><div class=eyebrow>BRANCH</div><h3>{{ name }}</h3><p>{{ summary }}</p><div class=price>{{ price }}</div><p class=brief>{{ term }}</p><strong>View branch →</strong></a>{% endfor %}</div><p class=brief>{{ d.note }}</p></section>
+  <section class=panel><h2>Open your {{ d.name }} workspace</h2><p class=muted>Sign in to enter this division's dedicated homepage. Its dashboard focuses on this division only.</p><a class=button href="{{ url_for('login',division=division_slug) if not signed_in else url_for('vanman_divisions.workspace_division',slug=division_slug) }}">{{ 'Sign in to this division' if not signed_in else 'Open this division homepage' }}</a></section>""",d=d,division_slug=slug)
+ @bp.get("/divisions/<slug>")
+ def public_division(slug): return render_division(slug,bool(current_user()))
+ def branch_page(slug,branch_slug,signed_in=False):
+  d=DIVISIONS.get(slug)
+  if not d: abort(404)
+  b=next((x for x in d["branches"] if x[0]==branch_slug),None)
+  if not b: abort(404)
+  return page(b[1],"""<div class=heading><div><div class=eyebrow>{{ d.name }} · BRANCH</div><h1>{{ b[1] }}</h1><p class=muted>{{ b[2] }}</p></div><a class='button secondary' href="{{ url_for('vanman_divisions.public_division',slug=division_slug) }}">Back to {{ d.name }}</a></div><section class=panel><h2>Pricing</h2><div class=price>{{ b[3] }}</div><p class=muted>{{ b[4] }}</p><p class=brief>{{ d.note }}</p></section><section class=panel><h2>Continue</h2><p class=muted>Final scope, availability and quote are confirmed before payment.</p><a class=button href="{{ url_for('login',division=division_slug) if not signed_in else url_for('vanman_divisions.workspace_division',slug=division_slug) }}">{{ 'Sign in to request this branch' if not signed_in else 'Open division workspace' }}</a></section>""",d=d,b=b,division_slug=slug)
+ @bp.get("/divisions/<slug>/branches/<branch_slug>")
+ def public_branch(slug,branch_slug): return branch_page(slug,branch_slug,bool(current_user()))
+ @bp.get("/app/divisions/<slug>")
+ @require_login
+ def workspace_division(slug):
+  d=DIVISIONS.get(slug)
+  if not d: abort(404)
+  return page(d["name"]+" Workspace","""<div class=heading><div><div class=eyebrow>YOUR DIVISION HOMEPAGE</div><h1>{{ d.name }}</h1><p class=muted>{{ d.summary }}</p></div><span class=role>Dedicated workspace</span></div><section class=panel><h2>{{ d.name }} branches</h2><div class=cards>{% for slug,name,summary,price,term in d.branches %}<a class=card href="{{ url_for('vanman_divisions.workspace_branch',slug=division_slug,branch_slug=slug) }}"><h3>{{ name }}</h3><p>{{ summary }}</p><div class=price>{{ price }}</div><p class=brief>{{ term }}</p><strong>Open branch →</strong></a>{% endfor %}</div></section><p><a class='button secondary' href="{{ url_for('vanman_divisions.directory') }}">Back to all divisions</a></p>""",d=d,division_slug=slug)
+ @bp.get("/app/divisions/<slug>/branches/<branch_slug>")
+ @require_login
+ def workspace_branch(slug,branch_slug):
+  d=DIVISIONS.get(slug)
+  if not d: abort(404)
+  b=next((x for x in d["branches"] if x[0]==branch_slug),None)
+  if not b: abort(404)
+  return page(b[1]+" Workspace","""<div class=heading><div><div class=eyebrow>{{ d.name }} · YOUR BRANCH</div><h1>{{ b[1] }}</h1><p class=muted>{{ b[2] }}</p></div><a class='button secondary' href="{{ url_for('vanman_divisions.workspace_division',slug=division_slug) }}">Back to {{ d.name }}</a></div><section class=panel><h2>Branch pricing</h2><div class=price>{{ b[3] }}</div><p class=muted>{{ b[4] }}</p><p class=brief>{{ d.note }}</p></section><section class=panel><h2>Branch workspace</h2><p class=muted>This is the dedicated branch landing page. Operational tools and transactions will be shown here as this branch's workflow is activated and tested.</p></section>""",d=d,b=b,division_slug=slug)
+ app.register_blueprint(bp)
