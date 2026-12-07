@@ -1,0 +1,191 @@
+"""Vanman SaaS Suite: shared, workspace-isolated MVP records for nine products.
+
+Each module has a product-specific record type and workflow. This first release
+uses one RLS-protected record store to avoid duplicating tenant/auth plumbing.
+"""
+import json
+from datetime import datetime
+from decimal import Decimal, InvalidOperation
+from uuid import uuid4
+
+from flask import Blueprint, abort, flash, redirect, request, url_for
+from sqlalchemy import text
+
+bp = Blueprint("vanman_suite", __name__)
+
+PRODUCTS = {
+    "supportbot": {
+        "name": "SupportBot AI", "category": "AI customer support",
+        "summary": "Approved knowledge, support requests and human handoffs.",
+        "types": ["knowledge", "support_ticket", "handoff"],
+        "labels": {"knowledge": "Knowledge article", "support_ticket": "Support ticket", "handoff": "Human handoff"},
+        "fields": ["Content / question", "Source URL or customer context"],
+        "note": "AI answers, citations and public chat widget are not enabled until the knowledge-grounding and safety tests pass."
+    },
+    "leadgenius": {
+        "name": "LeadGenius AI", "category": "Sales prospecting",
+        "summary": "Organise prospects, qualification and follow-up actions.",
+        "types": ["prospect", "qualification", "follow_up"],
+        "labels": {"prospect": "Prospect", "qualification": "Qualification", "follow_up": "Follow-up"},
+        "fields": ["Company / contact details", "Need, source or next action"],
+        "note": "No automated scraping or unsolicited messaging. Record lawful sources and contact preferences."
+    },
+    "profitpilot": {
+        "name": "ProfitPilot AI", "category": "Financial visibility",
+        "summary": "Track income, costs and cash-flow notes.",
+        "types": ["income", "expense", "forecast"],
+        "labels": {"income": "Income", "expense": "Expense", "forecast": "Forecast"},
+        "fields": ["Category / counterparty", "Description / assumptions"],
+        "note": "Management tracking only; not accounting, tax, audit, lending or investment advice. Verify entries against source records."
+    },
+    "hireflow": {
+        "name": "HireFlow AI", "category": "Recruitment management",
+        "summary": "Track vacancies and candidate pipeline stages.",
+        "types": ["vacancy", "candidate", "interview"],
+        "labels": {"vacancy": "Vacancy", "candidate": "Candidate", "interview": "Interview"},
+        "fields": ["Role / candidate reference", "Job-related notes / interview details"],
+        "note": "AI must not make hiring decisions. Keep notes job-related, restrict CV access and require human review."
+    },
+    "estateflow": {
+        "name": "EstateFlow AI", "category": "Property management",
+        "summary": "Keep property, tenancy and maintenance records.",
+        "types": ["property", "tenancy", "maintenance"],
+        "labels": {"property": "Property / unit", "tenancy": "Tenant / lease", "maintenance": "Maintenance request"},
+        "fields": ["Property / tenant reference", "Lease, issue or maintenance details"],
+        "note": "Rent entries are manual records only. This app does not hold or transfer rent funds."
+    },
+    "commercepilot": {
+        "name": "CommercePilot AI", "category": "E-commerce operations",
+        "summary": "Manage products, stock changes and order records.",
+        "types": ["product", "stock_movement", "store_order"],
+        "labels": {"product": "Product", "stock_movement": "Stock movement", "store_order": "Store order"},
+        "fields": ["SKU / quantity / reference", "Product details / movement reason"],
+        "note": "Initial stock tracking is record-based; transaction-safe inventory reservation and storefront integrations are not yet enabled."
+    },
+    "marketflow": {
+        "name": "MarketFlow AI", "category": "Marketing operations",
+        "summary": "Plan campaigns, content drafts and approvals.",
+        "types": ["campaign", "content_draft", "approval"],
+        "labels": {"campaign": "Campaign", "content_draft": "Content draft", "approval": "Approval"},
+        "fields": ["Channel / audience", "Brief, draft or approval notes"],
+        "note": "Drafts require human approval. No guaranteed reach or sales; publishing integrations are not enabled."
+    },
+    "eduflow": {
+        "name": "EduFlow AI", "category": "School administration",
+        "summary": "Organise classes, learner attendance and fee ledger notes.",
+        "types": ["class", "attendance", "fee_entry"],
+        "labels": {"class": "Class / enrollment", "attendance": "Attendance entry", "fee_entry": "Fee ledger entry"},
+        "fields": ["Class / learner reference", "Attendance or fee details"],
+        "note": "Children's data is highly sensitive. Use minimal identifiers and role restrictions; do not enter unnecessary child or guardian information."
+    },
+    "workflowgenius": {
+        "name": "WorkflowGenius AI", "category": "Workflow automation",
+        "summary": "Document workflow templates, runs and review steps.",
+        "types": ["workflow", "run", "approval"],
+        "labels": {"workflow": "Workflow template", "run": "Workflow run", "approval": "Approval step"},
+        "fields": ["Trigger / action", "Configuration / run result"],
+        "note": "This MVP records workflows but does not execute arbitrary code, webhooks or third-party actions. Secrets and credentials are not accepted."
+    },
+}
+
+def register(app, helpers):
+    current_user = helpers["current_user"]
+    require_login = helpers["require_login"]
+    workspace = helpers["workspace"]
+    user_db = helpers["user_db"]
+    page = helpers["page"]
+
+    @bp.get("/app/suite")
+    @require_login
+    def hub():
+        return page("Vanman SaaS Suite", """<div class=heading><div><div class=eyebrow>VANMAN · PRODUCT PORTFOLIO</div><h1>All ten SaaS products</h1><p class=muted>Shared workspace, sign-in and security foundation. Each product is an early MVP.</p></div></div><div class=cards>
+        <a class=card href="{{ url_for('vanman_autobiz.index') }}"><div class=eyebrow>01 · SME OPERATIONS</div><h3>AutoBiz AI</h3><p>Customers, appointments and follow-ups.</p><strong>Open product →</strong></a>
+        {% for slug,p in products.items() %}<a class=card href="{{ url_for('vanman_suite.product',slug=slug) }}"><div class=eyebrow>{{ loop.index+1 }} · {{ p.category }}</div><h3>{{ p.name }}</h3><p>{{ p.summary }}</p><strong>Open MVP →</strong></a>{% endfor %}
+        </div><section class=panel><strong>Release status:</strong> MVP foundations, not a claim of full production readiness. External publishing, AI customer communication, financial reconciliation and other high-risk integrations remain gated until separately tested.</section>""", products=PRODUCTS)
+
+    @bp.get("/app/suite/<slug>")
+    @require_login
+    def product(slug):
+        p = PRODUCTS.get(slug)
+        if not p:
+            abort(404)
+        user = current_user()
+        w = workspace(user)
+        with user_db(user) as conn:
+            rows = [dict(r) for r in conn.execute(text("""
+                select id::text, record_type, title, details, amount_kes, due_at,
+                       status, metadata, created_at
+                from public.v2_suite_records
+                where workspace_id=cast(:w as uuid) and product_key=:product
+                order by created_at desc limit 100
+            """), {"w": w["id"], "product": slug}).mappings()]
+        for row in rows:
+            row["metadata"] = row["metadata"] or {}
+        return page(p["name"], """<div class=heading><div><div class=eyebrow>{{ p.category }}</div><h1>{{ p.name }}</h1><p class=muted>{{ p.summary }}</p></div><a class='button secondary' href="{{ url_for('vanman_suite.hub') }}">All products</a></div>
+        <div class=split><section class=panel><h2>Create a record</h2><form method=post action="{{ url_for('vanman_suite.create_record',slug=slug) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}">
+        <label class=field>Record type<select name=record_type>{% for t in p.types %}<option value="{{ t }}">{{ p.labels[t] }}</option>{% endfor %}</select></label>
+        <label class=field>Title / reference<input name=title required minlength=2 maxlength=180></label>
+        <label class=field>{{ p.fields[0] }}<input name=field_one maxlength=500></label>
+        <label class=field>{{ p.fields[1] }}<textarea name=details rows=3 maxlength=4000></textarea></label>
+        <label class=field>Amount (KSh, optional)<input type=number name=amount_kes min=0 step=.01></label>
+        <label class=field>Due date (optional)<input type=date name=due_date></label>
+        <button class=button>Save record</button></form></section>
+        <section class=panel><h2>Workspace records · {{ rows|length }}</h2>{% for r in rows %}<div class=row><div><strong>{{ r.title }}</strong><small>{{ p.labels[r.record_type] }} · {{ r.created_at.strftime('%d %b %Y') }}{% if r.amount_kes is not none %} · KSh {{ '{:,.2f}'.format(r.amount_kes) }}{% endif %}</small><small>{{ r.metadata.get('field_one','') }}{% if r.details %} · {{ r.details }}{% endif %}</small></div><span class=status>{{ r.status }}</span></div>{% else %}<p class=muted>No records yet. Add your first record using the form.</p>{% endfor %}</section></div>
+        <section class='panel warning'><strong>Scope and safety:</strong> {{ p.note }}</section>""", p=p, slug=slug, rows=rows)
+
+    @bp.post("/app/suite/<slug>/records")
+    @require_login
+    def create_record(slug):
+        p = PRODUCTS.get(slug)
+        if not p:
+            abort(404)
+        user = current_user()
+        w = workspace(user)
+        record_type = (request.form.get("record_type") or "").strip()
+        title = (request.form.get("title") or "").strip()
+        field_one = (request.form.get("field_one") or "").strip()
+        details = (request.form.get("details") or "").strip()
+        if record_type not in p["types"] or len(title) < 2 or len(title) > 180 or len(details) > 4000 or len(field_one) > 500:
+            flash("Check the record type, title and details.", "error")
+            return redirect(url_for("vanman_suite.product", slug=slug))
+        amount_raw = (request.form.get("amount_kes") or "").strip()
+        amount = None
+        if amount_raw:
+            try:
+                amount = Decimal(amount_raw)
+                if not amount.is_finite() or amount < 0 or amount > Decimal("999999999999"):
+                    raise InvalidOperation()
+            except (InvalidOperation, ValueError):
+                flash("Enter a valid non-negative amount.", "error")
+                return redirect(url_for("vanman_suite.product", slug=slug))
+        due_date = (request.form.get("due_date") or "").strip() or None
+        if due_date:
+            try:
+                datetime.strptime(due_date, "%Y-%m-%d")
+            except ValueError:
+                flash("Enter a valid due date.", "error")
+                return redirect(url_for("vanman_suite.product", slug=slug))
+        metadata = json.dumps({"field_one": field_one})
+        with user_db(user) as conn:
+            rid = str(uuid4())
+            conn.execute(text("""
+                insert into public.v2_suite_records
+                  (id, workspace_id, created_by, product_key, record_type, title,
+                   details, amount_kes, due_at, metadata)
+                values (cast(:id as uuid), cast(:w as uuid), cast(:u as uuid),
+                        :product, :kind, :title, :details, :amount,
+                        cast(:due as date), cast(:metadata as jsonb))
+            """), {"id": rid, "w": w["id"], "u": user["id"], "product": slug,
+                   "kind": record_type, "title": title, "details": details,
+                   "amount": amount, "due": due_date, "metadata": metadata})
+            conn.execute(text("""
+                insert into public.v2_audit_events
+                  (workspace_id, actor_id, action, entity_type, entity_id, metadata)
+                values (cast(:w as uuid), cast(:u as uuid), :action, 'suite_record',
+                        :id, cast(:meta as jsonb))
+            """), {"w": w["id"], "u": user["id"], "action": slug + ".record.created",
+                   "id": rid, "meta": json.dumps({"record_type": record_type})})
+        flash("Record saved in your private workspace.", "success")
+        return redirect(url_for("vanman_suite.product", slug=slug))
+
+    app.register_blueprint(bp)
