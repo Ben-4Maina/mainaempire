@@ -87,6 +87,8 @@ create policy v2_autobiz_tasks_member_all
       and m.user_id = (select auth.uid())
   ));
 
+revoke delete, truncate, references, trigger on public.v2_autobiz_appointments from authenticated;
+revoke delete, truncate, references, trigger on public.v2_autobiz_tasks from authenticated;
 grant select, insert, update on public.v2_autobiz_appointments to authenticated;
 grant select, insert, update on public.v2_autobiz_tasks to authenticated;
 
@@ -102,4 +104,5 @@ create policy v2_audit_member_insert on public.v2_audit_events
         and m.user_id = (select auth.uid())
     )
   );
+revoke update, delete, truncate, references, trigger on public.v2_audit_events from authenticated;
 grant insert on public.v2_audit_events to authenticated;
