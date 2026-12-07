@@ -227,9 +227,15 @@ def signup():
         return redirect(url_for("vanman_divisions.workspace_branch",slug=division,branch_slug=branch))
        return redirect(url_for("vanman_divisions.workspace_division",slug=division))
       return redirect(url_for("dashboard"))
-     flash("Check your email to confirm your account, then sign in.","success");return redirect(url_for("login"))
+     division=(request.form.get("division") or "").strip()
+     branch=(request.form.get("branch") or "").strip()
+     flash("Check your email to confirm your account, then sign in.","success");return redirect(url_for("login",division=division,branch=branch))
     except Exception as e:flash(str(e),"error")
- return page("Create account",AUTH,mode="signup")
+ division=(request.values.get("division") or "").strip()
+ branch=(request.values.get("branch") or "").strip()
+ if division not in ("maina-ai","vanguard-logistics","business-os","marketing","cybershield-ai","subsidiary-portfolio"): division=""; branch=""
+ if division!="business-os": branch=""
+ return page("Create account",AUTH,mode="signup",division=division,branch=branch)
 
 @app.route("/login",methods=["GET","POST"])
 def login():
