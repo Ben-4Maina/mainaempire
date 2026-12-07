@@ -99,7 +99,7 @@ def register(app, helpers):
               from public.v2_cybershield_scans s join public.v2_cybershield_domains d on d.id=s.domain_id
               where s.workspace_id=cast(:w as uuid) order by s.created_at desc limit 10"""),
               {"w":w["id"]}).mappings()]
-        return page("CyberShield AI", """<div class=heading><div><div class=eyebrow>VANMAN SECURITY DIVISION</div><h1>CyberShield AI</h1><p class=muted>Understand website and email security configuration risks. Only scan domains your workspace owns or is authorized to assess.</p></div><span class=role>Defensive checks</span></div>
+        return page("CyberShield AI", """<p><a href="{{ url_for('vanman_cybershield.divisions') }}">← View all Vanman divisions and products</a></p><div class=heading><div><div class=eyebrow>VANMAN SECURITY DIVISION</div><h1>CyberShield AI</h1><p class=muted>Understand website and email security configuration risks. Only scan domains your workspace owns or is authorized to assess.</p></div><span class=role>Defensive checks</span></div>
         <div class=split><section class=panel><h2>Add a domain</h2><form method=post action="{{ url_for('vanman_cybershield.add_domain') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Domain name<input name=domain required maxlength=253 placeholder=example.com></label><button class=button>Add domain</button></form><p class=muted>Publish the DNS TXT ownership challenge before scanning.</p></section><section class=panel><h2>Checks included</h2><p class=muted>Public DNS, MX, SPF, DMARC and HTTPS/TLS certificate validity. This is a configuration review—not a penetration test or certification.</p></section></div>
         <section class=panel><h2>Your domains</h2>{% for d in domains %}<div class=row><div><strong>{{ d.domain }}</strong><small>{{ 'Verified' if d.verified else 'Ownership not verified' }} · Added {{ d.created_at.strftime('%d %b %Y') }}</small></div><div>{% if d.verified %}<form class=inline method=post action="{{ url_for('vanman_cybershield.scan_domain',domain_id=d.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button class='button small'>Run scan</button></form>{% else %}<form class=inline method=post action="{{ url_for('vanman_cybershield.verify_domain',domain_id=d.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button class='button small secondary'>Verify TXT</button></form>{% endif %}</div></div>{% else %}<p class=muted>No domains added yet.</p>{% endfor %}</section>
         <section class=panel><h2>Recent scans</h2>{% for s in scans %}<div class=row><div><strong>{{ s.domain }}</strong><small>{{ s.created_at.strftime('%d %b %Y %H:%M') }}</small></div><span class=status>{{ s.score }}/100</span></div>{% else %}<p class=muted>No scans yet.</p>{% endfor %}</section>""",domains=domains,scans=scans)
@@ -166,5 +166,33 @@ def register(app, helpers):
               {"w":w["id"],"d":domain_id,"score":score,"findings":json.dumps(findings)})
         flash(f"Scan complete for {row['domain']}: configuration score {score}/100. Not a certification.","success")
         return redirect(url_for("vanman_cybershield.index"))
+
+
+    @bp.get("/app/divisions")
+    @require_login
+    def divisions():
+        division_rows = [
+            {"name":"Maina-AI","focus":"AI products, business automation, subscriptions and API services.","status":"Division defined"},
+            {"name":"Vanguard Logistics","focus":"Shipment records, dispatch references and logistics operations.","status":"Division defined"},
+            {"name":"Marketing Division","focus":"Campaign planning, lead generation, advertising activity and performance reporting.","status":"Division defined"},
+            {"name":"Subsidiary Portfolio","focus":"Group company registry, subsidiary oversight and launch waves.","status":"Division defined"},
+            {"name":"CyberShield AI","focus":"Defensive domain checks for public DNS, MX, SPF, DMARC and HTTPS/TLS, gated by domain ownership verification.","status":"Integrated module; live verification pending"},
+        ]
+        product_rows = [
+            {"name":"AutoBiz AI","category":"SME operations automation","division":"Maina-AI","summary":"Customer records, appointments, tasks, invoices and follow-up reminders."},
+            {"name":"SupportBot AI","category":"AI customer support","division":"Maina-AI","summary":"Approved knowledge base, website chat, grounded answers and human handoff."},
+            {"name":"LeadGenius AI","category":"Lead generation","division":"Marketing Division","summary":"Lead discovery and qualification workflows for business development."},
+            {"name":"ProfitPilot AI","category":"Business finance insights","division":"Maina-AI","summary":"Profit and operating insights; human review remains necessary for financial decisions."},
+            {"name":"HireFlow AI","category":"Recruitment workflow","division":"Maina-AI","summary":"Recruitment administration and candidate workflow support; no automated final hiring decisions."},
+            {"name":"EstateFlow AI","category":"Property and rental management","division":"Maina-AI","summary":"Property, unit, lease, rent ledger and maintenance tracking."},
+            {"name":"CommercePilot AI","category":"E-commerce operations","division":"Maina-AI","summary":"Product catalog, inventory movements, orders and sales reporting."},
+            {"name":"MarketFlow AI","category":"Marketing campaign operations","division":"Marketing Division","summary":"Campaign calendar, content drafts, approval workflow and KPI reporting."},
+            {"name":"EduFlow AI","category":"School administration","division":"Maina-AI","summary":"Student records, classes, attendance, fee ledger and guardian communication."},
+            {"name":"WorkflowGenius AI","category":"Workflow automation","division":"Maina-AI","summary":"Template-led workflows with triggers, actions, run history and approval gates."},
+        ]
+        return page("Vanman Group Divisions", """<div class=heading><div><div class=eyebrow>VANMAN GROUP · DIVISION DIRECTORY</div><h1>One group. Connected businesses.</h1><p class=muted>Central platform services support the divisions; each business area should retain workspace-level access controls and isolated records.</p></div><a class='button secondary' href="{{ url_for('vanman_cybershield.index') }}">Open CyberShield AI</a></div>
+        <section class=panel><h2>Group divisions</h2><div class=cards>{% for d in division_rows %}<article class=card><div class=eyebrow>{{ d.status }}</div><h3>{{ d.name }}</h3><p>{{ d.focus }}</p>{% if d.name=='CyberShield AI' %}<a href="{{ url_for('vanman_cybershield.index') }}">Open division →</a>{% endif %}</article>{% endfor %}</div></section>
+        <section class=panel><h2>SaaS product portfolio</h2><p class=muted>These ten concepts come from the uploaded development pack. They are planning briefs, not finished or launched products. Build and validate one product first.</p><div class=cards>{% for p in product_rows %}<article class=card><div class=eyebrow>{{ p.division }} · {{ p.category }}</div><h3>{{ p.name }}</h3><p>{{ p.summary }}</p><span class=role>Planned · brief only</span></article>{% endfor %}</div></section>
+        <section class='panel warning'><h2>Shared group services</h2><p class=muted>Central identity and workspace management, team permissions, subscriptions, Paystack billing, file storage, developer APIs, delivery processing, administration and monitoring.</p><p class=muted>Product prices in the development pack are illustrative hypotheses only. No prices or paid services have been activated by this portfolio update.</p></section>""", division_rows=division_rows, product_rows=product_rows)
 
     app.register_blueprint(bp)
