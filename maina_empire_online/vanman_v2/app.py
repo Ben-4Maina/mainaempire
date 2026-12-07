@@ -205,7 +205,7 @@ def health():
 def home():
  return redirect(url_for("vanman_divisions.directory"))
 
-AUTH="""<section class=auth><div class=eyebrow>VANMAN ACCOUNT</div><h1>{{ 'Create your workspace' if mode=='signup' else 'Welcome back' }}</h1><p>Secure access to your Vanman business workspace.</p><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}"><input type=hidden name=division value="{{ division or '' }}">{% if mode=='signup' %}<label class=field>Full name<input name=full_name required minlength=2></label>{% endif %}<label class=field>Email<input type=email name=email required></label><label class=field>Password<input type=password name=password required minlength="{{ 12 if mode=='signup' else 1 }}"></label><button class='button full'>{{ 'Create account' if mode=='signup' else 'Sign in' }}</button></form><p>{% if mode=='signup' %}Already registered? <a href="{{ url_for('login') }}">Sign in</a>{% else %}New to Vanman? <a href="{{ url_for('signup') }}">Create account</a>{% endif %}</p></section>"""
+AUTH="""<section class=auth><div class=eyebrow>VANMAN ACCOUNT</div><h1>{{ 'Create your workspace' if mode=='signup' else 'Welcome back' }}</h1><p>Secure access to your Vanman business workspace.</p><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}"><input type=hidden name=division value="{{ division or '' }}"><input type=hidden name=branch value="{{ branch or '' }}">{% if mode=='signup' %}<label class=field>Full name<input name=full_name required minlength=2></label>{% endif %}<label class=field>Email<input type=email name=email required></label><label class=field>Password<input type=password name=password required minlength="{{ 12 if mode=='signup' else 1 }}"></label><button class='button full'>{{ 'Create account' if mode=='signup' else 'Sign in' }}</button></form><p>{% if mode=='signup' %}Already registered? <a href="{{ url_for('login') }}">Sign in</a>{% else %}New to Vanman? <a href="{{ url_for('signup') }}">Create account</a>{% endif %}</p></section>"""
 @app.route("/signup",methods=["GET","POST"])
 def signup():
  if request.method=="POST":
@@ -219,7 +219,14 @@ def signup():
      s=d.get("session") or d
      if s.get("access_token"):
       session.clear();session["access_token"]=s["access_token"];session["refresh_token"]=s.get("refresh_token","");session.permanent=True
-      ensure_workspace(d.get("user") or d);return redirect(url_for("dashboard"))
+      ensure_workspace(d.get("user") or d)
+      division=(request.form.get("division") or "").strip()
+      branch=(request.form.get("branch") or "").strip()
+      if division in ("maina-ai","vanguard-logistics","business-os","marketing","cybershield-ai","subsidiary-portfolio"):
+       if branch and division=="business-os":
+        return redirect(url_for("vanman_divisions.workspace_branch",slug=division,branch_slug=branch))
+       return redirect(url_for("vanman_divisions.workspace_division",slug=division))
+      return redirect(url_for("dashboard"))
      flash("Check your email to confirm your account, then sign in.","success");return redirect(url_for("login"))
     except Exception as e:flash(str(e),"error")
  return page("Create account",AUTH,mode="signup")
@@ -232,13 +239,18 @@ def login():
    session.clear();session["access_token"]=d["access_token"];session["refresh_token"]=d.get("refresh_token","");session.permanent=True
    ensure_workspace(d["user"])
    division=(request.form.get("division") or "").strip()
+   branch=(request.form.get("branch") or "").strip()
    if division in ("maina-ai","vanguard-logistics","business-os","marketing","cybershield-ai","subsidiary-portfolio"):
+    if branch and division=="business-os":
+     return redirect(url_for("vanman_divisions.workspace_branch",slug=division,branch_slug=branch))
     return redirect(url_for("vanman_divisions.workspace_division",slug=division))
    return redirect(url_for("dashboard"))
   except Exception as e:flash(str(e),"error")
  division=(request.values.get("division") or "").strip()
- if division not in ("maina-ai","vanguard-logistics","business-os","marketing","cybershield-ai","subsidiary-portfolio"): division=""
- return page("Sign in",AUTH,mode="login",division=division)
+ branch=(request.values.get("branch") or "").strip()
+ if division not in ("maina-ai","vanguard-logistics","business-os","marketing","cybershield-ai","subsidiary-portfolio"): division=""; branch=""
+ if division!="business-os": branch=""
+ return page("Sign in",AUTH,mode="login",division=division,branch=branch)
 
 @app.post("/logout")
 def logout():session.clear();return redirect(url_for("home"))
