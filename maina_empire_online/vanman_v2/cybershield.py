@@ -168,8 +168,7 @@ def register(app, helpers):
         return redirect(url_for("vanman_cybershield.index"))
 
 
-    @bp.get("/app/divisions")
-    @require_login
+    @bp.get("/divisions")
     def divisions():
         division_rows = [
             {"name":"Maina-AI","focus":"AI products, business automation, subscriptions and API services.","status":"Division defined"},
