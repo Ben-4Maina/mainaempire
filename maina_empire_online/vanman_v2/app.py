@@ -203,7 +203,7 @@ def health():
 
 @app.get("/")
 def home():
- return page("One platform. Better business.", """<section class=hero><div class=eyebrow>THE BUSINESS OPERATING SYSTEM</div><h1>Run your business.<br><span>Move it forward.</span></h1><p>Customer relationships, service operations, business intelligence and developer integrations in one connected platform.</p><p><a class=button href="{{ url_for('signup') }}">Create your workspace</a> <a class="button secondary" href="{{ url_for('public_products') }}">Explore products</a></p></section><div class=cards><article class=card><div class=eyebrow>01 · SALES</div><h3>Vanman CRM</h3><p>Leads, customers and sales pipelines.</p></article><article class=card><div class=eyebrow>02 · OPERATIONS</div><h3>Desk & Cloud</h3><p>Support tickets and team workflows.</p></article><article class=card><div class=eyebrow>03 · INTELLIGENCE</div><h3>Vanman Analytics</h3><p>Understand business performance.</p></article><article class=card><div class=eyebrow>04 · INTEGRATIONS</div><h3>Connect & Developer</h3><p>API access and connected applications.</p></article></div>""")
+ return redirect(url_for("vanman_divisions.directory"))
 
 AUTH="""<section class=auth><div class=eyebrow>VANMAN ACCOUNT</div><h1>{{ 'Create your workspace' if mode=='signup' else 'Welcome back' }}</h1><p>Secure access to your Vanman business workspace.</p><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}">{% if mode=='signup' %}<label class=field>Full name<input name=full_name required minlength=2></label>{% endif %}<label class=field>Email<input type=email name=email required></label><label class=field>Password<input type=password name=password required minlength="{{ 12 if mode=='signup' else 1 }}"></label><button class='button full'>{{ 'Create account' if mode=='signup' else 'Sign in' }}</button></form><p>{% if mode=='signup' %}Already registered? <a href="{{ url_for('login') }}">Sign in</a>{% else %}New to Vanman? <a href="{{ url_for('signup') }}">Create account</a>{% endif %}</p></section>"""
 @app.route("/signup",methods=["GET","POST"])
@@ -540,6 +540,9 @@ from vanman_v2.cybershield import register as register_cybershield
 register_cybershield(app, globals())
 from vanman_v2.suite import register as register_vanman_suite
 register_vanman_suite(app, globals())
+
+from vanman_v2.divisions import register as register_divisions
+register_divisions(app, globals())
 
 @app.errorhandler(503)
 def unavailable(e):return page("Setup required","<section class=auth><h1>Vanman is being configured</h1><p class=muted>The secure Supabase connection is not ready. Please try again later.</p></section>"),503
