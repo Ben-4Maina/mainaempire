@@ -11,3 +11,4 @@ google-auth-oauthlib>=1.2,<2
 cryptography>=43,<47
 reportlab>=4.2,<5
 pypdf>=5,<7
+dnspython>=2.7,<3
