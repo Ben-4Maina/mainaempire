@@ -72,6 +72,19 @@ DIVISIONS = {
  }
 }
 
+PRODUCT_DETAILS = {
+ "autobiz-ai":("Customer and appointment records","Follow-up task tracking","In-app reminders and activity overview","MVP available; external messaging and invoicing are not yet included."),
+ "supportbot-ai":("Support knowledge-base records","Ticket and hand-off workflow","Workspace-scoped support notes","Early MVP foundation; AI responses and public chat are not enabled."),
+ "leadgenius-ai":("Prospect and lead records","Qualification stages and follow-up notes","Sales pipeline organisation","Early MVP foundation; no automated scraping or unsolicited outreach."),
+ "profitpilot-ai":("Income and expense records","Cash-flow assumptions","Management overview","Early MVP foundation; not a certified accounting or tax system."),
+ "hireflow-ai":("Vacancy and candidate records","Interview-stage tracking","Recruitment workflow overview","Early MVP foundation; hiring decisions remain human-led."),
+ "estateflow-ai":("Property and tenancy records","Maintenance request tracking","Workspace property overview","Early MVP foundation; no rent collection or custody."),
+ "commercepilot-ai":("Product and stock records","Stock movement notes","Order operations overview","Early MVP foundation; no live checkout or transactional inventory reservation."),
+ "marketflow-ai":("Campaign planning records","Content drafts and approvals","Marketing activity overview","Early MVP foundation; publishing requires human approval."),
+ "eduflow-ai":("Class and attendance records","Fee ledger notes","Education administration overview","Early MVP foundation; minimise learner data and restrict access."),
+ "workflowgenius-ai":("Workflow template records","Run and approval-step notes","Operational workflow overview","Early MVP foundation; does not execute arbitrary code or external actions.")
+}
+
 def register(app, helpers):
  page=helpers["page"]; require_login=helpers["require_login"]; current_user=helpers["current_user"]
  @bp.get("/divisions")
@@ -95,7 +108,7 @@ def register(app, helpers):
   if not d: abort(404)
   b=next((x for x in d["branches"] if x[0]==branch_slug),None)
   if not b: abort(404)
-  return page(b[1],"""<div class=heading><div><div class=eyebrow>{{ d.name }} · BRANCH</div><h1>{{ b[1] }}</h1><p class=muted>{{ b[2] }}</p></div><a class='button secondary' href="{{ url_for('vanman_divisions.public_division',slug=division_slug) }}">Back to {{ d.name }}</a></div><section class=panel><h2>Pricing</h2><div class=price>{{ b[3] }}</div><p class=muted>{{ b[4] }}</p><p class=brief>{{ d.note }}</p></section><section class=panel><h2>Continue</h2><p class=muted>Final scope, availability and quote are confirmed before payment.</p><a class=button href="{{ url_for('login',division=division_slug) if not signed_in else url_for('vanman_divisions.workspace_division',slug=division_slug) }}">{{ 'Sign in to request this branch' if not signed_in else 'Open division workspace' }}</a></section>""",d=d,b=b,division_slug=slug)
+  return page(b[1],"""<div class=heading><div><div class=eyebrow>{{ d.name }} · BRANCH</div><h1>{{ b[1] }}</h1><p class=muted>{{ b[2] }}</p></div><a class='button secondary' href="{{ url_for('vanman_divisions.public_division',slug=division_slug) }}">Back to {{ d.name }}</a></div><section class=panel><h2>Pricing</h2><div class=price>{{ b[3] }}</div><p class=muted>{{ b[4] }}</p><p class=brief>{{ d.note }}</p>{% if product_details %}<h3>What this product includes</h3><ul>{% for feature in product_details[:3] %}<li>{{ feature }}</li>{% endfor %}</ul><p class=brief>{{ product_details[3] }}</p>{% endif %}</section><section class=panel><h2>Continue</h2><p class=muted>Final scope, availability and quote are confirmed before payment.</p><a class=button href="{{ url_for('login',division=division_slug,branch=b[0]) if not signed_in else url_for('vanman_divisions.workspace_branch',slug=division_slug,branch_slug=b[0]) }}">{{ 'Sign in to this branch' if not signed_in else 'Open this branch workspace' }}</a></section>""",d=d,b=b,division_slug=slug,product_details=PRODUCT_DETAILS.get(branch_slug))
  @bp.get("/divisions/<slug>/branches/<branch_slug>")
  def public_branch(slug,branch_slug): return branch_page(slug,branch_slug,bool(current_user()))
  @bp.get("/app/divisions/<slug>")
@@ -116,5 +129,5 @@ def register(app, helpers):
   if not d: abort(404)
   b=next((x for x in d["branches"] if x[0]==branch_slug),None)
   if not b: abort(404)
-  return page(b[1]+" Workspace","""<div class=heading><div><div class=eyebrow>{{ d.name }} · YOUR BRANCH</div><h1>{{ b[1] }}</h1><p class=muted>{{ b[2] }}</p></div><a class='button secondary' href="{{ url_for('vanman_divisions.workspace_division',slug=division_slug) }}">Back to {{ d.name }}</a></div><section class=panel><h2>Branch pricing</h2><div class=price>{{ b[3] }}</div><p class=muted>{{ b[4] }}</p><p class=brief>{{ d.note }}</p></section><section class=panel><h2>Branch workspace</h2><p class=muted>This is the dedicated branch landing page. Operational tools and transactions will be shown here as this branch's workflow is activated and tested.</p></section>""",d=d,b=b,division_slug=slug)
+  return page(b[1]+" Workspace","""<div class=heading><div><div class=eyebrow>{{ d.name }} · YOUR BRANCH</div><h1>{{ b[1] }}</h1><p class=muted>{{ b[2] }}</p></div><a class='button secondary' href="{{ url_for('vanman_divisions.workspace_division',slug=division_slug) }}">Back to {{ d.name }}</a></div><section class=panel><h2>Branch pricing</h2><div class=price>{{ b[3] }}</div><p class=muted>{{ b[4] }}</p><p class=brief>{{ d.note }}</p></section><section class=panel><h2>Branch workspace</h2>{% if product_details %}<ul>{% for feature in product_details[:3] %}<li>{{ feature }}</li>{% endfor %}</ul><p class=brief>{{ product_details[3] }}</p>{% else %}<p class=muted>This is the dedicated branch landing page. Operational tools and transactions will be shown here as this branch's workflow is activated and tested.</p>{% endif %}</section>""",d=d,b=b,division_slug=slug,product_details=PRODUCT_DETAILS.get(branch_slug))
  app.register_blueprint(bp)
