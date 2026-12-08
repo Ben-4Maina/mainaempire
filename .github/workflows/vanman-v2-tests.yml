@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "maina_empire_online/vanman_v2/**"
+      - "maina_empire_online/vanman_v2/static/guides/**"
       - "maina_empire_online/tests/test_*.py"
       - "maina_empire_online/requirements.txt"
       - ".github/workflows/vanman-v2-tests.yml"
