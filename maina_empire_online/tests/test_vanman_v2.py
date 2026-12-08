@@ -7,7 +7,7 @@ import unittest
 from decimal import Decimal
 from unittest.mock import patch
 
-from vanman_v2.app import app, minor, valid_signature, _database_url
+from vanman_v2.app import app, minor, valid_signature, _database_url, payment_attempt_active
 from sqlalchemy.engine import make_url
 
 
@@ -71,6 +71,12 @@ class VanmanV2Tests(unittest.TestCase):
         with patch.dict(os.environ, {"GEMINI_API_KEY": "", "GEMINI_MODEL": ""}):
             with self.assertRaisesRegex(RuntimeError, "Gemini is not configured"):
                 generate("Maina-AI Business Profile", "Test brief")
+
+    def test_active_payment_attempt_blocks_duplicate_checkout(self):
+        self.assertTrue(payment_attempt_active("initiated"))
+        self.assertTrue(payment_attempt_active("pending"))
+        self.assertFalse(payment_attempt_active("failed"))
+        self.assertFalse(payment_attempt_active("success"))
 
     def test_kes_to_paystack_subunits(self):
         self.assertEqual(minor(Decimal("1.00")), 100)
