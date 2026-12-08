@@ -1,4 +1,9 @@
-"""Basic catalogue contract tests; no production provider or payment calls."""
+"""Basic catalogue contract tests; no production provider or payment calls.
+
+Import the legacy Flask application first: it defines the models and helpers
+that automatic_services imports, then registers that blueprint at startup.
+"""
+from app import app as _application  # noqa: F401
 from automatic_services import SERVICE_CATALOGUE
 
 
