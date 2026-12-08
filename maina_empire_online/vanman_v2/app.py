@@ -157,6 +157,10 @@ def paystack(path,payload):
 
 def minor(kes):return int((Decimal(str(kes))*100).quantize(Decimal("1")))
 
+
+def payment_attempt_active(status):
+ return status in ("initiated","pending")
+
 def valid_signature(raw,headers):
  modern=headers.get("Paystack-Signature","").strip();whsec=os.getenv("PAYSTACK_WEBHOOK_SECRET","").strip()
  if modern:
@@ -312,31 +316,57 @@ def order_detail(oid):
 @require_login
 def pay_order(oid):
  u=current_user();channel=request.form.get("channel","card");phone=request.form.get("phone","")
- with user_db(u) as c:o=c.execute(text("""select o.id::text,o.order_number,o.amount_kes,o.status,p.name from public.v2_service_orders o join public.v2_products p on p.id=o.product_id
- where o.id=cast(:id as uuid) and o.customer_user_id=cast(:u as uuid)"""),{"id":oid,"u":u["id"]}).mappings().first()
- if not o:abort(404)
- amount=Decimal(str(o["amount_kes"]))
- if o["status"]!="awaiting_payment" or amount<=0:flash("A confirmed price is required before payment.","error");return redirect(url_for("order_detail",oid=oid))
  if channel not in ("card","mpesa"):abort(400)
- ref="VM"+secrets.token_hex(12).upper();payload={"email":u["email"],"amount":minor(amount),"currency":"KES","reference":ref,"metadata":{"order_id":oid,"order_number":o["order_number"]}}
- with engine().begin() as c:c.execute(text("""insert into public.v2_payment_transactions(order_id,provider,provider_reference,channel,amount_kes,status)
-  values(cast(:o as uuid),'paystack',:r,:ch,:a,'initiated')"""),{"o":oid,"r":ref,"ch":channel,"a":amount})
+ digits=""
+ if channel=="mpesa":
+  digits=re.sub(r"\\D","",phone)
+  if len(digits)==10 and digits.startswith("0"):digits="254"+digits[1:]
+  elif len(digits)==9 and digits[0] in "17":digits="254"+digits
+  if not re.fullmatch(r"254[17]\\d{8}",digits):
+   flash("Enter a valid Kenyan mobile number.","error")
+   return redirect(url_for("order_detail",oid=oid))
+ # Lock the order while reserving an attempt. Concurrent submissions for this
+ # order serialize here, so only one active Paystack attempt can be created.
+ with engine().begin() as c:
+  o=c.execute(text("""select o.id::text,o.order_number,o.amount_kes,o.status
+   from public.v2_service_orders o where o.id=cast(:id as uuid)
+   and o.customer_user_id=cast(:u as uuid) for update"""),{"id":oid,"u":u["id"]}).mappings().first()
+  if not o:abort(404)
+  amount=Decimal(str(o["amount_kes"]))
+  if o["status"]!="awaiting_payment" or amount<=0:
+   flash("A confirmed price is required before payment.","error")
+   return redirect(url_for("order_detail",oid=oid))
+  active=c.execute(text("""select status from public.v2_payment_transactions
+   where order_id=cast(:o as uuid) and status in ('initiated','pending')
+   order by created_at desc limit 1"""),{"o":oid}).first()
+  if active and payment_attempt_active(active[0]):
+   flash("A payment attempt is already in progress. Complete it or wait for Paystack confirmation before trying again; this prevents duplicate charges.","error")
+   return redirect(url_for("order_detail",oid=oid))
+  ref="VM"+secrets.token_hex(12).upper()
+  c.execute(text("""insert into public.v2_payment_transactions
+   (order_id,provider,provider_reference,channel,amount_kes,status)
+   values(cast(:o as uuid),'paystack',:r,:ch,:a,'initiated')"""),
+   {"o":oid,"r":ref,"ch":channel,"a":amount})
+ payload={"email":u["email"],"amount":minor(amount),"currency":"KES","reference":ref,
+  "metadata":{"order_id":oid,"order_number":o["order_number"]}}
  try:
   if channel=="card":
-   payload["callback_url"]=url_for("payment_return",_external=True);payload["channels"]=["card"];data=paystack("transaction/initialize",payload);auth_url=data.get("authorization_url");display=""
+   payload["callback_url"]=url_for("payment_return",_external=True);payload["channels"]=["card"]
+   data=paystack("transaction/initialize",payload);auth_url=data.get("authorization_url");display=""
   else:
-   digits=re.sub(r"\D","",phone)
-   if len(digits)==10 and digits.startswith("0"):digits="254"+digits[1:]
-   elif len(digits)==9 and digits[0] in "17":digits="254"+digits
-   if not re.fullmatch(r"254[17]\d{8}",digits):raise ValueError("Enter a valid Kenyan mobile number.")
-   payload["mobile_money"]={"phone":"+"+digits,"provider":"mpesa"};data=paystack("charge",payload);auth_url=data.get("authorization_url");display=data.get("display_text","")
-  with engine().begin() as c:c.execute(text("""update public.v2_payment_transactions set status='pending',authorization_url=:url,
-   provider_payload=cast(:p as jsonb),updated_at=now() where provider_reference=:r and status='initiated'"""),
-   {"url":auth_url,"p":json.dumps({"status":data.get("status"),"display_text":display}),"r":ref})
+   payload["mobile_money"]={"phone":"+"+digits,"provider":"mpesa"}
+   data=paystack("charge",payload);auth_url=data.get("authorization_url");display=data.get("display_text","")
+  with engine().begin() as c:
+   c.execute(text("""update public.v2_payment_transactions set status='pending',authorization_url=:url,
+    provider_payload=cast(:p as jsonb),updated_at=now()
+    where provider_reference=:r and status='initiated'"""),
+    {"url":auth_url,"p":json.dumps({"status":data.get("status"),"display_text":display}),"r":ref})
   if auth_url:return redirect(auth_url)
   flash(display or "Payment prompt sent. The order stays unpaid until Paystack confirms it.","success")
  except Exception as e:
-  with engine().begin() as c:c.execute(text("update public.v2_payment_transactions set status='failed',updated_at=now() where provider_reference=:r and status='initiated'"),{"r":ref})
+  with engine().begin() as c:
+   c.execute(text("""update public.v2_payment_transactions set status='failed',updated_at=now()
+    where provider_reference=:r and status='initiated'"""),{"r":ref})
   flash(str(e),"error")
  return redirect(url_for("order_detail",oid=oid))
 
