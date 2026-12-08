@@ -81,9 +81,12 @@ def register(app, helpers):
                 ". A response was received; no customer delivery was created.",
                 "success",
             )
-        except Exception:
-            app.logger.exception("Admin-triggered Gemini connectivity test failed")
-            flash("Gemini test failed. Check the private API key, model setting and Render logs.", "error")
+        except Exception as exc:
+            app.logger.warning("Admin-triggered Gemini connectivity test failed: %s", str(exc)[:240])
+            message = str(exc).strip()
+            if not message or len(message) > 240:
+                message = "Gemini connectivity failed. Check the private API key, model setting and Render logs."
+            flash("Gemini test failed: " + message, "error")
         return redirect(url_for("vanman_integrations.index"))
 
     @bp.post("/paystack")
