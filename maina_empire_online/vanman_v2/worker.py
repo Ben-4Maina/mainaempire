@@ -38,7 +38,7 @@ def get_engine():
  if not uri: raise RuntimeError("SUPABASE_DB_URL is required for the delivery worker.")
  return create_engine(uri,pool_pre_ping=True,pool_size=2,max_overflow=1,future=True)
 
-def generate(product,brief):
+def generate(product,brief,timeout=90,max_attempts=4,max_retry_delay=15):
  key=os.getenv("GEMINI_API_KEY","").strip()
  model=os.getenv("GEMINI_MODEL","").strip() or "gemini-2.5-flash"
  if not key:raise RuntimeError("Gemini is not configured; human review is required.")
@@ -60,11 +60,10 @@ def generate(product,brief):
  req=urllib.request.Request(endpoint,data=body,
   headers={"x-goog-api-key":key,"Content-Type":"application/json"},method="POST")
  retryable_statuses={408,429,500,502,503,504}
- max_attempts=4
  data=None
  for attempt in range(1,max_attempts+1):
   try:
-   with urllib.request.urlopen(req,timeout=90) as r:data=json.loads(r.read().decode())
+   with urllib.request.urlopen(req,timeout=timeout) as r:data=json.loads(r.read().decode())
    break
   except urllib.error.HTTPError as e:
    if e.code not in retryable_statuses:
@@ -82,7 +81,7 @@ def generate(product,brief):
       delay=max(0.0,(retry_at-datetime.datetime.now(datetime.timezone.utc)).total_seconds())
      except Exception:delay=None
    if delay is None:delay=min(8.0,2**(attempt-1))+random.uniform(0.0,0.5)
-   delay=min(delay,15.0)
+   delay=min(delay,max_retry_delay)
    log.warning("Gemini returned retryable HTTP %s; retry %s/%s in %.1f seconds",e.code,attempt,max_attempts-1,delay)
    time.sleep(delay)
   except (urllib.error.URLError,TimeoutError,ConnectionError) as e:
