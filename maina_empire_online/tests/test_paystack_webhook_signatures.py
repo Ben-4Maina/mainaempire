@@ -45,5 +45,5 @@ class PaystackSignatureTests(unittest.TestCase):
             self.assertFalse(valid_signature(b"{}", {"Paystack-Signature": f"t={int(time.time())},v1=" + "a" * 128}))
 
 
-if __Old__ == "__main__":
+if __name__ == "__main__":
     unittest.main()
