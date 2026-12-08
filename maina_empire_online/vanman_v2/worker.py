@@ -56,6 +56,7 @@ def generate(product,brief,timeout=90,max_attempts=4,max_retry_delay=15):
  body=json.dumps({"contents":[{"role":"user","parts":[{"text":prompt}]}],
   "systemInstruction":{"parts":[{"text":"You are Vanman's careful business fulfilment assistant. Follow task instructions, protect customer privacy, and never fabricate facts."}]},
   "generationConfig":{"maxOutputTokens":5000,"temperature":0.4}}).encode()
+ retryable_statuses={408,429,500,502,503,504}
  fallback_model=os.getenv("GEMINI_FALLBACK_MODEL","gemini-3.5-flash-lite").strip()
  models=[model]
  if fallback_model and fallback_model != model:
@@ -97,7 +98,12 @@ def generate(product,brief,timeout=90,max_attempts=4,max_retry_delay=15):
     time.sleep(delay)
    except (urllib.error.URLError,TimeoutError,ConnectionError) as e:
     if attempt>=attempts_this_model:
-     raise RuntimeError("Gemini connection failed after "+str(attempts_this_model)+" attempts. Please retry later.") from e
+     if model_index==0 and len(models)>1:
+      reason_type=type(getattr(e,"reason",e)).__name__
+      log.warning("Primary Gemini model %s connection failed after retries (%s); trying fallback model %s",active_model,reason_type,fallback_model)
+      break
+     reason_type=type(getattr(e,"reason",e)).__name__
+     raise RuntimeError("Gemini connection failed for the primary and fallback attempts (network error type: "+reason_type+"). Please retry later.") from e
     delay=min(8.0,2**(attempt-1))+random.uniform(0.0,0.5)
     delay=min(delay,max_retry_delay)
     log.warning("Gemini connection issue; retry %s/%s in %.1f seconds",attempt,attempts_this_model-1,delay)
