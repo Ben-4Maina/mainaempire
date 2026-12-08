@@ -26,7 +26,7 @@ class PaystackSignatureTests(unittest.TestCase):
         secret = "webhook_signing_secret"
         timestamp = int(time.time())
         digest = hmac.new(secret.encode(), str(timestamp).encode() + b"." + raw, hashlib.sha512).hexdigest()
-        header = f"t={timestamp},v1={digest}"
+        header = f"t={timestamp},v1=test-key:{digest}"
         with patch.dict(os.environ, {"PAYSTACK_WEBHOOK_SECRET": secret}, clear=False):
             self.assertTrue(valid_signature(raw, {"Paystack-Signature": header}))
 
@@ -35,14 +35,14 @@ class PaystackSignatureTests(unittest.TestCase):
         secret = "webhook_signing_secret"
         timestamp = int(time.time()) - 301
         digest = hmac.new(secret.encode(), str(timestamp).encode() + b"." + raw, hashlib.sha512).hexdigest()
-        header = f"t={timestamp},v1={digest}"
+        header = f"t={timestamp},v1=test-key:{digest}"
         with patch.dict(os.environ, {"PAYSTACK_WEBHOOK_SECRET": secret}, clear=False):
             self.assertFalse(valid_signature(raw, {"Paystack-Signature": header}))
 
     def test_rejects_modern_signature_when_signing_secret_missing(self):
         with patch.dict(os.environ, {}, clear=False):
             os.environ.pop("PAYSTACK_WEBHOOK_SECRET", None)
-            self.assertFalse(valid_signature(b"{}", {"Paystack-Signature": f"t={int(time.time())},v1=" + "a" * 128}))
+            self.assertFalse(valid_signature(b"{}", {"Paystack-Signature": f"t={int(time.time())},v1=test-key:" + "a" * 128}))
 
 
 if __name__ == "__main__":
