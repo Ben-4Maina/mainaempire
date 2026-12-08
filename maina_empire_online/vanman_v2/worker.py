@@ -56,6 +56,7 @@ def generate(product,brief,timeout=90,max_attempts=4,max_retry_delay=15):
  body=json.dumps({"contents":[{"role":"user","parts":[{"text":prompt}]}],
   "systemInstruction":{"parts":[{"text":"You are Vanman's careful business fulfilment assistant. Follow task instructions, protect customer privacy, and never fabricate facts."}]},
   "generationConfig":{"maxOutputTokens":5000,"temperature":0.4}}).encode()
+ retryable_statuses={408,429,500,502,503,504}
  fallback_model=os.getenv("GEMINI_FALLBACK_MODEL","gemini-3.5-flash-lite").strip()
  models=[model]
  if fallback_model and fallback_model != model:
