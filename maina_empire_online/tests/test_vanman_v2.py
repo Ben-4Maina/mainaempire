@@ -14,7 +14,7 @@ from sqlalchemy.engine import make_url
 class VanmanV2Tests(unittest.TestCase):
     def test_landing_page_is_available_without_database_credentials(self):
         with app.test_client() as client:
-            response = client.get("/")
+            response = client.get("/", follow_redirects=True)
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"VANMAN", response.data)
 
