@@ -56,43 +56,58 @@ def generate(product,brief,timeout=90,max_attempts=4,max_retry_delay=15):
  body=json.dumps({"contents":[{"role":"user","parts":[{"text":prompt}]}],
   "systemInstruction":{"parts":[{"text":"You are Vanman's careful business fulfilment assistant. Follow task instructions, protect customer privacy, and never fabricate facts."}]},
   "generationConfig":{"maxOutputTokens":5000,"temperature":0.4}}).encode()
- endpoint="https://generativelanguage.googleapis.com/v1beta/models/"+quote(model,safe="")+":generateContent"
- req=urllib.request.Request(endpoint,data=body,
-  headers={"x-goog-api-key":key,"Content-Type":"application/json"},method="POST")
- retryable_statuses={408,429,500,502,503,504}
+ fallback_model=os.getenv("GEMINI_FALLBACK_MODEL","gemini-3.5-flash-lite").strip()
+ models=[model]
+ if fallback_model and fallback_model != model:
+  models.append(fallback_model)
  data=None
- for attempt in range(1,max_attempts+1):
-  try:
-   with urllib.request.urlopen(req,timeout=timeout) as r:data=json.loads(r.read().decode())
+ last_status=None
+ for model_index,active_model in enumerate(models):
+  endpoint="https://generativelanguage.googleapis.com/v1beta/models/"+quote(active_model,safe="")+":generateContent"
+  req=urllib.request.Request(endpoint,data=body,
+   headers={"x-goog-api-key":key,"Content-Type":"application/json"},method="POST")
+  attempts_this_model=max_attempts if model_index==0 else 1
+  for attempt in range(1,attempts_this_model+1):
+   try:
+    with urllib.request.urlopen(req,timeout=timeout) as r:data=json.loads(r.read().decode())
+    model=active_model
+    break
+   except urllib.error.HTTPError as e:
+    last_status=e.code
+    if e.code not in retryable_statuses:
+     raise RuntimeError("Gemini rejected the request with HTTP "+str(e.code)+"; check API key permissions, model availability and request settings.") from e
+    if attempt>=attempts_this_model:
+     if e.code==503 and model_index==0 and len(models)>1:
+      log.warning("Primary Gemini model %s returned HTTP 503 after retries; trying fallback model %s",active_model,fallback_model)
+      break
+     raise RuntimeError("Gemini is temporarily unavailable (HTTP "+str(e.code)+") after "+str(attempts_this_model)+" attempts. Please retry later.") from e
+    retry_after=e.headers.get("Retry-After")
+    delay=None
+    if retry_after:
+     try:delay=max(0.0,float(retry_after))
+     except ValueError:
+      try:
+       retry_at=email.utils.parsedate_to_datetime(retry_after)
+       if retry_at.tzinfo is None:retry_at=retry_at.replace(tzinfo=datetime.timezone.utc)
+       delay=max(0.0,(retry_at-datetime.datetime.now(datetime.timezone.utc)).total_seconds())
+      except Exception:delay=None
+    if delay is None:delay=min(8.0,2**(attempt-1))+random.uniform(0.0,0.5)
+    delay=min(delay,max_retry_delay)
+    log.warning("Gemini returned retryable HTTP %s; retry %s/%s in %.1f seconds",e.code,attempt,attempts_this_model-1,delay)
+    time.sleep(delay)
+   except (urllib.error.URLError,TimeoutError,ConnectionError) as e:
+    if attempt>=attempts_this_model:
+     raise RuntimeError("Gemini connection failed after "+str(attempts_this_model)+" attempts. Please retry later.") from e
+    delay=min(8.0,2**(attempt-1))+random.uniform(0.0,0.5)
+    delay=min(delay,max_retry_delay)
+    log.warning("Gemini connection issue; retry %s/%s in %.1f seconds",attempt,attempts_this_model-1,delay)
+    time.sleep(delay)
+   except Exception as e:
+    raise RuntimeError("Gemini returned an unreadable response or the connection failed.") from e
+  if data is not None:
    break
-  except urllib.error.HTTPError as e:
-   if e.code not in retryable_statuses:
-    raise RuntimeError("Gemini rejected the request with HTTP "+str(e.code)+"; check API key permissions, model availability and request settings.") from e
-   if attempt>=max_attempts:
-    raise RuntimeError("Gemini is temporarily unavailable (HTTP "+str(e.code)+") after "+str(max_attempts)+" attempts. Please retry later.") from e
-   retry_after=e.headers.get("Retry-After")
-   delay=None
-   if retry_after:
-    try:delay=max(0.0,float(retry_after))
-    except ValueError:
-     try:
-      retry_at=email.utils.parsedate_to_datetime(retry_after)
-      if retry_at.tzinfo is None:retry_at=retry_at.replace(tzinfo=datetime.timezone.utc)
-      delay=max(0.0,(retry_at-datetime.datetime.now(datetime.timezone.utc)).total_seconds())
-     except Exception:delay=None
-   if delay is None:delay=min(8.0,2**(attempt-1))+random.uniform(0.0,0.5)
-   delay=min(delay,max_retry_delay)
-   log.warning("Gemini returned retryable HTTP %s; retry %s/%s in %.1f seconds",e.code,attempt,max_attempts-1,delay)
-   time.sleep(delay)
-  except (urllib.error.URLError,TimeoutError,ConnectionError) as e:
-   if attempt>=max_attempts:
-    raise RuntimeError("Gemini connection failed after "+str(max_attempts)+" attempts. Please retry later.") from e
-   delay=min(8.0,2**(attempt-1))+random.uniform(0.0,0.5)
-   log.warning("Gemini connection issue; retry %s/%s in %.1f seconds",attempt,max_attempts-1,delay)
-   time.sleep(delay)
-  except Exception as e:
-   raise RuntimeError("Gemini returned an unreadable response or the connection failed.") from e
- if data is None:raise RuntimeError("Gemini returned no response after retry attempts.")
+ if data is None:
+  raise RuntimeError("Gemini returned no response after retry attempts (last HTTP "+str(last_status)+").")
  chunks=[]
  for candidate in data.get("candidates") or []:
   for part in (candidate.get("content") or {}).get("parts") or []:
