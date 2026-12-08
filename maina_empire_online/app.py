@@ -2,7 +2,7 @@
 import os, secrets, hashlib, hmac, csv, io, base64, json, re, threading
 import urllib.request, urllib.error
 from zoneinfo import ZoneInfo
-from datetime import datetime, date, timedelta
+from datetime import datetime, date, timedelta, timezone
 from functools import wraps
 from urllib.parse import urlsplit
 from decimal import Decimal, InvalidOperation
@@ -57,7 +57,7 @@ research_records = Table(
     Column("source", String(500), nullable=False, default=""),
     Column("tags", JSON, nullable=False, default=list),
     Column("created_by", String(80), nullable=False),
-    Column("created_at", DateTime, nullable=False, default=datetime.utcnow),
+    Column("created_at", DateTime, nullable=False, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None)),
 )
 
 def _get_research_engine():
@@ -108,7 +108,8 @@ def add_security_headers(response):
     return response
 
 def utcnow():
-    return datetime.utcnow()
+    # Keep naive UTC values for existing database columns without deprecated utcnow().
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 class User(UserMixin, db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -1143,7 +1144,7 @@ def customer_portal():
                 raise ValueError("Enter a service name and a description of at least 10 characters.")
             item = ServiceRequest(customer_id=account.id, division=division,
                 service=service, description=description, budget_kes=budget)
-            item.reference_code = "ME-" + datetime.utcnow().strftime("%y%m%d") + "-" + secrets.token_hex(3).upper()
+            item.reference_code = "ME-" + utcnow().strftime("%y%m%d") + "-" + secrets.token_hex(3).upper()
             urgency_terms = ("urgent", "emergency", "asap", "critical")
             request_text = (service + " " + description).lower()
             item.urgency = "URGENT" if any(term in request_text for term in urgency_terms) else "NORMAL"
