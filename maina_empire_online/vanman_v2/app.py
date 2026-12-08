@@ -319,10 +319,10 @@ def pay_order(oid):
  if channel not in ("card","mpesa"):abort(400)
  digits=""
  if channel=="mpesa":
-  digits=re.sub(r"\\D","",phone)
+  digits=re.sub(r"\D","",phone)
   if len(digits)==10 and digits.startswith("0"):digits="254"+digits[1:]
   elif len(digits)==9 and digits[0] in "17":digits="254"+digits
-  if not re.fullmatch(r"254[17]\\d{8}",digits):
+  if not re.fullmatch(r"254[17]\d{8}",digits):
    flash("Enter a valid Kenyan mobile number.","error")
    return redirect(url_for("order_detail",oid=oid))
  # Lock the order while reserving an attempt. Concurrent submissions for this
