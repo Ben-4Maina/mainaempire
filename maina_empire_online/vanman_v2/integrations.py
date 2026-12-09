@@ -87,7 +87,10 @@ def _paystack_unauthenticated_probe(timeout=8):
     """Check whether Paystack's API edge is reachable without sending credentials."""
     request = urllib.request.Request(
         "https://api.paystack.co/balance",
-        headers={"Accept": "application/json"},
+        headers={
+            "Accept": "application/json",
+            "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        },
         method="GET",
     )
     try:
@@ -196,7 +199,11 @@ def register(app, helpers):
         mode = "test" if key.startswith("sk_test_") else "live"
         req = urllib.request.Request(
             "https://api.paystack.co/balance",
-            headers={"Authorization": "Bearer " + key, "Accept": "application/json"},
+            headers={
+                "Authorization": "Bearer " + key,
+                "Accept": "application/json",
+                "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+            },
             method="GET",
         )
         try:
