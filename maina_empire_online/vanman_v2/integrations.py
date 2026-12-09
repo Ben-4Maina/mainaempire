@@ -12,6 +12,76 @@ from sqlalchemy import text
 
 bp = Blueprint("vanman_integrations", __name__)
 
+def _clean_paystack_text(value, limit=220):
+    """Keep provider diagnostics useful without ever logging credential material."""
+    value = str(value or "").replace("\x00", " ")
+    value = value.replace("\r", " ").replace("\n", " ")
+    value = __import__("re").sub(r"(?i)\b(?:sk|pk|rk)_(?:test|live)_[A-Za-z0-9_-]+", "[redacted-key]", value)
+    value = __import__("re").sub(r"(?i)(authorization\s*[:=]\s*bearer\s+)\S+", r"\1[redacted]", value)
+    value = __import__("re").sub(r"(?i)(secret|token|password)(\s*[:=]\s*)[^,; ]+", r"\1\2[redacted]", value)
+    return " ".join(value.split())[:limit]
+
+
+def _paystack_http_diagnostic(exc):
+    """Extract only safe, bounded response details from a Paystack HTTPError."""
+    raw = b""
+    try:
+        raw = exc.read(8192)
+    except Exception:
+        pass
+    content_type = _clean_paystack_text(exc.headers.get("Content-Type", "") if exc.headers else "", 80)
+    server = _clean_paystack_text(exc.headers.get("Server", "") if exc.headers else "", 80)
+    request_id = ""
+    if exc.headers:
+        for header in ("x-request-id", "x-correlation-id", "cf-ray", "request-id"):
+            value = exc.headers.get(header)
+            if value:
+                request_id = _clean_paystack_text(value, 100)
+                break
+
+    message = ""
+    code = ""
+    error_type = ""
+    next_step = ""
+    if raw:
+        decoded = raw.decode("utf-8", errors="replace")
+        try:
+            payload = json.loads(decoded)
+            message = _clean_paystack_text(payload.get("message", ""))
+            code = _clean_paystack_text(payload.get("code", ""), 80)
+            error_type = _clean_paystack_text(payload.get("type", ""), 80)
+            meta = payload.get("meta") if isinstance(payload.get("meta"), dict) else {}
+            next_step = _clean_paystack_text(meta.get("nextStep") or meta.get("next_step") or "")
+        except (ValueError, AttributeError, TypeError):
+            # Do not expose arbitrary HTML or an unstructured upstream response.
+            message = _clean_paystack_text(__import__("re").sub(r"<[^>]*>", " ", decoded), 180)
+
+    parts = ["HTTP " + str(exc.code)]
+    if message:
+        parts.append(message)
+    elif content_type:
+        parts.append("The upstream response contained no readable JSON error message (content type: " + content_type + ").")
+    else:
+        parts.append("The upstream response body was empty.")
+    if code:
+        parts.append("Provider code: " + code + ".")
+    if error_type:
+        parts.append("Error type: " + error_type + ".")
+    if next_step:
+        parts.append("Paystack next step: " + next_step)
+    if request_id:
+        parts.append("Provider request ID: " + request_id + ".")
+    elif server:
+        parts.append("Upstream server: " + server + ".")
+    return _clean_paystack_text(" ".join(parts), 650), {
+        "content_type": content_type or "unknown",
+        "server": server or "unknown",
+        "request_id": request_id or "not supplied",
+        "provider_code": code or "not supplied",
+        "provider_type": error_type or "not supplied",
+    }
+
+
 
 def register(app, helpers):
     require_admin = helpers["require_admin"]
@@ -116,18 +186,25 @@ def register(app, helpers):
             else:
                 flash("Paystack " + mode + " secret key accepted by its read-only balance API. No payment was made.", "success")
         except urllib.error.HTTPError as exc:
-            try:
-                details = json.loads(exc.read().decode("utf-8"))
-                message = str(details.get("message") or "")[:180]
-            except Exception:
-                message = ""
-            app.logger.warning("Paystack credential check returned HTTP %s: %s", exc.code, message or "no response message")
+            diagnostic, metadata = _paystack_http_diagnostic(exc)
+            # The response body is consumed and sanitized above. Never log request
+            # headers, authorization values, full response bodies, or secret keys.
+            app.logger.warning(
+                "Paystack read-only credential diagnostic: status=%s request_id=%s "
+                "content_type=%s server=%s provider_code=%s provider_type=%s",
+                exc.code, metadata["request_id"], metadata["content_type"],
+                metadata["server"], metadata["provider_code"], metadata["provider_type"],
+            )
             if exc.code == 401:
-                guidance = "Paystack rejected the key (401). Check that the full " + mode + " secret key is current and copied correctly."
+                guidance = "Paystack rejected the " + mode + " secret key (401). " + diagnostic
             elif exc.code == 403:
-                guidance = "Paystack blocked the request (403). Check the key's IP allowlist and account permissions."
+                guidance = (
+                    "Paystack refused the read-only balance request (403). IP allowlisting "
+                    "is reported disabled, so check Paystack account/API access or contact "
+                    "Paystack support with the provider request ID. " + diagnostic
+                )
             else:
-                guidance = "Paystack returned HTTP " + str(exc.code) + (": " + message if message else ". Check Paystack status and Render logs.")
+                guidance = "Paystack credential check failed. " + diagnostic
             flash(guidance, "error")
         except (urllib.error.URLError, TimeoutError) as exc:
             app.logger.warning("Paystack credential check could not reach API: %s", str(exc)[:180])
