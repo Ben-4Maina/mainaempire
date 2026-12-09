@@ -38,7 +38,7 @@ def get_engine():
  if not uri: raise RuntimeError("SUPABASE_DB_URL is required for the delivery worker.")
  return create_engine(uri,pool_pre_ping=True,pool_size=2,max_overflow=1,future=True)
 
-def generate(product,brief,timeout=90,max_attempts=4,max_retry_delay=15):
+def generate(product,brief,timeout=90,max_attempts=4,max_retry_delay=15,max_output_tokens=5000):
  key=os.getenv("GEMINI_API_KEY","").strip()
  model=os.getenv("GEMINI_MODEL","").strip() or "gemini-2.5-flash"
  if not key:raise RuntimeError("Gemini is not configured; human review is required.")
@@ -55,7 +55,7 @@ def generate(product,brief,timeout=90,max_attempts=4,max_retry_delay=15):
   "End with a short quality-check note identifying any assumptions.\n\nCUSTOMER BRIEF:\n"+(brief or "No brief supplied.")[:5000])
  body=json.dumps({"contents":[{"role":"user","parts":[{"text":prompt}]}],
   "systemInstruction":{"parts":[{"text":"You are Vanman's careful business fulfilment assistant. Follow task instructions, protect customer privacy, and never fabricate facts."}]},
-  "generationConfig":{"maxOutputTokens":5000,"temperature":0.4}}).encode()
+  "generationConfig":{"maxOutputTokens":max(1,min(int(max_output_tokens),5000)),"temperature":0.4}}).encode()
  retryable_statuses={408,429,500,502,503,504}
  fallback_model=os.getenv("GEMINI_FALLBACK_MODEL","gemini-3.5-flash-lite").strip()
  models=[model]
