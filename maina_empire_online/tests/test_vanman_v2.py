@@ -66,6 +66,24 @@ class VanmanV2Tests(unittest.TestCase):
         self.assertEqual(payload["generationConfig"]["maxOutputTokens"], 5000)
         self.assertIn("Test brief", payload["contents"][0]["parts"][0]["text"])
 
+    def test_gemini_worker_allows_small_connectivity_probe_output(self):
+        from vanman_v2.worker import generate
+
+        class FakeResponse:
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def read(self):
+                return json.dumps({"candidates": [{"content": {"parts": [{"text": "OK"}]}}]}).encode()
+
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "unit-test-key", "GEMINI_MODEL": "gemini-2.5-flash"}):
+            with patch("urllib.request.urlopen", return_value=FakeResponse()) as mocked:
+                generate("Maina-AI Business Profile", "Connectivity only", max_attempts=1,
+                         max_retry_delay=0, max_output_tokens=64)
+        payload = json.loads(mocked.call_args.args[0].data)
+        self.assertEqual(payload["generationConfig"]["maxOutputTokens"], 64)
+
     def test_gemini_worker_refuses_to_fake_delivery_without_credentials(self):
         from vanman_v2.worker import generate
         with patch.dict(os.environ, {"GEMINI_API_KEY": "", "GEMINI_MODEL": ""}):
