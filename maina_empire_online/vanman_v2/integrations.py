@@ -14,11 +14,11 @@ bp = Blueprint("vanman_integrations", __name__)
 
 def _clean_paystack_text(value, limit=220):
     """Keep provider diagnostics useful without ever logging credential material."""
-    value = str(value or "").replace("\\x00", " ")
-    value = value.replace("\\r", " ").replace("\\n", " ")
-    value = __import__("re").sub(r"(?i)\\b(?:sk|pk|rk)_(?:test|live)_[A-Za-z0-9_-]+", "[redacted-key]", value)
-    value = __import__("re").sub(r"(?i)(authorization\\s*[:=]\\s*bearer\\s+)\\S+", r"\\1[redacted]", value)
-    value = __import__("re").sub(r"(?i)(secret|token|password)(\\s*[:=]\\s*)[^,; ]+", r"\\1\\2[redacted]", value)
+    value = str(value or "").replace("\x00", " ")
+    value = value.replace("\r", " ").replace("\n", " ")
+    value = __import__("re").sub(r"(?i)\b(?:sk|pk|rk)_(?:test|live)_[A-Za-z0-9_-]+", "[redacted-key]", value)
+    value = __import__("re").sub(r"(?i)(authorization\s*[:=]\s*bearer\s+)\S+", r"\1[redacted]", value)
+    value = __import__("re").sub(r"(?i)(secret|token|password)(\s*[:=]\s*)[^,; ]+", r"\1\2[redacted]", value)
     return " ".join(value.split())[:limit]
 
 
