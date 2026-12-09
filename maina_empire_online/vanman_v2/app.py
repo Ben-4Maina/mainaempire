@@ -560,7 +560,7 @@ def pay_order(oid):
     (diagnostic.get("data") or {}).get("status"))
   with engine().begin() as c:
    c.execute(text("""update public.v2_payment_transactions set status='failed',
-    provider_payload=case when :p is null then provider_payload else cast(:p as jsonb) end,
+    provider_payload=coalesce(cast(:p as jsonb),provider_payload),
     updated_at=now() where provider_reference=:r and status='initiated'"""),
     {"r":ref,"p":json.dumps(diagnostic) if diagnostic is not None else None})
   flash(str(e),"error")
