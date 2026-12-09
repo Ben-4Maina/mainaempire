@@ -423,7 +423,7 @@ def order_create(slug):
  if len(brief)>5000:flash("Please keep the brief under 5,000 characters.","error");return redirect(url_for("catalogue"))
  oid=str(uuid4());number="VAN-"+secrets.token_hex(5).upper();amount=Decimal(str(p["price_kes"] or 0))
  with engine().begin() as c:c.execute(text("""insert into public.v2_service_orders(id,order_number,workspace_id,customer_user_id,product_id,status,amount_kes,requirements)
- values(cast(:id as uuid),:n,cast(:w as uuid),cast(:u as uuid),cast(:p as uuid),'awaiting_payment',:a,jsonb_build_object('brief',:b))"""),
+ values(cast(:id as uuid),:n,cast(:w as uuid),cast(:u as uuid),cast(:p as uuid),'awaiting_payment',:a,jsonb_build_object('brief',cast(:b as text)))"""),
  {"id":oid,"n":number,"w":w["id"],"u":u["id"],"p":p["id"],"a":amount,"b":brief})
  flash("Order request created. "+("You can proceed to payment." if amount>0 else "Vanman will confirm the price before payment."),"success")
  return redirect(url_for("order_detail",oid=oid))
