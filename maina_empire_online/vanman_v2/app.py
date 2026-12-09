@@ -1,5 +1,5 @@
 """Fresh Supabase-first Vanman platform. Start: gunicorn vanman_v2.app:app"""
-import os,json,re,secrets,hashlib,hmac,time,urllib.request,urllib.error
+import os,json,re,secrets,hashlib,hmac,time,threading,urllib.request,urllib.error
 from uuid import uuid4
 from decimal import Decimal,InvalidOperation
 from contextlib import contextmanager
@@ -11,6 +11,45 @@ from sqlalchemy import create_engine,text
 from sqlalchemy.engine import Engine
 
 app=Flask(__name__)
+
+# Optional no-extra-service delivery consumer. It starts only after the first
+# request in each Gunicorn process and remains disabled unless explicitly enabled.
+_inline_delivery_worker_lock = threading.Lock()
+_inline_delivery_worker_thread = None
+
+
+def _run_inline_delivery_worker():
+ try:
+  from vanman_v2.worker import main as run_worker
+  app.logger.info("Vanman V2 inline automatic delivery worker starting")
+  run_worker()
+ except Exception:
+  app.logger.exception("Vanman V2 inline automatic delivery worker stopped unexpectedly")
+
+
+def _start_inline_delivery_worker():
+ global _inline_delivery_worker_thread
+ if os.getenv("VANMAN_INLINE_DELIVERY_WORKER", "").strip() != "1":
+  return False
+ if not os.getenv("SUPABASE_DB_URL", "").strip() or not os.getenv("GEMINI_API_KEY", "").strip():
+  app.logger.error("Inline delivery worker is enabled but SUPABASE_DB_URL or GEMINI_API_KEY is missing; worker was not started")
+  return False
+ with _inline_delivery_worker_lock:
+  if _inline_delivery_worker_thread is not None and _inline_delivery_worker_thread.is_alive():
+   return True
+  _inline_delivery_worker_thread = threading.Thread(
+   target=_run_inline_delivery_worker,
+   name="vanman-v2-delivery-worker",
+   daemon=True,
+  )
+  _inline_delivery_worker_thread.start()
+  app.logger.info("Vanman V2 inline automatic delivery worker started")
+  return True
+
+
+@app.before_request
+def _maybe_start_inline_delivery_worker():
+ _start_inline_delivery_worker()
 key=os.getenv("SECRET_KEY","")
 if os.getenv("RENDER","").lower()=="true" and not key: raise RuntimeError("SECRET_KEY is required.")
 app.config.update(SECRET_KEY=key or "local-dev-change-before-deploy",SESSION_COOKIE_HTTPONLY=True,
