@@ -83,6 +83,28 @@ def _paystack_http_diagnostic(exc):
 
 
 
+def _paystack_unauthenticated_probe(timeout=8):
+    """Check whether Paystack's API edge is reachable without sending credentials."""
+    request = urllib.request.Request(
+        "https://api.paystack.co/balance",
+        headers={"Accept": "application/json"},
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return int(response.status), _clean_paystack_text(
+                response.headers.get("Server", "") if response.headers else "", 80
+            )
+    except urllib.error.HTTPError as exc:
+        # 401 is the expected response for a reachable endpoint with no key.
+        server = _clean_paystack_text(
+            exc.headers.get("Server", "") if exc.headers else "", 80
+        )
+        return int(exc.code), server
+    except (urllib.error.URLError, TimeoutError, OSError):
+        return None, ""
+
+
 def register(app, helpers):
     require_admin = helpers["require_admin"]
     engine = helpers["engine"]
@@ -198,10 +220,40 @@ def register(app, helpers):
             if exc.code == 401:
                 guidance = "Paystack rejected the " + mode + " secret key (401). " + diagnostic
             elif exc.code == 403:
+                # A second request without credentials distinguishes an API-edge
+                # denial from a credential/account-specific denial. It cannot move
+                # money or reveal any account data.
+                probe_status, probe_server = _paystack_unauthenticated_probe()
+                app.logger.warning(
+                    "Paystack unauthenticated reachability probe: status=%s server=%s",
+                    probe_status if probe_status is not None else "unreachable",
+                    probe_server or "not supplied",
+                )
+                if probe_status == 401:
+                    probe_note = (
+                        "Unauthenticated probe returned 401 as expected: Paystack's API "
+                        "endpoint is reachable, so the 403 is specific to the authenticated "
+                        "request or account/key policy."
+                    )
+                elif probe_status == 403:
+                    probe_note = (
+                        "Unauthenticated probe also returned 403: the denial is not caused "
+                        "solely by the supplied key. Ask Paystack support to check API-edge, "
+                        "account, or network restrictions."
+                    )
+                elif probe_status is None:
+                    probe_note = (
+                        "The separate unauthenticated reachability probe could not complete; "
+                        "check Render outbound connectivity and retry."
+                    )
+                else:
+                    probe_note = (
+                        "Unauthenticated probe returned HTTP " + str(probe_status) +
+                        "; include both results when contacting Paystack support."
+                    )
                 guidance = (
-                    "Paystack refused the read-only balance request (403). IP allowlisting "
-                    "is reported disabled, so check Paystack account/API access or contact "
-                    "Paystack support with the provider request ID. " + diagnostic
+                    "Paystack refused the read-only balance request (403). " +
+                    probe_note + " " + diagnostic
                 )
             else:
                 guidance = "Paystack credential check failed. " + diagnostic
