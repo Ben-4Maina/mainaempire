@@ -35,6 +35,14 @@ def register(app, helpers):
                 create index if not exists v2_public_quote_requests_created_idx
                 on public.v2_public_quote_requests(created_at desc)
             """))
+            # Public quote tokens are served only through the Flask application.
+            # Never expose customer contact data through Supabase's client APIs.
+            conn.execute(text("""
+                alter table public.v2_public_quote_requests enable row level security
+            """))
+            conn.execute(text("""
+                revoke all on table public.v2_public_quote_requests from anon, authenticated
+            """))
 
     @app.route("/quote", methods=["GET", "POST"])
     def public_quote_request():
@@ -126,7 +134,7 @@ def register(app, helpers):
         ensure_table()
         with engine().connect() as conn:
             rows = [dict(row) for row in conn.execute(text("""
-                select q.id::text,q.customer_name,q.contact_type,q.contact_value,q.brief,
+                select q.id::text,q.quote_token,q.customer_name,q.contact_type,q.contact_value,q.brief,
                        q.status,q.quoted_amount_kes,q.created_at,p.name product
                 from public.v2_public_quote_requests q
                 join public.v2_products p on p.id=q.product_id
@@ -139,7 +147,8 @@ def register(app, helpers):
         <input type=hidden name=csrf_token value="{{ csrf_token() }}">
         <div><strong>{{ r.product }} · {{ r.customer_name }}</strong>
         <small>{{ r.contact_type }}: {{ r.contact_value }} · {{ r.status }}</small>
-        {% if r.brief %}<small>{{ r.brief }}</small>{% endif %}</div>
+        {% if r.brief %}<small>{{ r.brief }}</small>{% endif %}
+        <small><a href="{{ url_for('public_quote_status', token=r.quote_token, _external=True) }}">Open private customer quote link</a></small></div>
         <input type=number name=amount min=.01 step=.01 required placeholder="Quote (KSh)" value="{{ r.quoted_amount_kes or '' }}">
         <button class="button small">Send quote</button></form>{% else %}
         <p class=muted>No quote requests yet.</p>{% endfor %}</section>
