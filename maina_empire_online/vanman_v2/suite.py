@@ -116,7 +116,7 @@ def register(app, helpers):
         p = PRODUCTS[key]
         return page(p["name"], """<div class=heading><div><div class=eyebrow>VANMAN BUSINESS OS · PRODUCT</div><h1>{{ p.name }}</h1><p class=muted>{{ p.summary }}</p></div><a class='button secondary' href="{{ url_for('public_products') }}">All products</a></div>
         <section class=panel><h2>Product pricing</h2><div class=price>{{ pricing }}</div><p class=muted>We will confirm your plan, usage limits and support before accepting payment. No automatic charge is enabled for this product.</p></section>
-        <section class=panel><h2>What this product does</h2><div class=cards>{% for t in p.types %}<article class=card><h3>{{ p.labels[t] }}</h3><p>{{ p.summary }}</p></article>{% endfor %}</div><p class=brief>{{ p.note }}</p><a class=button href="{{ url_for('signup') }}">Create account / request access</a></section>""", p=p, pricing=PUBLIC_PRICING[key])
+        <section class=panel><h2>What this product does</h2><div class=cards>{% for t in p.types %}<article class=card><h3>{{ p.labels[t] }}</h3><p>{{ p.summary }}</p></article>{% endfor %}</div><p class=brief>{{ p.note }}</p><a class=button href="{{ url_for('login',next=url_for('vanman_suite.product',slug=key)) if current_user() else url_for('login',next=url_for('vanman_suite.product',slug=key)) }}">Sign in once / open product</a></section>""", p=p, pricing=PUBLIC_PRICING[key])
 
     @bp.get("/app/suite")
 
