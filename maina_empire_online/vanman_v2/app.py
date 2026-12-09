@@ -193,10 +193,22 @@ def paystack(path,payload):
  try:
   with urllib.request.urlopen(req,timeout=25) as r:d=json.loads(r.read().decode())
  except urllib.error.HTTPError as e:
-  # Keep the provider's useful diagnostic, but never log or expose request headers.
+  # Paystack's M-PESA charge is asynchronous. Some gateway responses can carry
+  # a usable charge state in data even when the HTTP status is non-2xx.
+  # Accept only a reference plus an explicit asynchronous state; never infer payment.
   try:
    body=json.loads(e.read().decode())
+   provider_data=body.get("data") if isinstance(body,dict) else None
+   if (path=="charge" and isinstance(provider_data,dict)
+       and provider_data.get("reference")
+       and provider_data.get("status") in ("pay_offline","pending")):
+    app.logger.info("Paystack charge returned an asynchronous state (HTTP %s, state=%s)",
+     e.code,provider_data.get("status"))
+    return provider_data
    detail=str(body.get("message") or body.get("error") or "Paystack rejected the request.")
+   if isinstance(provider_data,dict):
+    state=provider_data.get("status")
+    if state:detail+=" (charge state: "+str(state)[:40]+")"
   except Exception:
    detail="Paystack rejected the request."
   raise RuntimeError("Paystack returned HTTP "+str(e.code)+": "+detail[:140]+"; no payment was confirmed.") from e
