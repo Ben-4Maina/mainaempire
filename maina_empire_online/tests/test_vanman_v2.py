@@ -35,6 +35,13 @@ class VanmanV2Tests(unittest.TestCase):
                      "/api/v1/contacts", "/api/v1/orders"):
             self.assertIn(path, rules)
 
+    def test_public_quote_routes_are_registered(self):
+        rules = {rule.rule for rule in app.url_map.iter_rules()}
+        self.assertIn("/quote", rules)
+        self.assertIn("/quote/status/<token>", rules)
+        self.assertIn("/admin/quote-requests", rules)
+        self.assertIn("/admin/quote-requests/<request_id>/quote", rules)
+
     def test_api_docs_route_is_registered(self):
         rules = {rule.rule for rule in app.url_map.iter_rules()}
         self.assertIn("/app/developer/docs", rules)
