@@ -49,9 +49,12 @@ def main(argv=None):
     checks = (
         ("/healthz", 200),
         ("/readyz", 200),
-        ("/", 200),
-        ("/privacy", 200),
-        ("/dashboard", 302),
+        ("/", 302),
+        ("/divisions", 200),
+        ("/app", 302),
+        ("/static/guides/index.html", 200),
+        ("/static/favicon.svg", 200),
+        ("/favicon.ico", 302),
     )
     responses = {}
     for path, expected in checks:
@@ -81,7 +84,7 @@ def main(argv=None):
         except (ValueError, UnicodeDecodeError):
             failures.append("/readyz did not return valid JSON")
 
-    if "/" in responses and responses["/"][0] == 200:
+    if "/" in responses and responses["/"][0] == 302:
         headers = responses["/"][1]
         for name, expected in (
             ("X-Content-Type-Options", "nosniff"),
@@ -92,13 +95,22 @@ def main(argv=None):
                 failures.append("Homepage missing expected %s header" % name)
         if "max-age=31536000" not in headers.get("Strict-Transport-Security", ""):
             failures.append("Homepage missing expected production HSTS header")
-        if b"VANMAN" not in responses["/"][2].upper():
-            failures.append("Homepage did not contain the Vanman brand")
+        location = headers.get("Location", "")
+        if not location.endswith("/divisions"):
+            failures.append("Homepage did not redirect to the public divisions directory")
 
-    if "/dashboard" in responses and responses["/dashboard"][0] == 302:
-        location = responses["/dashboard"][1].get("Location", "")
-        if "/login" not in location and "/admin" not in location:
-            failures.append("Anonymous dashboard redirect did not lead to sign-in")
+    if "/divisions" in responses and responses["/divisions"][0] == 200:
+        if b"VANMAN" not in responses["/divisions"][2].upper():
+            failures.append("Public divisions page did not contain the Vanman brand")
+
+    if "/app" in responses and responses["/app"][0] == 302:
+        location = responses["/app"][1].get("Location", "")
+        if "/login" not in location:
+            failures.append("Anonymous workspace redirect did not lead to sign-in")
+
+    if "/favicon.ico" in responses and responses["/favicon.ico"][0] == 302:
+        if not responses["/favicon.ico"][1].get("Location", "").endswith("/static/favicon.svg"):
+            failures.append("Legacy favicon route did not redirect to the SVG asset")
 
     if failures:
         print("\\nSmoke test result: FAIL")
