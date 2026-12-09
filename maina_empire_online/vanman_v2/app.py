@@ -188,12 +188,29 @@ def paystack(path,payload):
  key=os.getenv("PAYSTACK_SECRET_KEY","").strip()
  if not key:raise RuntimeError("Paystack test/live key is not configured.")
  req=urllib.request.Request("https://api.paystack.co/"+path,data=json.dumps(payload).encode(),
-  headers={"Authorization":"Bearer "+key,"Content-Type":"application/json"},method="POST")
+  headers={"Authorization":"Bearer "+key,"Content-Type":"application/json",
+   "User-Agent":"Vanman/1.0 (+https://vanman-v2.onrender.com)"},method="POST")
  try:
   with urllib.request.urlopen(req,timeout=25) as r:d=json.loads(r.read().decode())
- except Exception as e:raise RuntimeError("Paystack could not be reached; no payment was confirmed.") from e
+ except urllib.error.HTTPError as e:
+  # Keep the provider's useful diagnostic, but never log or expose request headers.
+  try:
+   body=json.loads(e.read().decode())
+   detail=str(body.get("message") or body.get("error") or "Paystack rejected the request.")
+  except Exception:
+   detail="Paystack rejected the request."
+  raise RuntimeError("Paystack returned HTTP "+str(e.code)+": "+detail[:140]+"; no payment was confirmed.") from e
+ except urllib.error.URLError as e:
+  reason=getattr(e,"reason",None)
+  kind=type(reason).__name__ if reason is not None else "NetworkError"
+  raise RuntimeError("Could not connect to Paystack ("+kind+"); no payment was confirmed. Please try again later.") from e
+ except TimeoutError as e:
+  raise RuntimeError("Paystack connection timed out; no payment was confirmed. Please try again later.") from e
+ except Exception as e:
+  app.logger.warning("Paystack request failed (%s)",type(e).__name__)
+  raise RuntimeError("Paystack request failed; no payment was confirmed. Please try again later.") from e
  if not d.get("status"):raise RuntimeError(str(d.get("message") or "Paystack declined the request.")[:180])
- return d.get("data") or {}
+ return d.get("data") or {};
 
 def minor(kes):return int((Decimal(str(kes))*100).quantize(Decimal("1")))
 
