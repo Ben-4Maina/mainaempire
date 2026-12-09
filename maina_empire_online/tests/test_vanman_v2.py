@@ -96,14 +96,19 @@ class VanmanV2Tests(unittest.TestCase):
                 return self.started
             def start(self):
                 self.started = True
+        created = []
+        def make_thread(**kwargs):
+            thread = FakeThread(**kwargs)
+            created.append(thread)
+            return thread
         with patch.dict(os.environ, {"VANMAN_INLINE_DELIVERY_WORKER": "1",
                                      "SUPABASE_DB_URL": "postgresql://example/db",
                                      "GEMINI_API_KEY": "test-key"}, clear=True):
             with patch.object(app_module, "_inline_delivery_worker_thread", None):
-                with patch("vanman_v2.app.threading.Thread", FakeThread) as thread_cls:
+                with patch("vanman_v2.app.threading.Thread", side_effect=make_thread):
                     self.assertTrue(app_module._start_inline_delivery_worker())
                     self.assertTrue(app_module._start_inline_delivery_worker())
-                    self.assertEqual(thread_cls.call_count, 1)
+                    self.assertEqual(len(created), 1)
 
     def test_active_payment_attempt_blocks_duplicate_checkout(self):
         self.assertTrue(payment_attempt_active("initiated"))
