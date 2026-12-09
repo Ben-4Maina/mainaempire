@@ -184,6 +184,29 @@ def workspace(user):
   if not r:raise RuntimeError("Workspace membership not found.")
   return dict(r)
 
+class PaystackAPIError(RuntimeError):
+ def __init__(self,http_status,body):
+  body=body if isinstance(body,dict) else {}
+  data=body.get("data") if isinstance(body.get("data"),dict) else {}
+  meta=body.get("meta") if isinstance(body.get("meta"),dict) else {}
+  self.http_status=http_status
+  # Persist only allow-listed provider diagnostics. Never store request headers,
+  # API keys, customer phone numbers, or arbitrary provider response fields.
+  self.diagnostics={
+   "http_status":http_status,
+   "status":body.get("status"),
+   "message":str(body.get("message") or "")[:300],
+   "type":str(body.get("type") or "")[:80],
+   "code":str(body.get("code") or "")[:100],
+   "next_step":str(meta.get("next_step") or "")[:500],
+   "data":{k:data[k] for k in ("status","reference","display_text","message","amount","currency","channel","account_reference") if k in data}
+  }
+  parts=[self.diagnostics["message"] or "Paystack rejected the request."]
+  if data.get("status"):parts.append("charge state: "+str(data["status"])[:40])
+  if data.get("message"):parts.append(str(data["message"])[:180])
+  if meta.get("next_step"):parts.append("Next step: "+str(meta["next_step"])[:220])
+  super().__init__("Paystack returned HTTP "+str(http_status)+": "+"; ".join(parts)+"; no payment was confirmed.")
+
 def paystack(path,payload):
  key=os.getenv("PAYSTACK_SECRET_KEY","").strip()
  if not key:raise RuntimeError("Paystack test/live key is not configured.")
@@ -211,7 +234,11 @@ def paystack(path,payload):
     if state:detail+=" (charge state: "+str(state)[:40]+")"
   except Exception:
    detail="Paystack rejected the request."
-  raise RuntimeError("Paystack returned HTTP "+str(e.code)+": "+detail[:140]+"; no payment was confirmed.") from e
+  app.logger.warning("Paystack API rejected request http_status=%s provider_code=%s provider_type=%s charge_state=%s",
+   e.code, (body.get("code") if isinstance(body,dict) else None),
+   (body.get("type") if isinstance(body,dict) else None),
+   (provider_data.get("status") if isinstance(provider_data,dict) else None))
+  raise PaystackAPIError(e.code,body) from e
  except urllib.error.URLError as e:
   reason=getattr(e,"reason",None)
   kind=type(reason).__name__ if reason is not None else "NetworkError"
@@ -221,7 +248,7 @@ def paystack(path,payload):
  except Exception as e:
   app.logger.warning("Paystack request failed (%s)",type(e).__name__)
   raise RuntimeError("Paystack request failed; no payment was confirmed. Please try again later.") from e
- if not d.get("status"):raise RuntimeError(str(d.get("message") or "Paystack declined the request.")[:180])
+ if not d.get("status"):raise PaystackAPIError(200,d)
  return d.get("data") or {};
 
 def minor(kes):return int((Decimal(str(kes))*100).quantize(Decimal("1")))
@@ -522,9 +549,16 @@ def pay_order(oid):
   if auth_url:return redirect(auth_url)
   flash(display or "Payment prompt sent. The order stays unpaid until Paystack confirms it.","success")
  except Exception as e:
+  diagnostic=getattr(e,"diagnostics",None)
+  if diagnostic is not None:
+   app.logger.warning("Paystack payment attempt failed ref=%s http_status=%s provider_code=%s charge_state=%s",
+    ref,diagnostic.get("http_status"),diagnostic.get("code"),
+    (diagnostic.get("data") or {}).get("status"))
   with engine().begin() as c:
-   c.execute(text("""update public.v2_payment_transactions set status='failed',updated_at=now()
-    where provider_reference=:r and status='initiated'"""),{"r":ref})
+   c.execute(text("""update public.v2_payment_transactions set status='failed',
+    provider_payload=case when :p is null then provider_payload else cast(:p as jsonb) end,
+    updated_at=now() where provider_reference=:r and status='initiated'"""),
+    {"r":ref,"p":json.dumps(diagnostic) if diagnostic is not None else None})
   flash(str(e),"error")
  return redirect(url_for("order_detail",oid=oid))
 
