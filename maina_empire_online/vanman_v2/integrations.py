@@ -170,7 +170,7 @@ def register(app, helpers):
             result = generate(
                 "Maina-AI Business Profile",
                 "Connectivity test only. Reply with a brief confirmation that Gemini is reachable.",
-                timeout=8, max_attempts=2, max_retry_delay=1.5,
+                timeout=8, max_attempts=1, max_retry_delay=0, max_output_tokens=64,
             )
             flash(
                 "Gemini test passed using " + result["model"] +
