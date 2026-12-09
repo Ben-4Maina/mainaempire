@@ -162,9 +162,12 @@ def payment_attempt_active(status):
  return status in ("initiated","pending")
 
 def valid_signature(raw,headers):
- modern=headers.get("Paystack-Signature","").strip();whsec=os.getenv("PAYSTACK_WEBHOOK_SECRET","").strip()
- if modern:
-  if not whsec:return False
+ modern=headers.get("Paystack-Signature","").strip()
+ whsec=os.getenv("PAYSTACK_WEBHOOK_SECRET","").strip()
+ # Prefer the timestamped signing-secret scheme whenever its secret is configured.
+ # During migration, Paystack also sends the legacy signature while the API secret
+ # remains active; if no webhook signing secret is configured yet, verify that header.
+ if modern and whsec:
   t=None;signatures=[]
   for part in modern.split(","):
    k,sep,v=part.strip().partition("=")
@@ -178,7 +181,8 @@ def valid_signature(raw,headers):
   if t is None or abs(int(time.time())-t)>300:return False
   expected=hmac.new(whsec.encode(),str(t).encode()+b"."+raw,hashlib.sha512).hexdigest()
   return any(re.fullmatch(r"[0-9a-f]{128}",s) and hmac.compare_digest(expected,s) for s in signatures)
- old=headers.get("X-Paystack-Signature","");secret=os.getenv("PAYSTACK_SECRET_KEY","")
+ old=headers.get("X-Paystack-Signature","")
+ secret=os.getenv("PAYSTACK_SECRET_KEY","").strip()
  return bool(old and secret and re.fullmatch(r"[0-9a-f]{128}",old) and hmac.compare_digest(hmac.new(secret.encode(),raw,hashlib.sha512).hexdigest(),old))
 
 @app.after_request
