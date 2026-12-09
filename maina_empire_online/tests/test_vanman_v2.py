@@ -72,6 +72,39 @@ class VanmanV2Tests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Gemini is not configured"):
                 generate("Maina-AI Business Profile", "Test brief")
 
+    def test_inline_delivery_worker_is_disabled_by_default(self):
+        from vanman_v2 import app as app_module
+        with patch.dict(os.environ, {}, clear=True):
+            with patch.object(app_module, "_inline_delivery_worker_thread", None):
+                self.assertFalse(app_module._start_inline_delivery_worker())
+
+    def test_inline_delivery_worker_requires_database_and_gemini(self):
+        from vanman_v2 import app as app_module
+        with patch.dict(os.environ, {"VANMAN_INLINE_DELIVERY_WORKER": "1",
+                                     "SUPABASE_DB_URL": "",
+                                     "GEMINI_API_KEY": ""}, clear=True):
+            with patch.object(app_module, "_inline_delivery_worker_thread", None):
+                self.assertFalse(app_module._start_inline_delivery_worker())
+
+    def test_inline_delivery_worker_starts_once_when_explicitly_enabled(self):
+        from vanman_v2 import app as app_module
+        class FakeThread:
+            def __init__(self, **kwargs):
+                self.kwargs = kwargs
+                self.started = False
+            def is_alive(self):
+                return self.started
+            def start(self):
+                self.started = True
+        with patch.dict(os.environ, {"VANMAN_INLINE_DELIVERY_WORKER": "1",
+                                     "SUPABASE_DB_URL": "postgresql://example/db",
+                                     "GEMINI_API_KEY": "test-key"}, clear=True):
+            with patch.object(app_module, "_inline_delivery_worker_thread", None):
+                with patch("vanman_v2.app.threading.Thread", FakeThread) as thread_cls:
+                    self.assertTrue(app_module._start_inline_delivery_worker())
+                    self.assertTrue(app_module._start_inline_delivery_worker())
+                    self.assertEqual(thread_cls.call_count, 1)
+
     def test_active_payment_attempt_blocks_duplicate_checkout(self):
         self.assertTrue(payment_attempt_active("initiated"))
         self.assertTrue(payment_attempt_active("pending"))
