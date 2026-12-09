@@ -645,6 +645,9 @@ register_cybershield(app, globals())
 from vanman_v2.suite import register as register_vanman_suite
 register_vanman_suite(app, globals())
 
+from vanman_v2.public_quotes import register as register_public_quotes
+register_public_quotes(app, globals())
+
 from vanman_v2.divisions import register as register_divisions
 register_divisions(app, globals())
 
