@@ -56,7 +56,7 @@ def register(app, helpers):
             <input type=hidden name=csrf_token value="{{ csrf_token() }}">
             <button class=button>Run Gemini test</button></form></section>
             <section class=panel><h2>Test Paystack credentials</h2>
-            <p class=muted>Performs a read-only bank-list API request using the configured key.
+            <p class=muted>Checks the configured backend key with Paystack's read-only balance endpoint.
             No charge, transfer, or transaction is initiated.</p>
             <form method=post action="{{ url_for('vanman_integrations.test_paystack') }}">
             <input type=hidden name=csrf_token value="{{ csrf_token() }}">
@@ -95,10 +95,15 @@ def register(app, helpers):
     def test_paystack():
         key = os.getenv("PAYSTACK_SECRET_KEY", "").strip()
         if not key:
-            flash("Paystack API key is missing. Add the test key privately in Render.", "error")
+            flash("Paystack backend secret key is missing. Add the secret key privately in Render.", "error")
             return redirect(url_for("vanman_integrations.index"))
+        if not key.startswith(("sk_test_", "sk_live_")):
+            flash("Paystack key format is not a supported secret-key format. Use the backend secret key (sk_test_ or sk_live_), never a public key.", "error")
+            return redirect(url_for("vanman_integrations.index"))
+
+        mode = "test" if key.startswith("sk_test_") else "live"
         req = urllib.request.Request(
-            "https://api.paystack.co/bank?country=kenya",
+            "https://api.paystack.co/balance",
             headers={"Authorization": "Bearer " + key, "Accept": "application/json"},
             method="GET",
         )
@@ -106,14 +111,30 @@ def register(app, helpers):
             with urllib.request.urlopen(req, timeout=20) as response:
                 payload = json.loads(response.read().decode("utf-8"))
             if not payload.get("status"):
-                raise RuntimeError("Paystack rejected the credentials.")
-            flash("Paystack API key accepted by a read-only API request. No payment was made.", "success")
+                message = str(payload.get("message") or "Paystack returned an unsuccessful response.")[:180]
+                flash("Paystack " + mode + " key was not accepted: " + message, "error")
+            else:
+                flash("Paystack " + mode + " secret key accepted by its read-only balance API. No payment was made.", "success")
         except urllib.error.HTTPError as exc:
-            app.logger.warning("Paystack credential check returned HTTP %s", exc.code)
-            flash("Paystack key check failed. Confirm that a Paystack test secret key is configured.", "error")
+            try:
+                details = json.loads(exc.read().decode("utf-8"))
+                message = str(details.get("message") or "")[:180]
+            except Exception:
+                message = ""
+            app.logger.warning("Paystack credential check returned HTTP %s: %s", exc.code, message or "no response message")
+            if exc.code == 401:
+                guidance = "Paystack rejected the key (401). Check that the full " + mode + " secret key is current and copied correctly."
+            elif exc.code == 403:
+                guidance = "Paystack blocked the request (403). Check the key's IP allowlist and account permissions."
+            else:
+                guidance = "Paystack returned HTTP " + str(exc.code) + (": " + message if message else ". Check Paystack status and Render logs.")
+            flash(guidance, "error")
+        except (urllib.error.URLError, TimeoutError) as exc:
+            app.logger.warning("Paystack credential check could not reach API: %s", str(exc)[:180])
+            flash("Vanman could not reach Paystack. Check connectivity and try again.", "error")
         except Exception:
             app.logger.exception("Admin-triggered Paystack credential check failed")
-            flash("Paystack could not be verified. Check the test key and Render logs.", "error")
+            flash("Paystack check failed unexpectedly. Check Render logs; no payment was made.", "error")
         return redirect(url_for("vanman_integrations.index"))
 
     app.register_blueprint(bp, url_prefix="/admin/integrations")
