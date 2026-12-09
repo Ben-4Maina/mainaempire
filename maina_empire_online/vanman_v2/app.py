@@ -266,7 +266,63 @@ def favicon_ico():
 
 @app.get("/")
 def home():
- return redirect(url_for("vanman_divisions.directory"))
+ # One shared public homepage for visitors, customers and staff. Private
+ # workspace and admin pages remain behind their existing authentication.
+ return page("Vanman | One platform for business", """<style>
+.home-hero{display:grid;grid-template-columns:1.35fr .85fr;gap:28px;align-items:center;padding:44px 0 36px}
+.home-kicker{color:#5875d8;font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
+.home-hero h1{font-size:clamp(38px,6vw,66px);line-height:1.04;letter-spacing:-.055em;margin:14px 0}
+.home-hero h1 span{color:#5875d8}.home-lead{font-size:17px;line-height:1.75;color:#68758d;max-width:690px}
+.home-actions{display:flex;gap:11px;flex-wrap:wrap;margin:24px 0}
+.home-panel{background:linear-gradient(145deg,#101c34,#243e70);color:#fff;border-radius:22px;padding:28px;box-shadow:0 18px 48px #10234720}
+.home-panel p,.home-panel li{color:#d4def1;line-height:1.65}.home-panel h2{font-size:23px;margin:10px 0}
+.home-section{padding:34px 0}.home-section h2{font-size:30px;letter-spacing:-.04em;margin:8px 0}
+.home-section-intro{color:#68758d;max-width:720px;line-height:1.7}
+.home-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:15px;margin-top:20px}
+.home-tile{background:#fff;border:1px solid #e5eaf3;border-radius:16px;padding:21px;box-shadow:0 5px 20px #15284a08}
+.home-tile h3{margin:9px 0}.home-tile p{color:#68758d;line-height:1.65;font-size:14px}
+.home-tile a{color:#315be8;text-decoration:none;font-weight:750}
+.home-icon{width:39px;height:39px;border-radius:12px;background:#edf2ff;color:#315be8;display:grid;place-items:center;font-weight:850}
+.home-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;counter-reset:steps}
+.home-step{background:#fff;border:1px solid #e5eaf3;border-radius:14px;padding:18px}
+.home-step strong{display:block;margin-bottom:7px}.home-step p{font-size:13px;color:#68758d;line-height:1.6}
+.home-cta{margin:24px 0 12px;padding:27px;border-radius:18px;background:#edf2ff;display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap}
+.home-cta p{color:#68758d;margin:6px 0 0}
+@media(max-width:760px){.home-hero{grid-template-columns:1fr;padding-top:24px}.home-panel{padding:22px}.home-section{padding:24px 0}.home-section h2{font-size:26px}}
+</style>
+<section class=home-hero>
+ <div><div class=home-kicker>Vanman · Technology &amp; Business Solutions</div>
+ <h1>One place to move your <span>business forward.</span></h1>
+ <p class=home-lead>Discover practical business services, AI-assisted solutions and digital tools from Vanman. Whether you are exploring, placing a service request or managing your workspace, start here.</p>
+ <div class=home-actions><a class=button href="{{ url_for('public_products') }}">Explore services &amp; order</a>{% if user %}<a class="button secondary" href="{{ url_for('dashboard') }}">Open my workspace</a>{% else %}<a class="button secondary" href="{{ url_for('signup') }}">Create an account</a><a class="button secondary" href="{{ url_for('login') }}">Sign in</a>{% endif %}</div>
+ <p class=brief>Clear service scope · Transparent quotations · Customer-controlled account access</p>
+ </div>
+ <aside class=home-panel><div class=home-kicker style="color:#b8c9ff">A simple way to begin</div><h2>From need to delivery</h2>
+ <ol><li>Explore the service catalogue.</li><li>Choose what you need and share a short brief.</li><li>Review the quotation and payment terms.</li><li>Track your request from your customer workspace.</li></ol>
+ <p class=brief>A request is not a confirmed booking or payment. Work starts after scope, price and payment arrangements are confirmed.</p></aside>
+</section>
+<section class=home-section id=services><div class=home-kicker>Start with what you need</div><h2>Services and products</h2><p class=home-section-intro>One catalogue for Vanman services and digital products. Check the current availability and price before placing a request.</p>
+ <div class=home-grid>
+  <article class=home-tile><div class=home-icon>01</div><h3>Business services</h3><p>Business profiles, content, marketing plans, proposals and practical business support.</p><a href="{{ url_for('public_products') }}">Browse and request →</a></article>
+  <article class=home-tile><div class=home-icon>AI</div><h3>Maina-AI</h3><p>AI-assisted research, content and business automation support, with appropriate human review.</p><a href="{{ url_for('public_products') }}">Explore available services →</a></article>
+  <article class=home-tile><div class=home-icon>OS</div><h3>Vanman Business OS</h3><p>A connected workspace direction for customer enquiries, service requests and business operations.</p><a href="{{ url_for('signup') }}">Get started →</a></article>
+  <article class=home-tile><div class=home-icon>+</div><h3>Custom requirements</h3><p>Have a need that is not listed? Send the team your requirements for review and quotation.</p><a href="mailto:vanmanltd052@gmail.com">Contact Vanman →</a></article>
+ </div>
+</section>
+<section class=home-section id=divisions><div class=home-kicker>One connected ecosystem</div><h2>Our business divisions</h2><p class=home-section-intro>Explore the areas that make up the Vanman business ecosystem. Availability of individual services is shown in the catalogue.</p>
+ <div class=home-grid>
+  <article class=home-tile><div class=home-icon>AI</div><h3>Maina-AI</h3><p>AI products, business research and practical automation services.</p></article>
+  <article class=home-tile><div class=home-icon>VL</div><h3>Vanguard Logistics</h3><p>Logistics and dispatch coordination enquiries.</p></article>
+  <article class=home-tile><div class=home-icon>MK</div><h3>Marketing</h3><p>Marketing strategy, content planning and customer-growth support.</p></article>
+  <article class=home-tile><div class=home-icon>SP</div><h3>Subsidiary Portfolio</h3><p>Business development and portfolio administration.</p></article>
+ </div>
+ <p style="margin-top:18px"><a href="{{ url_for('vanman_divisions.directory') }}">View division directory →</a></p>
+</section>
+<section class=home-section><div class=home-kicker>How it works</div><h2>Getting started is straightforward</h2>
+ <div class=home-steps><article class=home-step><strong>1. Explore</strong><p>Browse the available services and product information.</p></article><article class=home-step><strong>2. Request</strong><p>Sign in or create an account, then submit your requirements.</p></article><article class=home-step><strong>3. Confirm</strong><p>Review the quotation, scope, timing and payment terms before proceeding.</p></article><article class=home-step><strong>4. Track</strong><p>Use your secure workspace to follow your requests and updates.</p></article></div>
+</section>
+<section class=home-cta><div><strong>Ready to get started with Vanman?</strong><p>Browse the catalogue or access your secure workspace.</p></div><a class=button href="{{ url_for('public_products') }}">Services &amp; Order</a></section>
+<section class=home-section><div class=home-kicker>Customer support</div><h2>Need help?</h2><p class=home-section-intro>For service enquiries, quotations and account assistance, contact the Vanman team. Private workspace and administration pages require sign-in and the appropriate access.</p><p><a href="mailto:vanmanltd052@gmail.com">vanmanltd052@gmail.com</a> · <a href="{{ url_for('login') }}">Customer sign in</a></p></section>""")
 
 AUTH="""<section class=auth><div class=eyebrow>VANMAN ACCOUNT</div><h1>{{ 'Create your workspace' if mode=='signup' else 'Welcome back' }}</h1><p>Secure access to your Vanman business workspace.</p><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}"><input type=hidden name=division value="{{ division or '' }}"><input type=hidden name=branch value="{{ branch or '' }}">{% if mode=='signup' %}<label class=field>Full name<input name=full_name required minlength=2></label>{% endif %}<label class=field>Email<input type=email name=email required></label><label class=field>Password<input type=password name=password required minlength="{{ 12 if mode=='signup' else 1 }}"></label><button class='button full'>{{ 'Create account' if mode=='signup' else 'Sign in' }}</button></form><p>{% if mode=='signup' %}Already registered? <a href="{{ url_for('login',division=division,branch=branch) }}">Sign in</a>{% else %}New to Vanman? <a href="{{ url_for('signup',division=division,branch=branch) }}">Create account</a>{% endif %}</p></section>"""
 @app.route("/signup",methods=["GET","POST"])
