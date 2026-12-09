@@ -48,10 +48,10 @@ def register(app, helpers):
             if len(name) < 2 or len(name) > 120 or kind not in ("email", "phone") or not contact or len(contact) > 180 or len(brief) > 2000:
                 flash("Enter your name and one valid contact method. A description is optional.", "error")
                 return redirect(url_for("public_quote_request"))
-            if kind == "email" and not re.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", contact):
+            if kind == "email" and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", contact):
                 flash("Enter a valid email address.", "error")
                 return redirect(url_for("public_quote_request"))
-            if kind == "phone" and not re.fullmatch(r"[+0-9()\\s.-]{7,25}", contact):
+            if kind == "phone" and not re.fullmatch(r"[+0-9()\s.-]{7,25}", contact):
                 flash("Enter a valid phone number.", "error")
                 return redirect(url_for("public_quote_request"))
             with engine().begin() as conn:
