@@ -219,6 +219,7 @@ def paystack(path,payload):
   # Paystack's M-PESA charge is asynchronous. Some gateway responses can carry
   # a usable charge state in data even when the HTTP status is non-2xx.
   # Accept only a reference plus an explicit asynchronous state; never infer payment.
+  body={};provider_data={}
   try:
    body=json.loads(e.read().decode())
    provider_data=body.get("data") if isinstance(body,dict) else None
@@ -249,7 +250,10 @@ def paystack(path,payload):
   app.logger.warning("Paystack request failed (%s)",type(e).__name__)
   raise RuntimeError("Paystack request failed; no payment was confirmed. Please try again later.") from e
  if not d.get("status"):raise PaystackAPIError(200,d)
- return d.get("data") or {};
+ result=d.get("data") or {}
+ if result.get("status")=="failed":
+  raise PaystackAPIError(200,{"status":d.get("status"),"message":d.get("message"),"type":d.get("type"),"code":d.get("code"),"meta":d.get("meta"),"data":result})
+ return result;
 
 def minor(kes):return int((Decimal(str(kes))*100).quantize(Decimal("1")))
 
