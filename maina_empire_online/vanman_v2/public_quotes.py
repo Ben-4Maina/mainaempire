@@ -56,7 +56,7 @@ def register(app, helpers):
                 return redirect(url_for("public_quote_request"))
             with engine().begin() as conn:
                 product = conn.execute(text("""
-                    select id from public.v2_products
+                    select id,price_kes from public.v2_products
                     where slug=:slug and active=true limit 1
                 """), {"slug": slug}).first()
                 if not product:
@@ -64,25 +64,29 @@ def register(app, helpers):
                 token = secrets.token_urlsafe(32)
                 conn.execute(text("""
                     insert into public.v2_public_quote_requests
-                    (quote_token, product_id, customer_name, contact_type, contact_value, brief)
-                    values (:token, :product, :name, :kind, :contact, :brief)
+                    (quote_token, product_id, customer_name, contact_type, contact_value, brief,
+                     status, quoted_amount_kes)
+                    values (:token, :product, :name, :kind, :contact, :brief,
+                            case when :price is not null and :price > 0 then 'quoted' else 'requested' end,
+                            case when :price is not null and :price > 0 then :price else null end)
                 """), {"token": token, "product": str(product.id), "name": name,
-                       "kind": kind, "contact": contact, "brief": brief})
+                       "kind": kind, "contact": contact, "brief": brief,
+                       "price": product.price_kes})
             return redirect(url_for("public_quote_status", token=token))
         with engine().connect() as conn:
             products = [dict(row) for row in conn.execute(text("""
-                select slug, name, category, summary
+                select slug, name, category, summary, price_kes
                 from public.v2_products where active=true order by display_order
             """)).mappings()]
         return page("Request a quote", """
         <section class=panel><div class=eyebrow>NO ACCOUNT NEEDED</div>
         <h1>Choose a service. Vanman will quote the price.</h1>
         <p class=muted>Select one service and leave one way for us to contact you.
-        You do not need to register, create a password or pay to request a quote.</p>
+        You do not need to register, create a password or pay to request a quote. The displayed catalogue price is the standard quote; custom scope may need review.</p>
         <form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}">
         <label class=field>Choose a service<select name=service required>
         <option value="">Select a service</option>{% for p in products %}
-        <option value="{{ p.slug }}">{{ p.name }} — {{ p.category }}</option>{% endfor %}
+        <option value="{{ p.slug }}">{{ p.name }} — {{ p.category }}{% if p.price_kes and p.price_kes > 0 %} · KSh {{ '{:,.2f}'.format(p.price_kes) }}{% else %} · Custom quote{% endif %}</option>{% endfor %}
         </select></label>
         <label class=field>Your name<input name=name required minlength=2 maxlength=120 autocomplete=name></label>
         <label class=field>How should we contact you?<select name=contact_type id=contact-type>
@@ -91,8 +95,7 @@ def register(app, helpers):
         <label class=field>What do you need? <span class=muted>(optional)</span>
         <textarea name=brief rows=3 maxlength=2000 placeholder="You can leave this blank."></textarea></label>
         <button class="button full">Request my price quote</button></form>
-        <p class=muted>Submitting this request does not create an account or charge you.
-        Vanman will review your selection and contact you with a price.</p></section>
+        <p class=muted>When a standard price is configured, Vanman quotes it immediately. Custom requests without a configured price are sent for review. No account or payment is required to request a quote.</p></section>
         """, products=products)
 
     @app.get("/quote/status/<token>")
@@ -112,7 +115,7 @@ def register(app, helpers):
         <h1>Thank you, {{ row.customer_name }}.</h1><p>Your selected service: <strong>{{ row.product }}</strong></p>
         {% if row.status == 'quoted' %}
         <p>Your quote is ready:</p><div class=price>KSh {{ '{:,.2f}'.format(row.quoted_amount_kes) }}</div>
-        <p class=muted>Contact Vanman to confirm scope and next steps. No payment has been taken.</p>
+        <p class=muted>This is the standard catalogue quote. If your request needs extra work or a different scope, Vanman may contact you to confirm any adjustment. No payment has been taken.</p>
         {% else %}<p class=notice>Your request has been received. Vanman is reviewing it and will contact you with the price.</p>{% endif %}
         <a class=button href="{{ url_for('public_quote_request') }}">Request another quote</a></section>
         """, row=dict(row))
