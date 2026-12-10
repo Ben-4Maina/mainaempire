@@ -298,10 +298,15 @@ def register(app, h):
     def api_keys():
         user = current_user()
         w = workspace(user)
-        with user_db(user) as conn:
+        # API-key metadata is deliberately denied to direct authenticated
+        # database clients by RLS. This route is server-side and authenticated;
+        # keep the privileged query tightly scoped to the active workspace.
+        with engine().connect() as conn:
             keys = [dict(x) for x in conn.execute(text("""
                 select id::text,label,prefix,created_at,last_used_at,revoked_at
-                from public.v2_api_keys where workspace_id=cast(:w as uuid) order by created_at desc
+                from public.v2_api_keys
+                where workspace_id=cast(:w as uuid)
+                order by created_at desc
             """), {"w": w["id"]}).mappings()]
         return page("API keys", """<div class=heading><div><div class=eyebrow>CONNECT & DEVELOPER</div><h1>API keys</h1><p class=muted>Keys are displayed only once. Revoke a key immediately if it is exposed.</p></div></div><section class=panel>{% for k in keys %}<div class=row><div><strong>{{ k.label }} · {{ k.prefix }}</strong><small>Created {{ k.created_at.strftime('%d %b %Y') }} · {% if k.last_used_at %}Last used {{ k.last_used_at.strftime('%d %b %Y') }}{% else %}Never used{% endif %}</small></div>{% if k.revoked_at %}<span class=status>Revoked</span>{% else %}<form method=post action="{{ url_for('vanman_features.revoke_key',key_id=k.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button class='button small secondary'>Revoke</button></form>{% endif %}</div>{% else %}<p class=muted>No API keys created yet.</p>{% endfor %}</section><p><a href="{{ url_for('developer') }}">Generate another key</a> · <a href="{{ url_for('vanman_features.api_docs') }}">API documentation</a></p>""", keys=keys)
 
@@ -310,10 +315,15 @@ def register(app, h):
     def revoke_key(key_id):
         user = current_user()
         w = workspace(user)
-        with user_db(user) as conn:
+        # Keep key management server-side: the table's RLS policy intentionally
+        # denies direct client access. The workspace predicate prevents cross-
+        # workspace revocation even though this connection uses server privileges.
+        with engine().begin() as conn:
             result = conn.execute(text("""
                 update public.v2_api_keys set revoked_at=now()
-                where id=cast(:id as uuid) and workspace_id=cast(:w as uuid) and revoked_at is null
+                where id=cast(:id as uuid)
+                  and workspace_id=cast(:w as uuid)
+                  and revoked_at is null
             """), {"id": key_id, "w": w["id"]})
         if result.rowcount != 1:
             abort(404)
