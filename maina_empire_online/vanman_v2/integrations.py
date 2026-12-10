@@ -122,7 +122,10 @@ def register(app, helpers):
             "Gemini API key": bool(os.getenv("GEMINI_API_KEY")),
             "Paystack API key": bool(os.getenv("PAYSTACK_SECRET_KEY")),
             "Paystack webhook secret": bool(os.getenv("PAYSTACK_WEBHOOK_SECRET")),
+            "Brevo API key": bool(os.getenv("BREVO_API_KEY")),
+            "Brevo sender address configured": bool(os.getenv("BREVO_SENDER_EMAIL")),
         }
+        delivery_worker_enabled = os.getenv("VANMAN_INLINE_DELIVERY_WORKER", "").strip() == "1"
         try:
             with engine().connect() as conn:
                 conn.execute(text("select 1"))
@@ -141,7 +144,8 @@ def register(app, helpers):
             {% endfor %}
             <div class=row><strong>Supabase database connection</strong>
             <span class=status>{{ 'Connected' if database_live else 'Not connected' }}</span></div>
-            <div class=row><strong>Delivery execution</strong><span class=status>Admin-triggered, no paid worker</span></div>
+            <div class=row><strong>Delivery execution</strong>
+            <span class=status>{{ 'Inline worker enabled on this service' if delivery_worker_enabled else 'Automatic worker disabled' }}</span></div>
             </section>
             <div class=split>
             <section class=panel><h2>Test Gemini</h2>
@@ -156,10 +160,17 @@ def register(app, helpers):
             <form method=post action="{{ url_for('vanman_integrations.test_paystack') }}">
             <input type=hidden name=csrf_token value="{{ csrf_token() }}">
             <button class=button>Verify Paystack key</button></form></section>
+            <section class=panel><h2>Test Brevo email</h2>
+            <p class=muted>Sends one test message only to the configured Vanman administrator email.
+            Requires a private Brevo API key and verified sender address. No customer is contacted.</p>
+            <form method=post action="{{ url_for('vanman_integrations.test_brevo') }}">
+            <input type=hidden name=csrf_token value="{{ csrf_token() }}">
+            <button class=button>Send administrator test email</button></form></section>
             </div>
             <p><a href="{{ url_for('admin') }}">Back to administrator console</a></p>""",
             status=status,
             database_live=database_live,
+            delivery_worker_enabled=delivery_worker_enabled,
         )
 
     @bp.post("/gemini")
@@ -270,6 +281,46 @@ def register(app, helpers):
         except Exception:
             app.logger.exception("Admin-triggered Paystack credential check failed")
             flash("Paystack check failed unexpectedly. Check Render logs; no payment was made.", "error")
+        return redirect(url_for("vanman_integrations.index"))
+
+    @bp.post("/brevo")
+    @require_admin
+    def test_brevo():
+        api_key = os.getenv("BREVO_API_KEY", "").strip()
+        sender = os.getenv("BREVO_SENDER_EMAIL", "").strip()
+        sender_name = os.getenv("BREVO_SENDER_NAME", "Vanman").strip() or "Vanman"
+        recipient = os.getenv("VANMAN_ADMIN_EMAIL", "").strip()
+        if not api_key or not sender or not recipient:
+            flash("Brevo test is not ready. Configure BREVO_API_KEY and BREVO_SENDER_EMAIL privately in Render; VANMAN_ADMIN_EMAIL must also be set.", "error")
+            return redirect(url_for("vanman_integrations.index"))
+        payload = {
+            "sender": {"name": sender_name, "email": sender},
+            "to": [{"email": recipient}],
+            "subject": "Vanman Brevo integration test",
+            "textContent": "This is a test of Vanman's Brevo transactional email connection. No customer action is required.",
+            "htmlContent": "<p>This is a test of Vanman's Brevo transactional email connection.</p><p>No customer action is required.</p>",
+        }
+        req = urllib.request.Request(
+            "https://api.brevo.com/v3/smtp/email",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"api-key": api_key, "Accept": "application/json", "Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=15) as response:
+                result = json.loads(response.read().decode("utf-8") or "{}")
+            message_id = str(result.get("messageId") or "")
+            app.logger.info("Brevo administrator test accepted; message_id_present=%s", bool(message_id))
+            flash("Brevo accepted the administrator test email. Check the Vanman admin inbox.", "success")
+        except urllib.error.HTTPError as exc:
+            app.logger.warning("Brevo administrator test rejected with HTTP %s", exc.code)
+            flash("Brevo rejected the test email (HTTP " + str(exc.code) + "). Check the private API key, sender verification and Brevo account status.", "error")
+        except (urllib.error.URLError, TimeoutError, OSError):
+            app.logger.warning("Brevo administrator test could not reach the API")
+            flash("Vanman could not reach Brevo. Check Render outbound connectivity and retry.", "error")
+        except Exception as exc:
+            app.logger.warning("Brevo administrator test failed (%s)", type(exc).__name__)
+            flash("Brevo test failed unexpectedly. Check the Render logs; no customer email was sent.", "error")
         return redirect(url_for("vanman_integrations.index"))
 
     app.register_blueprint(bp, url_prefix="/admin/integrations")
