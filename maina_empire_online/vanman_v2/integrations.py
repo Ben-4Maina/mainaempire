@@ -123,7 +123,7 @@ def register(app, helpers):
             "Paystack API key": bool(os.getenv("PAYSTACK_SECRET_KEY")),
             "Paystack webhook secret": bool(os.getenv("PAYSTACK_WEBHOOK_SECRET")),
             "Brevo API key": bool(os.getenv("BREVO_API_KEY")),
-            "Brevo verified sender address": bool(os.getenv("BREVO_SENDER_EMAIL")),
+            "Brevo sender address configured": bool(os.getenv("BREVO_SENDER_EMAIL")),
         }
         delivery_worker_enabled = os.getenv("VANMAN_INLINE_DELIVERY_WORKER", "").strip() == "1"
         try:
