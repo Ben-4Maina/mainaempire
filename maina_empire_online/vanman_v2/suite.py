@@ -91,6 +91,7 @@ PRODUCTS = {
 def register(app, helpers):
     current_user = helpers["current_user"]
     require_login = helpers["require_login"]
+    engine = helpers["engine"]
     workspace = helpers["workspace"]
     user_db = helpers["user_db"]
     page = helpers["page"]
@@ -277,6 +278,15 @@ def register(app, helpers):
                 values (cast(:w as uuid), cast(:u as uuid), :n, :s, :d)
             """), {"w": w["id"], "u": user["id"], "n": ticket_number,
                    "s": "SupportBot human handoff", "d": question})
+        try:
+            from vanman_v2.notifications import enqueue_notice
+            with engine().begin() as conn:
+                enqueue_notice(conn,w["id"],"support-handoff:"+ticket_number,user.get("email"),
+                    "Vanman support request received",
+                    "We received your support request",
+                    "Your support ticket "+ticket_number+" has been created. The Vanman team can review it in the support desk.")
+        except Exception as exc:
+            app.logger.warning("Support handoff email enqueue failed (%s)",type(exc).__name__)
         flash("Human support ticket " + ticket_number + " created in your workspace.", "success")
         return redirect(url_for("vanman_suite.product", slug="supportbot"))
 

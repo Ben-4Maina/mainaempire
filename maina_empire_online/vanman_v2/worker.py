@@ -129,10 +129,12 @@ def run_once(engine):
  with engine.begin() as c:
   job=c.execute(text("""
    select j.id::text job_id,j.order_id::text order_id,j.attempts,
-          p.name product_name,p.slug product_slug,o.requirements
+          p.name product_name,p.slug product_slug,o.requirements,o.workspace_id,
+          o.order_number,u.email customer_email
    from public.v2_delivery_jobs j
    join public.v2_service_orders o on o.id=j.order_id
    join public.v2_products p on p.id=o.product_id
+   left join auth.users u on u.id=o.customer_user_id
    where o.status='queued' and j.available_at<=now()
      and (j.status='queued' or (j.status='processing' and j.locked_at < now() - interval '10 minutes'))
    order by j.created_at
@@ -148,6 +150,11 @@ def run_once(engine):
     {"out":json.dumps(output),"id":job["job_id"]})
    c.execute(text("update public.v2_service_orders set status='delivered',result=cast(:out as jsonb),updated_at=now() where id=cast(:id as uuid)"),
     {"out":json.dumps(output),"id":job["order_id"]})
+   from vanman_v2.notifications import enqueue_notice
+   enqueue_notice(c,job["workspace_id"],"service-delivered:"+job["order_id"],job["customer_email"],
+    "Your Vanman service is ready",
+    "Your service has been delivered",
+    "Your order "+job["order_number"]+" has been completed. Sign in to your Vanman workspace to view your deliverable.")
   log.info("Delivered order %s",job["order_id"])
  except Exception as exc:
   attempts=int(job["attempts"] or 0)+1
@@ -173,7 +180,9 @@ def main():
   while True:
    try:
     did=run_once(engine)
-    if not did:time.sleep(5)
+    from vanman_v2.notifications import send_one
+    did_email=send_one(engine)
+    if not did and not did_email:time.sleep(5)
    except Exception:
     log.exception("Worker cycle failed");time.sleep(10)
  finally:engine.dispose()
