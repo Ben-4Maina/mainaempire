@@ -609,12 +609,26 @@ def paystack_webhook():
     status="queued" if p["delivery_mode"]=="automatic" else "manual_review"
     c.execute(text("insert into public.v2_delivery_jobs(order_id,status) values(cast(:o as uuid),:s) on conflict(order_id) do nothing"),{"o":p["order_id"],"s":status})
     if status=="queued":c.execute(text("update public.v2_service_orders set status='queued' where id=cast(:o as uuid)"),{"o":p["order_id"]})
-   elif p["delivery_mode"]=="workspace" and p["billing_model"] in ("subscription","one_time"):
-    c.execute(text("""insert into public.v2_subscriptions(workspace_id,product_id,status,billing_cycle,starts_at,ends_at)
-     select workspace_id,product_id,'active',
-       case when :model='subscription' then 'monthly' else 'lifetime' end,
-       now(),case when :model='subscription' then now()+interval '1 month' else null end
-     from public.v2_service_orders where id=cast(:o as uuid)"""),{"o":p["order_id"],"model":p["billing_model"]})
+   elif p["delivery_mode"]=="workspace" and p["billing_model"] in ("monthly","annual","one_time"):
+    # Product billing_model uses the catalogue's actual values: monthly/annual/one_time.
+    # Grant or extend access only after this signed, amount-matched Paystack success.
+    cycle={"monthly":"monthly","annual":"annual","one_time":"lifetime"}[p["billing_model"]]
+    period_months={"monthly":1,"annual":12}.get(cycle,0)
+    existing=c.execute(text("""update public.v2_subscriptions
+     set status='active',billing_cycle=:cycle,starts_at=coalesce(starts_at,now()),
+      ends_at=case when billing_cycle='lifetime' or :cycle='lifetime' then null
+       else greatest(coalesce(ends_at,now()),now()) + (:months * interval '1 month') end,
+      updated_at=now()
+     where workspace_id=cast(:w as uuid) and product_id=cast(:p as uuid)
+       and status in ('active','past_due')
+     returning id"""),{"w":p["workspace_id"],"p":p["product_id"],"cycle":cycle,"months":period_months}).first()
+    if not existing:
+     c.execute(text("""insert into public.v2_subscriptions
+      (workspace_id,product_id,status,billing_cycle,starts_at,ends_at)
+      select workspace_id,product_id,'active',:cycle,now(),
+       case when :cycle='lifetime' then null else now()+(:months * interval '1 month') end
+      from public.v2_service_orders where id=cast(:o as uuid)"""),
+      {"o":p["order_id"],"cycle":cycle,"months":period_months})
   return jsonify(ok=True)
  except Exception:app.logger.exception("Paystack webhook failed");return jsonify(ok=False),500
 
