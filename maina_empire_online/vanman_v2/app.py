@@ -594,8 +594,9 @@ def paystack_webhook():
   ref=str(data.get("reference") or "")
   if not ref or data.get("currency")!="KES" or data.get("status")!="success":return jsonify(ok=False),400
   with engine().begin() as c:
-   p=c.execute(text("""select t.id::text,t.order_id::text,t.amount_kes,t.status payment_status,o.workspace_id,o.product_id,pr.delivery_mode,pr.billing_model
+   p=c.execute(text("""select t.id::text,t.order_id::text,t.amount_kes,t.status payment_status,o.workspace_id,o.product_id,o.order_number,pr.name product_name,pr.delivery_mode,pr.billing_model,u.email customer_email
    from public.v2_payment_transactions t join public.v2_service_orders o on o.id=t.order_id join public.v2_products pr on pr.id=o.product_id
+   join auth.users u on u.id=o.customer_user_id
    where t.provider_reference=:r for update"""),{"r":ref}).mappings().first()
    if not p:return jsonify(ok=True,ignored=True)
    if p["payment_status"]=="success":return jsonify(ok=True,duplicate=True)
@@ -605,6 +606,11 @@ def paystack_webhook():
     {"id":ref+":charge.success","p":json.dumps(event)})
    c.execute(text("update public.v2_payment_transactions set status='success',verified_at=now(),updated_at=now() where id=cast(:id as uuid) and status<>'success'"),{"id":p["id"]})
    c.execute(text("update public.v2_service_orders set status='paid',updated_at=now() where id=cast(:id as uuid) and status in ('awaiting_payment','paid')"),{"id":p["order_id"]})
+   from vanman_v2.notifications import enqueue_notice
+   enqueue_notice(c,p["workspace_id"],"payment-confirmed:"+ref,p["customer_email"],
+    "Payment confirmed for Vanman order "+p["order_number"],
+    "Payment confirmed",
+    "Your payment for "+p["product_name"]+" (order "+p["order_number"]+") has been confirmed. Sign in to your Vanman workspace to view the latest order status.")
    if p["delivery_mode"] in ("automatic","assisted","manual"):
     status="queued" if p["delivery_mode"]=="automatic" else "manual_review"
     c.execute(text("insert into public.v2_delivery_jobs(order_id,status) values(cast(:o as uuid),:s) on conflict(order_id) do nothing"),{"o":p["order_id"],"s":status})
