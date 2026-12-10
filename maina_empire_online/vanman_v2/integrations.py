@@ -170,6 +170,7 @@ def register(app, helpers):
             <p><a href="{{ url_for('admin') }}">Back to administrator console</a></p>""",
             status=status,
             database_live=database_live,
+            delivery_worker_enabled=delivery_worker_enabled,
         )
 
     @bp.post("/gemini")
