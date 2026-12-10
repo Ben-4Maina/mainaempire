@@ -262,28 +262,40 @@ def payment_attempt_active(status):
  return status in ("initiated","pending")
 
 def valid_signature(raw,headers):
+ # Paystack may send both signature formats during migration. Validate each
+ # independently: a configured but stale signing secret must not mask a valid
+ # legacy signature, and neither format is accepted without a constant-time
+ # HMAC comparison against the exact raw request bytes.
  modern=headers.get("Paystack-Signature","").strip()
  whsec=os.getenv("PAYSTACK_WEBHOOK_SECRET","").strip()
- # Prefer the timestamped signing-secret scheme whenever its secret is configured.
- # During migration, Paystack also sends the legacy signature while the API secret
- # remains active; if no webhook signing secret is configured yet, verify that header.
  if modern and whsec:
   t=None;signatures=[]
+  malformed=False
   for part in modern.split(","):
    k,sep,v=part.strip().partition("=")
    if not sep:continue
    if k=="t":
-    if t is not None or not v.isdigit():return False
+    if t is not None or not v.isdigit():
+     malformed=True
+     break
     t=int(v)
    elif k=="v1":
     kid,colon,sig=v.partition(":")
     if colon:signatures.append(sig)
-  if t is None or abs(int(time.time())-t)>300:return False
-  expected=hmac.new(whsec.encode(),str(t).encode()+b"."+raw,hashlib.sha512).hexdigest()
-  return any(re.fullmatch(r"[0-9a-f]{128}",s) and hmac.compare_digest(expected,s) for s in signatures)
- old=headers.get("X-Paystack-Signature","")
+  if not malformed and t is not None and abs(int(time.time())-t)<=300:
+   expected=hmac.new(whsec.encode(),str(t).encode()+b"."+raw,hashlib.sha512).hexdigest()
+   if any(re.fullmatch(r"[0-9a-f]{128}",s) and hmac.compare_digest(expected,s) for s in signatures):
+    return True
+
+ # Transitional/deprecated header: Paystack signs the raw body with the API
+ # secret key. Keep this strict fallback while the signing-secret header is
+ # being configured; never accept a missing or malformed signature.
+ old=headers.get("X-Paystack-Signature","").strip()
  secret=os.getenv("PAYSTACK_SECRET_KEY","").strip()
- return bool(old and secret and re.fullmatch(r"[0-9a-f]{128}",old) and hmac.compare_digest(hmac.new(secret.encode(),raw,hashlib.sha512).hexdigest(),old))
+ if not old or not secret or not re.fullmatch(r"[0-9a-f]{128}",old):
+  return False
+ expected_old=hmac.new(secret.encode(),raw,hashlib.sha512).hexdigest()
+ return hmac.compare_digest(expected_old,old)
 
 @app.after_request
 def headers(r):
