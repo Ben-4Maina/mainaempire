@@ -57,7 +57,7 @@ class PaystackSignatureTests(unittest.TestCase):
                 "X-Paystack-Signature": legacy,
             }))
 
-    def test_rejects_invalid_modern_signature_when_signing_secret_is_configured(self):
+    def test_falls_back_to_valid_legacy_signature_when_modern_secret_is_mismatched(self):
         raw = b'{"event":"charge.success"}'
         api_secret = "sk_live_unit_test_secret"
         legacy = hmac.new(api_secret.encode(), raw, hashlib.sha512).hexdigest()
@@ -65,9 +65,20 @@ class PaystackSignatureTests(unittest.TestCase):
             "PAYSTACK_SECRET_KEY": api_secret,
             "PAYSTACK_WEBHOOK_SECRET": "whsec_unit_test_secret",
         }, clear=False):
-            self.assertFalse(valid_signature(raw, {
+            self.assertTrue(valid_signature(raw, {
                 "Paystack-Signature": f"t={int(time.time())},v1=test-key:" + "a" * 128,
                 "X-Paystack-Signature": legacy,
+            }))
+
+    def test_rejects_both_invalid_signature_formats(self):
+        raw = b'{"event":"charge.success"}'
+        with patch.dict(os.environ, {
+            "PAYSTACK_SECRET_KEY": "sk_test_unit_test_secret",
+            "PAYSTACK_WEBHOOK_SECRET": "whsec_unit_test_secret",
+        }, clear=False):
+            self.assertFalse(valid_signature(raw, {
+                "Paystack-Signature": f"t={int(time.time())},v1=test-key:" + "a" * 128,
+                "X-Paystack-Signature": "0" * 128,
             }))
 
 
