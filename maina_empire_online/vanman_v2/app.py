@@ -596,7 +596,7 @@ def paystack_webhook():
   with engine().begin() as c:
    p=c.execute(text("""select t.id::text,t.order_id::text,t.amount_kes,t.status payment_status,o.workspace_id,o.product_id,o.order_number,pr.name product_name,pr.delivery_mode,pr.billing_model,u.email customer_email
    from public.v2_payment_transactions t join public.v2_service_orders o on o.id=t.order_id join public.v2_products pr on pr.id=o.product_id
-   join auth.users u on u.id=o.customer_user_id
+   left join auth.users u on u.id=o.customer_user_id
    where t.provider_reference=:r for update"""),{"r":ref}).mappings().first()
    if not p:return jsonify(ok=True,ignored=True)
    if p["payment_status"]=="success":return jsonify(ok=True,duplicate=True)
