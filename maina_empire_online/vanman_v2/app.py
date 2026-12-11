@@ -184,6 +184,10 @@ def workspace(user):
   if not r:raise RuntimeError("Workspace membership not found.")
   return dict(r)
 
+def workspace_can_write(workspace_context):
+ """Only owners, admins and members may change workspace business records."""
+ return bool(workspace_context and workspace_context.get("role") in ("owner", "admin", "member"))
+
 class PaystackAPIError(RuntimeError):
  def __init__(self,http_status,body):
   body=body if isinstance(body,dict) else {}
@@ -677,14 +681,20 @@ def validate_crm_contact(form):
 def crm():
  u=current_user();w=workspace(u)
  if request.method=="POST":
+  if not workspace_can_write(w):abort(403)
   try:data=validate_crm_contact(request.form)
   except ValueError as exc:
    flash(str(exc),"error")
   else:
-   with user_db(u) as c:c.execute(text("""insert into public.v2_crm_contacts
-    (workspace_id,owner_id,name,email,phone,company,status,notes)
-    values(cast(:w as uuid),cast(:u as uuid),:name,:email,:phone,:company,:status,:notes)"""),
-    {"w":w["id"],"u":u["id"],**data})
+   with user_db(u) as c:
+    contact_id=c.execute(text("""insert into public.v2_crm_contacts
+     (workspace_id,owner_id,name,email,phone,company,status,notes)
+     values(cast(:w as uuid),cast(:u as uuid),:name,:email,:phone,:company,:status,:notes)
+     returning id::text"""), {"w":w["id"],"u":u["id"],**data}).scalar_one()
+    c.execute(text("""insert into public.v2_audit_events
+     (workspace_id,actor_id,action,entity_type,entity_id,metadata)
+     values(cast(:w as uuid),cast(:u as uuid),'crm.contact.created','crm_contact',:id,'{}'::jsonb)"""),
+     {"w":w["id"],"u":u["id"],"id":contact_id})
    flash("Contact saved to your workspace.","success")
   return redirect(url_for("crm"))
  query=(request.args.get("q") or "").strip()[:100]
@@ -724,6 +734,7 @@ def crm_contact_edit(contact_id):
  except (ValueError,TypeError):abort(404)
  u=current_user();w=workspace(u)
  if request.method=="POST":
+  if not workspace_can_write(w):abort(403)
   try:data=validate_crm_contact(request.form)
   except ValueError as exc:
    flash(str(exc),"error")
@@ -738,6 +749,11 @@ def crm_contact_edit(contact_id):
     company=:company,status=:status,notes=:notes,updated_at=now()
     where id=cast(:id as uuid) and workspace_id=cast(:w as uuid) returning id"""),
     {"id":contact_id,"w":w["id"],**data}).first()
+   if changed:
+    c.execute(text("""insert into public.v2_audit_events
+     (workspace_id,actor_id,action,entity_type,entity_id,metadata)
+     values(cast(:w as uuid),cast(:u as uuid),'crm.contact.updated','crm_contact',:id,'{}'::jsonb)"""),
+     {"w":w["id"],"u":u["id"],"id":contact_id})
   if not changed:abort(404)
   flash("Contact updated.","success")
   return redirect(url_for("crm"))
@@ -770,6 +786,7 @@ def crm_contact_task(contact_id):
  except (ValueError,TypeError):abort(404)
  from vanman_v2.autobiz import parse_local_datetime
  u=current_user();w=workspace(u)
+ if not workspace_can_write(w):abort(403)
  title=(request.form.get("title") or "").strip()
  description=(request.form.get("description") or "").strip()
  priority=(request.form.get("priority") or "normal").strip().lower()
@@ -800,6 +817,7 @@ def crm_contact_appointment(contact_id):
  from datetime import datetime,timezone
  from vanman_v2.autobiz import parse_local_datetime
  u=current_user();w=workspace(u)
+ if not workspace_can_write(w):abort(403)
  title=(request.form.get("title") or "").strip()
  description=(request.form.get("description") or "").strip()
  try:
@@ -835,10 +853,16 @@ def crm_deal_stage(deal_id):
   flash("Choose a valid deal stage.","error")
   return redirect(url_for("crm_deals"))
  u=current_user();w=workspace(u)
+ if not workspace_can_write(w):abort(403)
  with user_db(u) as c:
   changed=c.execute(text("""update public.v2_crm_deals set stage=:stage,updated_at=now()
    where id=cast(:id as uuid) and workspace_id=cast(:w as uuid) returning id"""),
    {"stage":stage,"id":deal_id,"w":w["id"]}).first()
+  if changed:
+   c.execute(text("""insert into public.v2_audit_events
+    (workspace_id,actor_id,action,entity_type,entity_id,metadata)
+    values(cast(:w as uuid),cast(:u as uuid),'crm.deal.stage_updated','crm_deal',:id,cast(:meta as jsonb))"""),
+    {"w":w["id"],"u":u["id"],"id":deal_id,"meta":json.dumps({"stage":stage})})
  if not changed:abort(404)
  flash("Deal stage updated.","success")
  return redirect(url_for("crm_deals"))
@@ -1030,6 +1054,7 @@ def public_products():
 def crm_deals():
  u=current_user();w=workspace(u)
  if request.method=="POST":
+  if not workspace_can_write(w):abort(403)
   title=request.form.get("title","").strip();stage=request.form.get("stage","new")
   try:value=Decimal(request.form.get("value_kes","0"))
   except Exception:value=Decimal("-1")
@@ -1043,9 +1068,13 @@ def crm_deals():
      except (ValueError,TypeError):abort(400)
      valid=conn.execute(text("select 1 from public.v2_crm_contacts where id=cast(:id as uuid) and workspace_id=cast(:w as uuid)"),{"id":contact,"w":w["id"]}).first()
      if not valid:abort(400)
-    conn.execute(text("""insert into public.v2_crm_deals(workspace_id,contact_id,title,value_kes,stage)
-      values(cast(:w as uuid),cast(:contact as uuid),:title,:value,:stage)"""),
-      {"w":w["id"],"contact":contact,"title":title,"value":value,"stage":stage})
+    deal_id=conn.execute(text("""insert into public.v2_crm_deals(workspace_id,contact_id,title,value_kes,stage)
+      values(cast(:w as uuid),cast(:contact as uuid),:title,:value,:stage) returning id::text"""),
+      {"w":w["id"],"contact":contact,"title":title,"value":value,"stage":stage}).scalar_one()
+    conn.execute(text("""insert into public.v2_audit_events
+      (workspace_id,actor_id,action,entity_type,entity_id,metadata)
+      values(cast(:w as uuid),cast(:u as uuid),'crm.deal.created','crm_deal',:id,'{}'::jsonb)"""),
+      {"w":w["id"],"u":u["id"],"id":deal_id})
    flash("Deal added to your pipeline.","success")
   return redirect(url_for("crm_deals"))
  with user_db(u) as conn:
