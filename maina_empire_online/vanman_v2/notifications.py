@@ -79,7 +79,12 @@ def check_connection():
         account = data.get("email") or data.get("companyName") or "Brevo account"
         return {"ok": True, "message": "Brevo API authentication succeeded for " + str(account)[:120] + "."}
     except urllib.error.HTTPError as exc:
-        return {"ok": False, "message": _brevo_http_detail(exc, api_key)}
+        detail = _brevo_http_detail(exc, api_key)
+        # A valid key can be rejected by Brevo's IP security when Render's
+        # outbound address has not been authorized. Give admins safe next steps.
+        if exc.code in (401, 403) and ("unrecognised IP" in detail.lower() or "unrecognized IP" in detail.lower()):
+            detail += ". Check Render Connect → Outbound for this service's Frankfurt ranges, then authorize the appropriate address/range in Brevo Settings → Security → Authorized IPs. Render ranges may be shared; do not disable IP protection or authorize 0.0.0.0/0."
+        return {"ok": False, "message": detail[:700]}
     except Exception as exc:
         return {"ok": False, "message": "Brevo connection check failed (" + type(exc).__name__ + ")."}
 
