@@ -46,6 +46,62 @@ WORKFLOW_FIELDS = {
             {"name": "tracking_note", "label": "Update / exception note", "type": "text"},
         ],
     },
+    "learninghub": {
+        "course": [
+            {"name": "course_title", "label": "Course title", "type": "text", "required": True},
+            {"name": "course_subject", "label": "Subject / category", "type": "text", "required": True},
+            {"name": "course_level", "label": "Learning level", "type": "select", "options": ["beginner", "intermediate", "advanced", "all_levels"], "required": True},
+            {"name": "course_language", "label": "Language", "type": "text"},
+            {"name": "course_price_kes", "label": "Course price (KSh)", "type": "number", "required": True},
+            {"name": "course_tutor_reference", "label": "Tutor reference", "type": "text", "required": True},
+            {"name": "course_outline", "label": "Course outline / learning outcomes", "type": "text", "required": True},
+        ],
+        "lesson": [
+            {"name": "lesson_course_reference", "label": "Course reference", "type": "text", "required": True},
+            {"name": "lesson_title", "label": "Lesson title", "type": "text", "required": True},
+            {"name": "lesson_sequence", "label": "Lesson number", "type": "number", "required": True},
+            {"name": "lesson_content_reference", "label": "Content / resource reference", "type": "text", "required": True},
+            {"name": "lesson_duration_minutes", "label": "Duration (minutes)", "type": "number"},
+        ],
+        "tutoring_session": [
+            {"name": "tutoring_course_reference", "label": "Course / subject reference", "type": "text", "required": True},
+            {"name": "tutoring_tutor_reference", "label": "Tutor reference", "type": "text", "required": True},
+            {"name": "tutoring_datetime", "label": "Requested session date and time", "type": "datetime-local", "required": True},
+            {"name": "tutoring_duration_minutes", "label": "Session duration (minutes)", "type": "number", "required": True},
+            {"name": "tutoring_learner_reference", "label": "Learner reference (use a non-identifying ID)", "type": "text", "required": True},
+            {"name": "tutoring_guardian_consent", "label": "Guardian consent recorded where learner is a minor", "type": "checkbox"},
+        ],
+    },
+    "tradeconnect": {
+        "sourcing_request": [
+            {"name": "sourcing_product_description", "label": "Product / service description", "type": "text", "required": True},
+            {"name": "sourcing_origin_country", "label": "Preferred origin country", "type": "text"},
+            {"name": "sourcing_destination_country", "label": "Destination country", "type": "text", "required": True},
+            {"name": "sourcing_quantity", "label": "Required quantity", "type": "number", "required": True},
+            {"name": "sourcing_unit", "label": "Quantity unit", "type": "select", "options": ["pieces", "kg", "tonnes", "litres", "pallets", "containers", "services", "other"], "required": True},
+            {"name": "sourcing_budget_kes", "label": "Indicative budget (KSh)", "type": "number"},
+            {"name": "sourcing_incoterm", "label": "Preferred trade term", "type": "select", "options": ["EXW", "FCA", "FOB", "CFR", "CIF", "DAP", "DPU", "DDP", "not_decided"]},
+            {"name": "sourcing_target_date", "label": "Target delivery date", "type": "date"},
+        ],
+        "supplier": [
+            {"name": "supplier_legal_name", "label": "Supplier legal / trading name", "type": "text", "required": True},
+            {"name": "supplier_country", "label": "Country of registration / operation", "type": "text", "required": True},
+            {"name": "supplier_product_categories", "label": "Products / services supplied", "type": "text", "required": True},
+            {"name": "supplier_registration_reference", "label": "Business registration reference", "type": "text", "required": True},
+            {"name": "supplier_contact_reference", "label": "Business contact reference", "type": "text", "required": True},
+            {"name": "supplier_due_diligence_status", "label": "Due diligence status", "type": "select", "options": ["pending"], "required": True},
+            {"name": "supplier_documents_reference", "label": "Documents received reference", "type": "text"},
+        ],
+        "buyer_lead": [
+            {"name": "buyer_company_name", "label": "Buyer company / organisation", "type": "text", "required": True},
+            {"name": "buyer_country", "label": "Buyer country", "type": "text", "required": True},
+            {"name": "buyer_product_interest", "label": "Product / service required", "type": "text", "required": True},
+            {"name": "buyer_quantity", "label": "Indicative quantity", "type": "number"},
+            {"name": "buyer_destination", "label": "Delivery destination", "type": "text", "required": True},
+            {"name": "buyer_contact_reference", "label": "Business contact reference", "type": "text", "required": True},
+            {"name": "buyer_contact_consent", "label": "Consent to receive sourcing follow-up", "type": "checkbox", "required": True},
+        ],
+    },
     "propertyconnect": {
         "property_listing": [
             {"name": "property_listing_location", "label": "Listing location", "type": "text", "required": True},
@@ -186,6 +242,29 @@ def validate_product_workflow(product_key, record_type, form):
         except (InvalidOperation, ValueError):
             raise ValueError("Order quantity must be greater than zero.")
         result["order_quantity"] = str(quantity)
+    if product_key == "learninghub":
+        if record_type == "course":
+            if Decimal(result.get("course_price_kes", "0")) <= 0:
+                raise ValueError("The course price must be greater than zero.")
+        if record_type == "lesson":
+            for key, label in (("lesson_sequence", "Lesson number"), ("lesson_duration_minutes", "Lesson duration")):
+                if key in result:
+                    number = Decimal(result[key])
+                    if number <= 0 or number != number.to_integral_value():
+                        raise ValueError(label + " must be a positive whole number.")
+        if record_type == "tutoring_session":
+            duration = Decimal(result.get("tutoring_duration_minutes", "0"))
+            if duration <= 0 or duration != duration.to_integral_value():
+                raise ValueError("Tutoring session duration must be a positive whole number of minutes.")
+    if product_key == "tradeconnect":
+        if record_type == "sourcing_request":
+            quantity = Decimal(result.get("sourcing_quantity", "0"))
+            if quantity <= 0:
+                raise ValueError("Sourcing quantity must be greater than zero.")
+            if "sourcing_budget_kes" in result and Decimal(result["sourcing_budget_kes"]) <= 0:
+                raise ValueError("The sourcing budget must be greater than zero when supplied.")
+        if record_type == "buyer_lead" and not result.get("buyer_contact_consent"):
+            raise ValueError("Consent to receive sourcing follow-up is required.")
     if product_key == "propertyconnect" and record_type == "property_listing":
         if Decimal(result.get("property_listing_price_kes", "0")) <= 0:
             raise ValueError("The asking price or rent must be greater than zero.")
