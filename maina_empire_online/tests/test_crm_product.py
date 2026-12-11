@@ -1,64 +1,76 @@
 """Tests for the Vanman CRM first commercial workflow slice."""
+import unittest
+
 from vanman_v2.app import app, validate_crm_contact, CRM_CONTACT_STATUSES
 from vanman_v2.features import product_gate_for_path
 
 
-def test_crm_contact_validation_normalizes_and_accepts_valid_data():
-    result = validate_crm_contact({
-        "name": "  Amina Wanjiku  ",
-        "email": " AMINA@example.com ",
-        "phone": "0712345678",
-        "company": "Example Limited",
-        "status": "qualified",
-        "notes": "Follow up next Tuesday",
-    })
-    assert result == {
-        "name": "Amina Wanjiku",
-        "email": "amina@example.com",
-        "phone": "0712345678",
-        "company": "Example Limited",
-        "status": "qualified",
-        "notes": "Follow up next Tuesday",
-    }
+class VanmanCRMProductTests(unittest.TestCase):
+    def test_contact_validation_normalizes_valid_data(self):
+        result = validate_crm_contact({
+            "name": "  Amina Wanjiku  ",
+            "email": " AMINA@example.com ",
+            "phone": "0712345678",
+            "company": "Example Limited",
+            "status": "qualified",
+            "notes": "Follow up next Tuesday",
+        })
+        self.assertEqual(result, {
+            "name": "Amina Wanjiku",
+            "email": "amina@example.com",
+            "phone": "0712345678",
+            "company": "Example Limited",
+            "status": "qualified",
+            "notes": "Follow up next Tuesday",
+        })
+
+    def test_contact_validation_rejects_invalid_email_and_stage(self):
+        with self.assertRaisesRegex(ValueError, "email"):
+            validate_crm_contact({
+                "name": "Valid Name",
+                "email": "not-an-email",
+                "status": "lead",
+            })
+        with self.assertRaisesRegex(ValueError, "status"):
+            validate_crm_contact({
+                "name": "Valid Name",
+                "email": "",
+                "status": "administrator",
+            })
+
+    def test_contact_validation_rejects_oversized_fields(self):
+        with self.assertRaisesRegex(ValueError, "lengths"):
+            validate_crm_contact({
+                "name": "Valid Name",
+                "notes": "x" * 3001,
+                "status": "lead",
+            })
+
+    def test_contact_statuses_are_explicit(self):
+        self.assertEqual(
+            CRM_CONTACT_STATUSES,
+            ("lead", "qualified", "customer", "inactive"),
+        )
+
+    def test_all_nested_crm_routes_keep_subscription_gate(self):
+        self.assertEqual(product_gate_for_path("/app/crm"), "crm")
+        self.assertEqual(product_gate_for_path("/app/crm/deals"), "crm")
+        self.assertEqual(product_gate_for_path("/app/crm/contacts/123"), "crm")
+        self.assertEqual(product_gate_for_path("/app/crm/contacts/123/notes"), "crm")
+        self.assertIsNone(product_gate_for_path("/app/crmish"))
+
+    def test_crm_management_routes_are_registered_and_login_protected(self):
+        rules = {rule.rule for rule in app.url_map.iter_rules()}
+        self.assertIn("/app/crm", rules)
+        self.assertIn("/app/crm/deals", rules)
+        self.assertIn("/app/crm/contacts/<contact_id>", rules)
+        self.assertIn("/app/crm/deals/<deal_id>/stage", rules)
+        with app.test_client() as client:
+            response = client.get(
+                "/app/crm/contacts/00000000-0000-0000-0000-000000000001"
+            )
+        self.assertIn(response.status_code, (302, 401))
 
 
-def test_crm_contact_validation_rejects_invalid_email_and_stage():
-    base = {"name": "Valid Name", "email": "not-an-email", "status": "lead"}
-    try:
-        validate_crm_contact(base)
-    except ValueError as exc:
-        assert "email" in str(exc).lower()
-    else:
-        raise AssertionError("Invalid email should be rejected")
-
-    base["email"] = ""
-    base["status"] = "administrator"
-    try:
-        validate_crm_contact(base)
-    except ValueError as exc:
-        assert "status" in str(exc).lower()
-    else:
-        raise AssertionError("Invalid stage should be rejected")
-
-
-def test_crm_contact_statuses_are_explicit():
-    assert CRM_CONTACT_STATUSES == ("lead", "qualified", "customer", "inactive")
-
-
-def test_all_nested_crm_routes_keep_subscription_gate():
-    assert product_gate_for_path("/app/crm") == "crm"
-    assert product_gate_for_path("/app/crm/deals") == "crm"
-    assert product_gate_for_path("/app/crm/contacts/123") == "crm"
-    assert product_gate_for_path("/app/crm/contacts/123/notes") == "crm"
-    assert product_gate_for_path("/app/crmish") is None
-
-
-def test_crm_management_routes_are_registered_and_login_protected():
-    rules = {rule.rule for rule in app.url_map.iter_rules()}
-    assert "/app/crm" in rules
-    assert "/app/crm/deals" in rules
-    assert "/app/crm/contacts/<contact_id>" in rules
-    assert "/app/crm/deals/<deal_id>/stage" in rules
-    with app.test_client() as client:
-        response = client.get("/app/crm/contacts/00000000-0000-0000-0000-000000000001")
-    assert response.status_code in (302, 401)
+if __name__ == "__main__":
+    unittest.main()
