@@ -57,6 +57,8 @@ class VanmanCRMProductTests(unittest.TestCase):
         self.assertEqual(product_gate_for_path("/app/crm/deals"), "crm")
         self.assertEqual(product_gate_for_path("/app/crm/contacts/123"), "crm")
         self.assertEqual(product_gate_for_path("/app/crm/contacts/123/notes"), "crm")
+        self.assertEqual(product_gate_for_path("/app/crm/contacts/123/tasks"), "crm")
+        self.assertEqual(product_gate_for_path("/app/crm/contacts/123/appointments"), "crm")
         self.assertIsNone(product_gate_for_path("/app/crmish"))
 
     def test_crm_management_routes_are_registered_and_login_protected(self):
@@ -64,12 +66,19 @@ class VanmanCRMProductTests(unittest.TestCase):
         self.assertIn("/app/crm", rules)
         self.assertIn("/app/crm/deals", rules)
         self.assertIn("/app/crm/contacts/<contact_id>", rules)
+        self.assertIn("/app/crm/contacts/<contact_id>/tasks", rules)
+        self.assertIn("/app/crm/contacts/<contact_id>/appointments", rules)
         self.assertIn("/app/crm/deals/<deal_id>/stage", rules)
         with app.test_client() as client:
             response = client.get(
                 "/app/crm/contacts/00000000-0000-0000-0000-000000000001"
             )
         self.assertIn(response.status_code, (302, 401))
+        with app.test_client() as client:
+            task_response = client.post("/app/crm/contacts/00000000-0000-0000-0000-000000000001/tasks")
+            appointment_response = client.post("/app/crm/contacts/00000000-0000-0000-0000-000000000001/appointments")
+        self.assertIn(task_response.status_code, (302, 401))
+        self.assertIn(appointment_response.status_code, (302, 401))
 
 
 if __name__ == "__main__":
