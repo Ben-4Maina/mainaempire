@@ -165,29 +165,28 @@ class CoreProductRouteTests(unittest.TestCase):
         self.assertEqual(self.connection.calls, [])
 
     def test_product_viewer_cannot_create_records(self):
-        with self.suite_app.test_client() as client:
-            # Register a second, isolated route app with viewer membership so
-            # the suite's closure-bound workspace helper returns read-only role.
-            viewer_app = Flask("vanman-suite-viewer-tests")
-            viewer_app.config.update(TESTING=True, SECRET_KEY="test-only", WTF_CSRF_ENABLED=False)
-            def suite_require_login(fn):
-                @wraps(fn)
-                def wrapped(*args, **kwargs):
-                    return fn(*args, **kwargs)
-                return wrapped
-            from vanman_v2.suite import register as register_viewer_suite
-            register_viewer_suite(viewer_app, {
-                "current_user": lambda: TEST_USER,
-                "require_login": suite_require_login,
-                "engine": lambda: None,
-                "workspace": lambda _user: {**TEST_WORKSPACE, "role": "viewer"},
-                "user_db": lambda _user: self._unused_context(),
-                "page": lambda _title, body, **_ctx: Response(body, mimetype="text/html"),
+        # Register a second, isolated route app with viewer membership so
+        # the suite's closure-bound workspace helper returns read-only role.
+        viewer_app = Flask("vanman-suite-viewer-tests")
+        viewer_app.config.update(TESTING=True, SECRET_KEY="test-only", WTF_CSRF_ENABLED=False)
+        def suite_require_login(fn):
+            @wraps(fn)
+            def wrapped(*args, **kwargs):
+                return fn(*args, **kwargs)
+            return wrapped
+        from vanman_v2.suite import register as register_viewer_suite
+        register_viewer_suite(viewer_app, {
+            "current_user": lambda: TEST_USER,
+            "require_login": suite_require_login,
+            "engine": lambda: None,
+            "workspace": lambda _user: {**TEST_WORKSPACE, "role": "viewer"},
+            "user_db": lambda _user: self._unused_context(),
+            "page": lambda _title, body, **_ctx: Response(body, mimetype="text/html"),
+        })
+        with viewer_app.test_client() as client:
+            response = client.post("/app/suite/workflowgenius/records", data={
+                "record_type": "workflow", "title": "Blocked",
             })
-            with viewer_app.test_client() as client:
-                response = client.post("/app/suite/workflowgenius/records", data={
-                    "record_type": "workflow", "title": "Blocked",
-                })
         self.assertEqual(response.status_code, 403)
         self.assertEqual(self.connection.calls, [])
 

@@ -289,6 +289,9 @@ PRODUCTS = {
 }
 
 def register(app, helpers):
+    # Build a fresh blueprint per app so isolated test apps and app factories
+    # can register the suite without mutating an already-registered blueprint.
+    bp = Blueprint("vanman_suite", __name__)
     current_user = helpers["current_user"]
     require_login = helpers["require_login"]
     engine = helpers["engine"]
