@@ -31,7 +31,7 @@ WORKFLOW_FIELDS = {
             {"name": "operator_contact", "label": "Operator contact", "type": "text", "required": True},
             {"name": "operator_service_area", "label": "Service area", "type": "text", "required": True},
             {"name": "operator_vehicle_type", "label": "Vehicle / service type", "type": "text"},
-            {"name": "operator_verification", "label": "Verification status", "type": "select", "options": ["pending", "verified", "rejected"]},
+            {"name": "operator_verification", "label": "Verification status", "type": "select", "options": ["pending"]},
         ],
         "dispatch": [
             {"name": "dispatch_request_reference", "label": "Delivery request reference", "type": "text", "required": True},
@@ -79,7 +79,7 @@ WORKFLOW_FIELDS = {
             {"name": "installation_partner", "label": "Installer company / partner", "type": "text", "required": True},
             {"name": "installation_system_kw", "label": "System size (kW)", "type": "number"},
             {"name": "installation_date", "label": "Installation date", "type": "date"},
-            {"name": "installation_verification", "label": "Completion verification", "type": "select", "options": ["pending", "partner_confirmed", "customer_confirmed", "disputed"]},
+            {"name": "installation_verification", "label": "Completion verification", "type": "select", "options": ["pending"]},
         ],
     },
 }
