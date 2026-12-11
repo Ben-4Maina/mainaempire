@@ -117,6 +117,14 @@ def workflow_form_fields(product_key):
     return fields
 
 
+def workflow_form_groups(product_key):
+    """Return fields grouped by record type for a clearer product-specific form."""
+    return [
+        {"record_type": record_type, "fields": fields}
+        for record_type, fields in WORKFLOW_FIELDS.get(product_key, {}).items()
+    ]
+
+
 def validate_product_workflow(product_key, record_type, form):
     """Validate and normalize only fields relevant to this product record type."""
     definitions = WORKFLOW_FIELDS.get(product_key, {}).get(record_type, [])

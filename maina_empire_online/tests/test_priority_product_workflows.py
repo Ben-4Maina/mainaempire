@@ -1,7 +1,7 @@
 """Validation tests for structured workflows in Vanman's priority products."""
 import unittest
 
-from vanman_v2.product_workflows import validate_product_workflow, workflow_form_fields
+from vanman_v2.product_workflows import validate_product_workflow, workflow_form_fields, workflow_form_groups
 from vanman_v2.app import app
 from vanman_v2.suite import inventory_balances, validate_inventory_fields
 
@@ -124,6 +124,13 @@ class PriorityProductWorkflowTests(unittest.TestCase):
             names = [field["name"] for field in workflow_form_fields(product)]
             self.assertEqual(len(names), len(set(names)))
             self.assertTrue(names)
+
+    def test_workflow_form_groups_preserve_record_type_context(self):
+        for product in ("commercepilot", "deliveryflow", "propertyconnect", "solarconnect"):
+            groups = workflow_form_groups(product)
+            self.assertTrue(groups)
+            self.assertEqual(len({group["record_type"] for group in groups}), len(groups))
+            self.assertTrue(all(group["fields"] for group in groups))
 
     def test_priority_product_workspaces_and_status_route_are_registered(self):
         rules = {rule.rule for rule in app.url_map.iter_rules()}
