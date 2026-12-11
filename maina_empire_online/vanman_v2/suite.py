@@ -78,6 +78,52 @@ PRODUCTS = {
         "fields": ["Class / learner reference", "Attendance or fee details"],
         "note": "Children's data is highly sensitive. Use minimal identifiers and role restrictions; do not enter unnecessary child or guardian information."
     },
+
+    "deliveryflow": {
+        "name": "DeliveryFlow", "category": "Logistics marketplace",
+        "summary": "Manage delivery requests, independent operator records and dispatch hand-offs.",
+        "types": ["delivery_request", "operator", "dispatch"],
+        "labels": {"delivery_request": "Delivery request", "operator": "Operator profile", "dispatch": "Dispatch record"},
+        "fields": ["Pickup / drop-off or operator reference", "Cargo, timing, service and hand-off notes"],
+        "pricing": "KSh 100–300 booking fee + 8% of completed delivery value",
+        "note": "Marketplace coordination only. Transport is provided by independently verified operators; Vanman does not claim to own vehicles or operate a licensed carrier service."
+    },
+    "learninghub": {
+        "name": "LearningHub", "category": "Education technology",
+        "summary": "Organise online courses, learning modules and tutoring sessions.",
+        "types": ["course", "lesson", "tutoring_session"],
+        "labels": {"course": "Course", "lesson": "Lesson / module", "tutoring_session": "Tutoring session"},
+        "fields": ["Course / learner reference", "Learning objectives, syllabus or session notes"],
+        "pricing": "Courses KSh 1,500–15,000 · tutoring KSh 500–1,500/session · 15% platform commission",
+        "note": "Course and tutor listings require review. Protect learner data, use age-appropriate safeguards and do not imply accreditation or school status without approval."
+    },
+    "tradeconnect": {
+        "name": "TradeConnect", "category": "International trade sourcing",
+        "summary": "Track buyer enquiries, supplier records and sourcing requests.",
+        "types": ["sourcing_request", "supplier", "buyer_lead"],
+        "labels": {"sourcing_request": "Sourcing request", "supplier": "Supplier record", "buyer_lead": "Buyer lead"},
+        "fields": ["Product / supplier / buyer reference", "Specifications, origin, quantity and due diligence notes"],
+        "pricing": "KSh 5,000 sourcing consultation · 5% of completed order value",
+        "note": "Introductions and sourcing coordination only until appropriate trade, customs and product approvals are in place. Verify counterparties and agree commissions in writing; no escrow or custody of trade funds."
+    },
+    "propertyconnect": {
+        "name": "PropertyConnect", "category": "Property lead generation",
+        "summary": "Organise property enquiries, viewing requests and referral records for verified property firms.",
+        "types": ["property_lead", "viewing", "referral"],
+        "labels": {"property_lead": "Property lead", "viewing": "Viewing request", "referral": "Referral record"},
+        "fields": ["Property / buyer / tenant reference", "Budget, location, requirements and consent notes"],
+        "pricing": "KSh 2,500 per qualified lead · proposed 1% success referral fee where lawful and agreed",
+        "note": "Lead-generation and referral workflow only. Listings and partners must be verified; regulated agency activity and success fees require appropriate licensing and written agreements."
+    },
+    "solarconnect": {
+        "name": "SolarConnect", "category": "Renewable energy referrals",
+        "summary": "Capture solar enquiries, assessment requests and qualified installer referrals.",
+        "types": ["solar_lead", "assessment", "installer_partner"],
+        "labels": {"solar_lead": "Solar customer lead", "assessment": "Site assessment", "installer_partner": "Installer partner"},
+        "fields": ["Customer / site reference", "Energy needs, location, consent and assessment notes"],
+        "pricing": "KSh 1,500 per qualified lead · proposed 3% completed-installation referral fee",
+        "note": "Vanman refers enquiries to independently qualified installers. Technical assessments, quotations and installations remain the responsibility of appropriately licensed partners."
+    },
     "workflowgenius": {
         "name": "WorkflowGenius AI", "category": "Workflow automation",
         "summary": "Document workflow templates, runs and review steps.",
@@ -106,6 +152,11 @@ def register(app, helpers):
         "marketflow": "Contact for pricing · final price pending approval",
         "eduflow": "Contact for pricing · final price pending approval",
         "workflowgenius": "Contact for pricing · final price pending approval",
+        "deliveryflow": PRODUCTS["deliveryflow"]["pricing"],
+        "learninghub": PRODUCTS["learninghub"]["pricing"],
+        "tradeconnect": PRODUCTS["tradeconnect"]["pricing"],
+        "propertyconnect": PRODUCTS["propertyconnect"]["pricing"],
+        "solarconnect": PRODUCTS["solarconnect"]["pricing"],
     }
     PRODUCT_SLUGS = {key + "-ai": key for key in PRODUCTS}
 
@@ -125,7 +176,7 @@ def register(app, helpers):
     def hub():
         return page("Vanman SaaS Suite", """<div class=heading><div><div class=eyebrow>VANMAN · PRODUCT PORTFOLIO</div><h1>All ten SaaS products</h1><p class=muted>Shared workspace, sign-in and security foundation. Each product is an early MVP.</p></div></div><div class=cards>
         <a class=card href="{{ url_for('vanman_autobiz.index') }}"><div class=eyebrow>01 · SME OPERATIONS</div><h3>AutoBiz AI</h3><p>Customers, appointments and follow-ups.</p><strong>Open product →</strong></a>
-        {% for slug,p in products.items() %}<a class=card href="{{ url_for('vanman_suite.product',slug=slug) }}"><div class=eyebrow>{{ loop.index+1 }} · {{ p.category }}</div><h3>{{ p.name }}</h3><p>{{ p.summary }}</p><div class=price>Contact for pricing</div><strong>Open your {{ p.name }} homepage →</strong></a>{% endfor %}
+        {% for slug,p in products.items() %}<a class=card href="{{ url_for('vanman_suite.product',slug=slug) }}"><div class=eyebrow>{{ loop.index+1 }} · {{ p.category }}</div><h3>{{ p.name }}</h3><p>{{ p.summary }}</p><div class=price>{{ p.pricing or "Contact for pricing" }}</div><strong>Open your {{ p.name }} homepage →</strong></a>{% endfor %}
         </div><section class=panel><strong>Release status:</strong> MVP foundations, not a claim of full production readiness. External publishing, AI customer communication, financial reconciliation and other high-risk integrations remain gated until separately tested.</section>""", products=PRODUCTS)
 
     @bp.get("/app/suite/<slug>")
@@ -146,7 +197,7 @@ def register(app, helpers):
             """), {"w": w["id"], "product": slug}).mappings()]
         for row in rows:
             row["metadata"] = row["metadata"] or {}
-        return page(p["name"], """<div class=heading><div><div class=eyebrow>{{ p.category }} · YOUR PRODUCT HOMEPAGE</div><h1>{{ p.name }}</h1><p class=muted>{{ p.summary }}</p></div><a class='button secondary' href="{{ url_for('vanman_suite.hub') }}">All products</a></div><section class=panel><h2>Pricing</h2><div class=price>Contact for pricing</div><p class=brief>Final price and plan limits are pending approval. No checkout price is active.</p></section>
+        return page(p["name"], """<div class=heading><div><div class=eyebrow>{{ p.category }} · YOUR PRODUCT HOMEPAGE</div><h1>{{ p.name }}</h1><p class=muted>{{ p.summary }}</p></div><a class='button secondary' href="{{ url_for('vanman_suite.hub') }}">All products</a></div><section class=panel><h2>Pricing</h2><div class=price>{{ pricing }}</div><p class=brief>Indicative launch pricing only. Final scope, partner terms and any applicable taxes are confirmed before payment.</p></section>
         <div class=split><section class=panel><h2>Create a record</h2><form method=post action="{{ url_for('vanman_suite.create_record',slug=slug) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}">
         <label class=field>Record type<select name=record_type>{% for t in p.types %}<option value="{{ t }}">{{ p.labels[t] }}</option>{% endfor %}</select></label>
         <label class=field>Title / reference<input name=title required minlength=2 maxlength=180></label>
@@ -157,7 +208,7 @@ def register(app, helpers):
         <button class=button>Save record</button></form></section>
         <section class=panel><h2>Workspace records · {{ rows|length }}</h2>{% for r in rows %}<div class=row><div><strong>{{ r.title }}</strong><small>{{ p.labels[r.record_type] }} · {{ r.created_at.strftime('%d %b %Y') }}{% if r.amount_kes is not none %} · KSh {{ '{:,.2f}'.format(r.amount_kes) }}{% endif %}</small><small>{{ r.metadata.get('field_one','') }}{% if r.details %} · {{ r.details }}{% endif %}</small></div><span class=status>{{ r.status }}</span></div>{% else %}<p class=muted>No records yet. Add your first record using the form.</p>{% endfor %}</section></div>
         {% if slug == 'supportbot' %}<section class=panel><h2>Ask SupportBot</h2><p class=muted>Answers are grounded only in knowledge articles saved in this workspace. If the knowledge base does not contain the answer, SupportBot will say so rather than inventing a policy.</p><form method=post action="{{ url_for('vanman_suite.ask_supportbot') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Your question<textarea name=question rows=3 maxlength=1000 required placeholder="Ask about an approved product, policy or support procedure"></textarea></label><button class=button>Ask using Gemini</button></form><form method=post action="{{ url_for('vanman_suite.handoff_supportbot') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Need a person? Describe what you need<textarea name=question rows=2 maxlength=1000 required></textarea></label><button class="button secondary">Create human support ticket</button></form></section>{% endif %}
-        <section class='panel warning'><strong>Scope and safety:</strong> {{ p.note }}</section>""", p=p, slug=slug, rows=rows)
+        <section class='panel warning'><strong>Scope and safety:</strong> {{ p.note }}</section>""", p=p, slug=slug, rows=rows, pricing=PUBLIC_PRICING[slug])
 
     @bp.post("/app/suite/<slug>/records")
     @require_login
