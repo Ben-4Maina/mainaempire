@@ -3,21 +3,24 @@ import unittest
 from vanman_v2.product_portfolio import PRODUCT_PORTFOLIO, portfolio_summary, products_by_division
 
 
+EXPECTED = ("vanman-crm", "workflowgenius", "commercepilot", "supportbot", "profitpilot")
+
+
 class ProductPortfolioTests(unittest.TestCase):
-    def test_portfolio_has_ten_divisions_and_102_unique_products(self):
+    def test_portfolio_contains_only_the_five_approved_products(self):
         summary = portfolio_summary()
-        self.assertEqual(summary["divisions"], 10)
-        self.assertEqual(summary["products"], 102)
-        self.assertEqual(len({p["slug"] for p in PRODUCT_PORTFOLIO}), 102)
+        self.assertEqual(summary["divisions"], 1)
+        self.assertEqual(summary["products"], 5)
+        self.assertEqual(summary["active"], 5)
+        self.assertEqual(tuple(p["slug"] for p in PRODUCT_PORTFOLIO), EXPECTED)
 
-    def test_every_product_is_explicitly_not_misrepresented_as_live(self):
-        self.assertTrue(all(p["status"] == "planned" for p in PRODUCT_PORTFOLIO))
+    def test_every_catalogue_entry_uses_the_single_vanman_products_group(self):
+        self.assertTrue(all(p["division"] == "Vanman Products" for p in PRODUCT_PORTFOLIO))
+        self.assertEqual(set(products_by_division()), {"Vanman Products"})
+
+    def test_catalogue_status_does_not_claim_full_production_readiness(self):
+        self.assertTrue(all(p["status"] == "active-catalogue" for p in PRODUCT_PORTFOLIO))
         self.assertTrue(all(p["delivery"] == "shared-platform-module" for p in PRODUCT_PORTFOLIO))
-
-    def test_revenue_first_wave_is_identified(self):
-        self.assertGreaterEqual(portfolio_summary()["revenue_first"], 8)
-        self.assertTrue(all(len(items) == 10 or division == "Vanman Software"
-                            for division, items in products_by_division().items()))
 
 
 if __name__ == "__main__":
