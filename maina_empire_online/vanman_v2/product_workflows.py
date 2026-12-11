@@ -332,6 +332,59 @@ WORKFLOW_FIELDS = {
         ],
     },
 
+
+    "supportbot": {
+        "knowledge": [
+            {"name": "support_knowledge_source", "label": "Approved source / policy reference", "type": "text", "required": True},
+            {"name": "support_knowledge_owner", "label": "Knowledge owner / reviewer reference", "type": "text", "required": True},
+            {"name": "support_knowledge_review", "label": "Review state", "type": "select", "options": ["pending", "approved", "rejected"], "required": True},
+        ],
+        "support_ticket": [
+            {"name": "support_ticket_category", "label": "Issue category", "type": "select", "options": ["account", "billing", "technical", "service", "other"], "required": True},
+            {"name": "support_ticket_priority", "label": "Priority", "type": "select", "options": ["low", "normal", "high", "urgent"], "required": True},
+            {"name": "support_ticket_contact_reference", "label": "Customer / contact reference", "type": "text"},
+        ],
+        "handoff": [
+            {"name": "support_handoff_reason", "label": "Reason for human handoff", "type": "text", "required": True},
+            {"name": "support_handoff_preferred_channel", "label": "Preferred contact channel", "type": "select", "options": ["email", "phone", "workspace"], "required": True},
+        ],
+    },
+    "profitpilot": {
+        "income": [
+            {"name": "profit_income_category", "label": "Income category", "type": "select", "options": ["sales", "subscription", "service", "commission", "other"], "required": True},
+            {"name": "profit_income_date", "label": "Received date", "type": "date", "required": True},
+            {"name": "profit_income_reference", "label": "Invoice / receipt / source reference", "type": "text", "required": True},
+        ],
+        "expense": [
+            {"name": "profit_expense_category", "label": "Expense category", "type": "select", "options": ["operations", "marketing", "payroll", "hosting", "equipment", "tax", "other"], "required": True},
+            {"name": "profit_expense_date", "label": "Paid date", "type": "date", "required": True},
+            {"name": "profit_expense_reference", "label": "Receipt / supplier reference", "type": "text", "required": True},
+        ],
+        "forecast": [
+            {"name": "profit_forecast_period", "label": "Forecast period", "type": "text", "required": True},
+            {"name": "profit_forecast_assumptions", "label": "Forecast assumptions", "type": "text", "required": True},
+            {"name": "profit_forecast_confidence", "label": "Confidence level", "type": "select", "options": ["low", "medium", "high"], "required": True},
+        ],
+    },
+    "workflowgenius": {
+        "workflow": [
+            {"name": "workflow_trigger", "label": "Trigger / starting condition", "type": "text", "required": True},
+            {"name": "workflow_steps", "label": "Workflow steps / actions", "type": "text", "required": True},
+            {"name": "workflow_owner", "label": "Workflow owner reference", "type": "text", "required": True},
+            {"name": "workflow_approval_required", "label": "Human approval required", "type": "checkbox", "required": True},
+        ],
+        "run": [
+            {"name": "workflow_run_reference", "label": "Workflow template reference", "type": "text", "required": True},
+            {"name": "workflow_run_mode", "label": "Run mode", "type": "select", "options": ["manual_review"], "required": True},
+            {"name": "workflow_run_result", "label": "Run result / notes", "type": "text", "required": True},
+        ],
+        "approval": [
+            {"name": "workflow_approval_reference", "label": "Workflow / run reference", "type": "text", "required": True},
+            {"name": "workflow_approval_decision", "label": "Decision", "type": "select", "options": ["pending", "approved", "rejected"], "required": True},
+            {"name": "workflow_approval_reviewer", "label": "Reviewer reference", "type": "text", "required": True},
+        ],
+    },
+
 }
 
 
@@ -404,6 +457,22 @@ def validate_product_workflow(product_key, record_type, form):
             result[name] = value
         else:
             result[name] = value
+    if product_key == "profitpilot" and record_type in ("income", "expense"):
+        try:
+            amount = Decimal(str(form.get("amount_kes", "")))
+            if not amount.is_finite() or amount <= 0 or amount > Decimal("999999999999"):
+                raise InvalidOperation()
+        except (InvalidOperation, ValueError):
+            raise ValueError("Income and expense entries require a positive KSh amount.")
+    if product_key == "profitpilot" and record_type == "forecast":
+        raw_forecast = str(form.get("amount_kes", "") or "").strip()
+        if raw_forecast:
+            try:
+                forecast_amount = Decimal(raw_forecast)
+                if not forecast_amount.is_finite() or forecast_amount <= 0 or forecast_amount > Decimal("999999999999"):
+                    raise InvalidOperation()
+            except (InvalidOperation, ValueError):
+                raise ValueError("A forecast amount must be a positive KSh amount.")
     if product_key == "commercepilot" and record_type == "store_order":
         sku = str(result.get("order_sku", "")).strip().upper()
         if not SKU_RE.fullmatch(sku):
