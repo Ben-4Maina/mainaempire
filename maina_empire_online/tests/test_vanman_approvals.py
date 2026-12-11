@@ -2,7 +2,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 from vanman_v2.approvals import (
-    ALLOWED_ACTIONS, ApprovalError, decide_status, validate_request,
+    ALLOWED_ACTIONS, ApprovalError, decide_status, validate_idempotent_replay, validate_request,
 )
 
 
@@ -29,6 +29,28 @@ class ApprovalValidationTests(unittest.TestCase):
             validate_request("payout", ["not", "an", "object"], "owner", "key")
         with self.assertRaises(ApprovalError):
             validate_request("payout", {"text": "x" * 17000}, "owner", "key")
+
+    def test_idempotent_replay_returns_same_request_only_for_same_payload(self):
+        existing = {
+            "id": "approval-1", "status": "pending", "action_type": "payout",
+            "payload": {"amount_kes": 500}, "requested_by": "owner-1",
+        }
+        replay = validate_idempotent_replay(
+            existing, "payout", {"amount_kes": 500}, "owner-1"
+        )
+        self.assertEqual(replay["id"], "approval-1")
+        with self.assertRaisesRegex(ApprovalError, "different request"):
+            validate_idempotent_replay(
+                existing, "payout", {"amount_kes": 900}, "owner-1"
+            )
+        with self.assertRaisesRegex(ApprovalError, "different request"):
+            validate_idempotent_replay(
+                existing, "payment_refund", {"amount_kes": 500}, "owner-1"
+            )
+        with self.assertRaisesRegex(ApprovalError, "different request"):
+            validate_idempotent_replay(
+                existing, "payout", {"amount_kes": 500}, "another-user"
+            )
 
     def test_expiry_bounds_are_enforced(self):
         for hours in (0, 169, -1):
