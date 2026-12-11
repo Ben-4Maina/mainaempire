@@ -56,7 +56,7 @@ def validate_request(action_type, payload, requested_by, idempotency_key, expire
     return action, actor, key, encoded, hours
 
 
-def decide_status(current_status, decision, expires_at, now=None, authorized=False):
+def decide_status(current_status, decision, expires_at, now=None, authorized=False, requested_by=None, reviewer_id=None):
     """Pure state transition guard; authorization must be supplied by route code."""
     if not authorized:
         raise ApprovalError("Only an authorized workspace owner or administrator may decide.")
