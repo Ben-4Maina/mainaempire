@@ -142,6 +142,27 @@ class VanmanV2Tests(unittest.TestCase):
             self.assertFalse(valid_signature(raw, {"Paystack-Signature": stale}))
 
 
+
+    def test_five_new_divisions_are_registered_and_public_pages_render(self):
+        from vanman_v2.divisions import DIVISIONS
+        expected = {"logistics-delivery", "education-technology", "international-trade",
+                    "property-technology", "renewable-energy"}
+        self.assertTrue(expected.issubset(DIVISIONS))
+        for slug in expected:
+            with app.test_client() as client:
+                response = client.get("/divisions/" + slug)
+                self.assertEqual(response.status_code, 200)
+
+    def test_five_new_suite_products_have_record_types_and_prices(self):
+        from vanman_v2.suite import PRODUCTS
+        expected = {"deliveryflow", "learninghub", "tradeconnect",
+                    "propertyconnect", "solarconnect"}
+        self.assertTrue(expected.issubset(PRODUCTS))
+        for key in expected:
+            self.assertTrue(PRODUCTS[key]["types"])
+            self.assertTrue(PRODUCTS[key]["pricing"])
+            self.assertTrue(PRODUCTS[key]["note"])
+
 if __name__ == "__main__":
     unittest.main()
 
