@@ -2,6 +2,7 @@
 import unittest
 
 from vanman_v2.product_workflows import validate_product_workflow, workflow_form_fields
+from vanman_v2.app import app
 
 
 class PriorityProductWorkflowTests(unittest.TestCase):
@@ -55,6 +56,18 @@ class PriorityProductWorkflowTests(unittest.TestCase):
             names = [field["name"] for field in workflow_form_fields(product)]
             self.assertEqual(len(names), len(set(names)))
             self.assertTrue(names)
+
+    def test_priority_product_workspaces_and_status_route_are_registered(self):
+        rules = {rule.rule for rule in app.url_map.iter_rules()}
+        self.assertIn("/app/suite/<slug>", rules)
+        self.assertIn("/app/suite/<slug>/records", rules)
+        self.assertIn("/app/suite/<slug>/records/<record_id>/status", rules)
+        with app.test_client() as client:
+            response = client.post(
+                "/app/suite/deliveryflow/records/00000000-0000-0000-0000-000000000001/status",
+                data={"status": "completed"},
+            )
+        self.assertIn(response.status_code, (302, 400, 401))
 
 
 if __name__ == "__main__":
