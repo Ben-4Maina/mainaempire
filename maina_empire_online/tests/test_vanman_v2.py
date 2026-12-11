@@ -56,7 +56,7 @@ class VanmanV2Tests(unittest.TestCase):
 
         with patch.dict(os.environ, {"GEMINI_API_KEY": "unit-test-key", "GEMINI_MODEL": "gemini-2.5-flash"}):
             with patch("urllib.request.urlopen", return_value=FakeResponse()) as mocked:
-                result = generate("Maina-AI Business Profile", "Test brief")
+                result = generate("Vanman CRM profile", "Test brief")
 
         self.assertEqual(result["text"], "Vanman test draft")
         request = mocked.call_args.args[0]
@@ -70,7 +70,7 @@ class VanmanV2Tests(unittest.TestCase):
         from vanman_v2.worker import generate
         with patch.dict(os.environ, {"GEMINI_API_KEY": "", "GEMINI_MODEL": ""}):
             with self.assertRaisesRegex(RuntimeError, "Gemini is not configured"):
-                generate("Maina-AI Business Profile", "Test brief")
+                generate("Vanman CRM profile", "Test brief")
 
     def test_inline_delivery_worker_is_disabled_by_default(self):
         from vanman_v2 import app as app_module
