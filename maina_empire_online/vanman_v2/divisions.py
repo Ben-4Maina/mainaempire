@@ -131,8 +131,8 @@ def register(app, helpers):
  page=helpers["page"]; require_login=helpers["require_login"]; current_user=helpers["current_user"]
  @bp.get("/divisions")
  def directory():
-  signed_in=bool(current_user())
-  return page("Vanman Group divisions", """<section class=hero><div class=eyebrow>ONE VANMAN ACCOUNT · CONNECTED GROUP</div><h1>Every division.<br><span>One sign-in.</span></h1><p>Move between Vanman divisions and subsidiaries from one account. Each area keeps its own workspaces, data boundaries and access permissions.</p><a class=button href="{{ url_for('dashboard') if signed_in else url_for('login',next=url_for('dashboard')) }}">Enter Vanman</a> <a class='button secondary' href="{{ url_for('catalogue') if signed_in else url_for('public_products') }}">Services &amp; Order</a></section><div class=cards>{% for slug,d in divisions.items() %}<a class=card href="{{ url_for('vanman_divisions.workspace_division',slug=slug) if signed_in else url_for('vanman_divisions.public_division',slug=slug) }}"><div class=eyebrow>GROUP DIVISION · {{ d.branches|length }} AREAS</div><h3>{{ d.name }}</h3><p>{{ d.summary }}</p>{% for branch in d.branches %}<div class=row><div><strong>{{ branch[1] }}</strong><small>{{ branch[4] }}</small></div><span class=price>{{ branch[3] }}</span></div>{% endfor %}<strong>{{ 'Open workspace →' if signed_in else 'Explore division →' }}</strong></a>{% endfor %}</div>""",divisions=DIVISIONS,signed_in=signed_in)
+  return redirect(url_for("public_products"))
+
  def render_division(slug,signed_in=False):
   d=DIVISIONS.get(slug)
   if not d: abort(404)
@@ -141,7 +141,8 @@ def register(app, helpers):
   <section class=panel><h2>{{ d.name }} branches and pricing</h2><div class=cards>{% for slug,name,summary,price,term in d.branches %}<a class=card href="{{ url_for('vanman_divisions.workspace_branch',slug=division_slug,branch_slug=slug) if signed_in else url_for('vanman_divisions.public_branch',slug=division_slug,branch_slug=slug) }}"><div class=eyebrow>BRANCH</div><h3>{{ name }}</h3><p>{{ summary }}</p><div class=price>{{ price }}</div><p class=brief>{{ term }}</p><strong>View branch →</strong></a>{% endfor %}</div><p class=brief>{{ d.note }}</p></section>
   <section class=panel><h2>Open your {{ d.name }} workspace</h2><p class=muted>Sign in to enter this division's dedicated homepage. Its dashboard focuses on this division only.</p><a class=button href="{{ url_for('login',next=url_for('vanman_divisions.workspace_division',slug=division_slug)) if not signed_in else url_for('vanman_divisions.workspace_division',slug=division_slug) }}">{{ 'Sign in to this division' if not signed_in else 'Open this division homepage' }}</a></section>""",d=d,division_slug=slug,guide_path="/static/guides/"+slug+".html",signed_in=signed_in)
  @bp.get("/divisions/<slug>")
- def public_division(slug): return render_division(slug,bool(current_user()))
+ def public_division(slug):
+  return redirect(url_for("login",next=url_for("vanman_divisions.workspace_division",slug=slug)))
  def branch_page(slug,branch_slug,signed_in=False):
   suite_routes={"supportbot-ai":"supportbot","leadgenius-ai":"leadgenius","profitpilot-ai":"profitpilot","hireflow-ai":"hireflow","estateflow-ai":"estateflow","commercepilot-ai":"commercepilot","marketflow-ai":"marketflow","eduflow-ai":"eduflow","workflowgenius-ai":"workflowgenius","delivery-marketplace":"deliveryflow","online-learning":"learninghub","supplier-buyer-network":"tradeconnect","property-lead-network":"propertyconnect","solar-lead-network":"solarconnect"}
   if branch_slug in suite_routes:
@@ -154,7 +155,8 @@ def register(app, helpers):
   if not b: abort(404)
   return page(b[1],"""<div class=heading><div><div class=eyebrow>{{ d.name }} · BRANCH</div><h1>{{ b[1] }}</h1><p class=muted>{{ b[2] }}</p></div><a class='button secondary' href="{{ url_for('vanman_divisions.public_division',slug=division_slug) }}">Back to {{ d.name }}</a></div><section class=panel><h2>Pricing</h2><div class=price>{{ b[3] }}</div><p class=muted>{{ b[4] }}</p>{% if d.plans %}<h3>Available Business OS plans</h3><div class=cards>{% for n,p,t in d.plans %}<article class=card><strong>{{ n }}</strong><div class=price>{{ p }}</div><p class=brief>{{ t }}</p></article>{% endfor %}</div>{% endif %}<p class=brief>{{ d.note }}</p>{% if product_details %}<h3>What this product includes</h3><ul>{% for feature in product_details[:3] %}<li>{{ feature }}</li>{% endfor %}</ul><p class=brief>{{ product_details[3] }}</p>{% endif %}</section><section class=panel><h2>Continue</h2><p class=muted>Final scope, availability and quote are confirmed before payment.</p><a class=button href="{{ url_for('login',next=url_for('vanman_divisions.workspace_branch',slug=division_slug,branch_slug=b[0])) if not signed_in else url_for('vanman_divisions.workspace_branch',slug=division_slug,branch_slug=b[0]) }}">{{ 'Sign in to this branch' if not signed_in else 'Open this branch workspace' }}</a></section>""",d=d,b=b,division_slug=slug,product_details=PRODUCT_DETAILS.get(branch_slug),signed_in=signed_in)
  @bp.get("/divisions/<slug>/branches/<branch_slug>")
- def public_branch(slug,branch_slug): return branch_page(slug,branch_slug,bool(current_user()))
+ def public_branch(slug,branch_slug):
+  return redirect(url_for("login",next=url_for("vanman_divisions.workspace_branch",slug=slug,branch_slug=branch_slug)))
  @bp.get("/app/divisions/<slug>")
  @require_login
  def workspace_division(slug):

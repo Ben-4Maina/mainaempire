@@ -1,0 +1,34 @@
+name: Live five-product public smoke
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "maina_empire_online/vanman_v2/app.py"
+      - "maina_empire_online/vanman_v2/divisions.py"
+      - "maina_empire_online/scripts/vanman_live_smoke.py"
+      - ".github/workflows/live-five-product-smoke.yml"
+  workflow_dispatch:
+
+jobs:
+  live-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Wait for Render and verify public product routes
+        working-directory: maina_empire_online
+        env:
+          BASE_URL: https://vanman-v2.onrender.com
+        run: |
+          for attempt in $(seq 1 12); do
+            if python scripts/vanman_live_smoke.py "$BASE_URL"; then
+              exit 0
+            fi
+            echo "Live deployment is not ready yet; retrying in 15 seconds (attempt $attempt/12)."
+            sleep 15
+          done
+          echo "Live smoke checks did not pass after 12 attempts."
+          exit 1

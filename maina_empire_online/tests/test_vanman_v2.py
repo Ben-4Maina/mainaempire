@@ -160,14 +160,18 @@ class VanmanV2Tests(unittest.TestCase):
         self.assertTrue(expected.issubset(DIVISIONS))
         with app.test_client() as client:
             self.assertEqual(client.get("/products/deliveryflow").status_code, 404)
-            branch_response = client.get("/divisions/logistics-delivery/branches/delivery-marketplace")
+            directory_response = client.get("/divisions", follow_redirects=False)
+            self.assertEqual(directory_response.status_code, 302)
+            self.assertTrue(directory_response.headers.get("Location", "").endswith("/products"))
+            branch_response = client.get("/divisions/logistics-delivery/branches/delivery-marketplace", follow_redirects=False)
             self.assertEqual(branch_response.status_code, 302)
             self.assertIn("/login", branch_response.headers.get("Location", ""))
-            self.assertIn("deliveryflow", branch_response.headers.get("Location", ""))
+            self.assertIn("delivery-marketplace", branch_response.headers.get("Location", ""))
         for slug in expected:
             with app.test_client() as client:
-                response = client.get("/divisions/" + slug)
-                self.assertEqual(response.status_code, 200)
+                response = client.get("/divisions/" + slug, follow_redirects=False)
+                self.assertEqual(response.status_code, 302)
+                self.assertIn("/login", response.headers.get("Location", ""))
 
     def test_five_new_suite_products_have_record_types_and_prices(self):
         from vanman_v2.suite import PRODUCTS
