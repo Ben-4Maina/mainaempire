@@ -691,7 +691,7 @@ def crm():
  selected=(request.args.get("status") or "all").strip().lower()
  if selected not in ("all",)+CRM_CONTACT_STATUSES:selected="all"
  with user_db(u) as c:
-  rows=[dict(x) for x in c.execute(text("""select id::text,name,email,phone,company,status,notes,created_at
+  rows=[dict(x) for x in c.execute(text("""select id::text,owner_id::text,name,email,phone,company,status,notes,created_at
    from public.v2_crm_contacts where workspace_id=cast(:w as uuid)
     and (:status='all' or status=:status)
     and (:q='' or name ilike :pattern or company ilike :pattern or email ilike :pattern or phone ilike :pattern)
@@ -713,8 +713,8 @@ def crm():
  <label class=field>Relationship stage<select name=status>{% for s in ['all']+statuses %}<option value="{{ s }}" {% if selected==s %}selected{% endif %}>{{ s|title }}</option>{% endfor %}</select></label>
  <button class=button>Apply filters</button> <a class="button secondary" href="{{ url_for('crm') }}">Clear</a></form>
  <p class=muted>{{ rows|length }} matching contacts shown (maximum 250).</p></section></div>
- <section class=panel><h2>Contacts</h2>{% for r in rows %}<div class=row><div><strong>{{ r.name }}</strong><small>{{ r.company or 'No company' }}{% if r.email %} · {{ r.email }}{% endif %}{% if r.phone %} · {{ r.phone }}{% endif %}</small>{% if r.notes %}<small>{{ r.notes }}</small>{% endif %}</div><div><span class=status>{{ r.status }}</span><p><a href="{{ url_for('crm_contact_edit',contact_id=r.id) }}">Edit contact →</a></p></div></div>{% else %}<p class=muted>No contacts match these filters. Add your first contact or clear the filters.</p>{% endfor %}</section>""",
- rows=rows,w=w,query=query,selected=selected,statuses=CRM_CONTACT_STATUSES,counts=counts)
+ <section class=panel><h2>Contacts</h2>{% for r in rows %}<div class=row><div><strong>{{ r.name }}</strong><small>{{ r.company or 'No company' }}{% if r.email %} · {{ r.email }}{% endif %}{% if r.phone %} · {{ r.phone }}{% endif %}</small>{% if r.notes %}<small>{{ r.notes }}</small>{% endif %}</div><div><span class=status>{{ r.status }}</span><p>{% if r.owner_id==u.id %}<a href="{{ url_for('crm_contact_edit',contact_id=r.id) }}">Edit contact →</a>{% else %}<span class=muted>Managed by another workspace member</span>{% endif %}</p></div></div>{% else %}<p class=muted>No contacts match these filters. Add your first contact or clear the filters.</p>{% endfor %}</section>""",
+ rows=rows,w=w,u=u,query=query,selected=selected,statuses=CRM_CONTACT_STATUSES,counts=counts)
 
 
 @app.route("/app/crm/contacts/<contact_id>",methods=["GET","POST"])
@@ -729,6 +729,11 @@ def crm_contact_edit(contact_id):
    flash(str(exc),"error")
    return redirect(url_for("crm_contact_edit",contact_id=contact_id))
   with user_db(u) as c:
+   current=c.execute(text("""select owner_id::text from public.v2_crm_contacts
+    where id=cast(:id as uuid) and workspace_id=cast(:w as uuid)"""),
+    {"id":contact_id,"w":w["id"]}).mappings().first()
+   if not current:abort(404)
+   if current["owner_id"]!=u["id"]:abort(403)
    changed=c.execute(text("""update public.v2_crm_contacts set name=:name,email=:email,phone=:phone,
     company=:company,status=:status,notes=:notes,updated_at=now()
     where id=cast(:id as uuid) and workspace_id=cast(:w as uuid) returning id"""),
@@ -737,10 +742,11 @@ def crm_contact_edit(contact_id):
   flash("Contact updated.","success")
   return redirect(url_for("crm"))
  with user_db(u) as c:
-  contact=c.execute(text("""select id::text,name,email,phone,company,status,notes
+  contact=c.execute(text("""select id::text,owner_id::text,name,email,phone,company,status,notes
    from public.v2_crm_contacts where id=cast(:id as uuid) and workspace_id=cast(:w as uuid)"""),
    {"id":contact_id,"w":w["id"]}).mappings().first()
  if not contact:abort(404)
+ if contact["owner_id"]!=u["id"]:abort(403)
  return page("Edit contact","""<div class=heading><div><div class=eyebrow>VANMAN CRM</div><h1>Edit contact</h1></div><a class="button secondary" href="{{ url_for('crm') }}">Back to CRM</a></div>
  <section class=panel><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}">
  <label class=field>Name<input name=name value="{{ contact.name }}" required minlength=2 maxlength=180></label>
