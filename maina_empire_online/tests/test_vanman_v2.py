@@ -143,6 +143,16 @@ class VanmanV2Tests(unittest.TestCase):
 
 
 
+    def test_commission_rates_are_configured_for_each_new_product(self):
+        from decimal import Decimal
+        from vanman_v2.suite import PRODUCTS
+        expected = {"deliveryflow": Decimal("8"), "learninghub": Decimal("15"),
+                    "tradeconnect": Decimal("5"), "propertyconnect": Decimal("1"),
+                    "solarconnect": Decimal("3")}
+        for key, rate in expected.items():
+            self.assertEqual(Decimal(PRODUCTS[key]["commission_rate"]), rate)
+            self.assertTrue(PRODUCTS[key]["commission_types"])
+
     def test_five_new_divisions_are_registered_and_public_pages_render(self):
         from vanman_v2.divisions import DIVISIONS
         expected = {"logistics-delivery", "education-technology", "international-trade",
