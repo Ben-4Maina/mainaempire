@@ -801,11 +801,29 @@ def set_price(pid):
 @app.post("/admin/orders/<oid>/quote")
 @require_admin
 def quote(oid):
- try:a=Decimal(request.form.get("amount",""));assert a.is_finite() and a>0
- except Exception:flash("Enter a valid quote.","error");return redirect(url_for("admin"))
- with engine().begin() as c:r=c.execute(text("update public.v2_service_orders set amount_kes=:a,updated_at=now() where id=cast(:id as uuid) and status='awaiting_payment'"),{"a":a,"id":oid})
- if r.rowcount!=1:abort(404)
- flash("Quote saved. Customer can now pay.","success");return redirect(url_for("admin"))
+ from vanman_v2.quote_policy import parse_quote
+ try:a=parse_quote(request.form.get("amount",""))
+ except ValueError:
+  flash("Enter a valid quote greater than zero.","error")
+  return redirect(url_for("admin"))
+ u=current_user()
+ # Lock the order and record every quote change in the same transaction.
+ # This prevents edits to paid/cancelled orders and preserves a financial audit trail.
+ with engine().begin() as c:
+  order=c.execute(text("""select id::text,amount_kes,status from public.v2_service_orders
+   where id=cast(:id as uuid) for update"""),{"id":oid}).mappings().first()
+  if not order:abort(404)
+  if order["status"]!="awaiting_payment": 
+   flash("Only orders awaiting payment can be quoted.","error")
+   return redirect(url_for("admin"))
+  c.execute(text("""insert into public.v2_order_quote_history
+   (order_id,previous_amount_kes,quoted_amount_kes,quoted_by)
+   values(cast(:id as uuid),:previous,:amount,cast(:admin as uuid))"""),
+   {"id":oid,"previous":order["amount_kes"],"amount":a,"admin":u["id"]})
+  c.execute(text("""update public.v2_service_orders set amount_kes=:a,updated_at=now()
+   where id=cast(:id as uuid) and status='awaiting_payment'"""),{"a":a,"id":oid})
+ flash("Quote saved and recorded in the order history. Customer can now pay.","success")
+ return redirect(url_for("admin"))
 
 
 @app.get("/products")
