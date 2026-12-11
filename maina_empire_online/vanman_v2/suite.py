@@ -185,6 +185,87 @@ PRODUCTS = {
         "fields": ["Trigger / action", "Configuration / run result"],
         "note": "This MVP records workflows but does not execute arbitrary code, webhooks or third-party actions. Secrets and credentials are not accepted."
     },
+    "vanman-software": {
+        "name": "Vanman Software", "category": "Custom software delivery",
+        "summary": "Manage scoped software projects, change requests and customer support.",
+        "types": ["project", "change_request", "support_request"],
+        "labels": {"project": "Software project", "change_request": "Change request", "support_request": "Support request"},
+        "fields": ["Client / project reference", "Requirements, scope and delivery notes"],
+        "note": "Project records and delivery coordination only. A contract, agreed scope and acceptance criteria are required before paid work begins."
+    },
+    "vanman-saas": {
+        "name": "Vanman SaaS", "category": "Subscription software",
+        "summary": "Track subscription requests, feature feedback and product support.",
+        "types": ["subscription_request", "feature_request", "support_ticket"],
+        "labels": {"subscription_request": "Subscription request", "feature_request": "Feature request", "support_ticket": "Support ticket"},
+        "fields": ["Plan / product reference", "Customer requirements and support details"],
+        "note": "Subscription requests are records only. No automatic recurring charge or plan activation is implied."
+    },
+    "vanman-apps": {
+        "name": "Vanman Apps", "category": "Application development",
+        "summary": "Manage app projects, release records and structured bug reports.",
+        "types": ["app_project", "release", "bug_report"],
+        "labels": {"app_project": "App project", "release": "Release record", "bug_report": "Bug report"},
+        "fields": ["App / client reference", "Platform, release and issue details"],
+        "note": "Release records do not publish applications to app stores. Store credentials, review and signing remain controlled release steps."
+    },
+    "vanman-web": {
+        "name": "Vanman Web", "category": "Websites and digital publishing",
+        "summary": "Manage website projects, domain requests and approved content updates.",
+        "types": ["website_project", "domain_request", "content_update"],
+        "labels": {"website_project": "Website project", "domain_request": "Domain request", "content_update": "Content update"},
+        "fields": ["Website / domain reference", "Requirements, ownership and approval details"],
+        "note": "Domain and hosting provisioning are not automatic. Registrant authorisation and provider setup must be verified."
+    },
+    "vanman-digital": {
+        "name": "Vanman Digital", "category": "Digital transformation",
+        "summary": "Track automation projects, business assessments and training sessions.",
+        "types": ["automation_project", "assessment", "training_session"],
+        "labels": {"automation_project": "Automation project", "assessment": "Business assessment", "training_session": "Training session"},
+        "fields": ["Business process / client reference", "Current state, outcomes and recommendations"],
+        "note": "Assessment and project records only; no external system is changed without scoped authorisation and review."
+    },
+    "vanman-search": {
+        "name": "Vanman Search", "category": "Business discovery",
+        "summary": "Manage authorised business listings, listing claims and search feedback.",
+        "types": ["business_listing", "listing_claim", "search_feedback"],
+        "labels": {"business_listing": "Business listing", "listing_claim": "Listing claim", "search_feedback": "Search feedback"},
+        "fields": ["Business / listing reference", "Category, location and verification notes"],
+        "note": "This is a listing-management foundation, not a web-scale search engine. Listings require owner authorisation and review."
+    },
+    "vanman-media": {
+        "name": "Vanman Media", "category": "Media production and publishing",
+        "summary": "Manage media projects, publication rights and content assets.",
+        "types": ["media_project", "publication", "content_asset"],
+        "labels": {"media_project": "Media project", "publication": "Publication", "content_asset": "Content asset"},
+        "fields": ["Project / asset reference", "Production brief, format and rights notes"],
+        "note": "No media is published automatically. Rights, licences, moderation and editorial approval remain required."
+    },
+    "vanman-advertising": {
+        "name": "Vanman Advertising", "category": "Campaign management",
+        "summary": "Track approved campaigns, campaign reporting and advertising creatives.",
+        "types": ["campaign", "campaign_report", "ad_creative"],
+        "labels": {"campaign": "Campaign", "campaign_report": "Campaign report", "ad_creative": "Ad creative"},
+        "fields": ["Campaign / client reference", "Channel, budget, approval and results"],
+        "note": "Campaign records only. Publication and ad spend require explicit client approval and verified platform access."
+    },
+    "vanman-commerce": {
+        "name": "Vanman Commerce", "category": "Online commerce services",
+        "summary": "Manage store setup, catalogue records and fulfilment handoffs.",
+        "types": ["store_setup", "catalogue_item", "order_handoff"],
+        "labels": {"store_setup": "Store setup", "catalogue_item": "Catalogue item", "order_handoff": "Order handoff"},
+        "fields": ["Store / order reference", "Catalogue, owner and fulfilment details"],
+        "note": "This complements CommercePilot's inventory ledger. It does not imply live checkout, payment settlement or carrier integration."
+    },
+    "vanman-market": {
+        "name": "Vanman Market", "category": "Marketplace operations",
+        "summary": "Manage seller applications, marketplace listings and buyer enquiries.",
+        "types": ["seller_application", "marketplace_listing", "buyer_enquiry"],
+        "labels": {"seller_application": "Seller application", "marketplace_listing": "Marketplace listing", "buyer_enquiry": "Buyer enquiry"},
+        "fields": ["Seller / listing reference", "Description, pricing and authority details"],
+        "note": "Marketplace records only. Seller identity, listing authority, moderation, payment and dispute processes must be verified before public trading."
+    },
+
 }
 
 def register(app, helpers):
@@ -210,6 +291,17 @@ def register(app, helpers):
         "tradeconnect": PRODUCTS["tradeconnect"]["pricing"],
         "propertyconnect": PRODUCTS["propertyconnect"]["pricing"],
         "solarconnect": PRODUCTS["solarconnect"]["pricing"],
+        "vanman-software": "Custom quote · scope and acceptance criteria required",
+        "vanman-saas": "Subscription plan to be confirmed · no automatic renewal",
+        "vanman-apps": "Custom quote · platform and scope dependent",
+        "vanman-web": "Custom quote · hosting and domain fees separate",
+        "vanman-digital": "Custom quote · assessment-led",
+        "vanman-search": "Early access · listing approval required",
+        "vanman-media": "Custom quote · rights and production scope dependent",
+        "vanman-advertising": "Custom quote · advertising spend separate",
+        "vanman-commerce": "Custom quote · checkout activation subject to integration tests",
+        "vanman-market": "Early access · seller verification required",
+
     }
     PRODUCT_SLUGS = {alias: key for key in PRODUCTS for alias in (key, key + "-ai")}
 

@@ -158,6 +158,180 @@ WORKFLOW_FIELDS = {
             {"name": "installation_verification", "label": "Completion verification", "type": "select", "options": ["pending"]},
         ],
     },
+
+    "vanman-software": {
+        "project": [
+            {"name": "software_project_scope", "label": "Project scope", "type": "text", "required": True},
+            {"name": "software_client_reference", "label": "Client reference", "type": "text", "required": True},
+            {"name": "software_delivery_date", "label": "Target delivery date", "type": "date"},
+            {"name": "software_budget_kes", "label": "Approved project budget (KSh)", "type": "number"},
+        ],
+        "change_request": [
+            {"name": "software_change_project_reference", "label": "Project reference", "type": "text", "required": True},
+            {"name": "software_change_description", "label": "Requested change", "type": "text", "required": True},
+            {"name": "software_change_impact", "label": "Impact assessment", "type": "text", "required": True},
+        ],
+        "support_request": [
+            {"name": "software_support_project_reference", "label": "Project reference", "type": "text", "required": True},
+            {"name": "software_support_issue", "label": "Issue description", "type": "text", "required": True},
+            {"name": "software_support_severity", "label": "Severity", "type": "select", "options": ["low", "normal", "high", "critical"], "required": True},
+        ],
+    },
+    "vanman-saas": {
+        "subscription_request": [
+            {"name": "saas_plan_reference", "label": "Plan reference", "type": "text", "required": True},
+            {"name": "saas_billing_cycle", "label": "Billing cycle", "type": "select", "options": ["monthly", "annual"], "required": True},
+            {"name": "saas_workspace_reference", "label": "Workspace reference", "type": "text", "required": True},
+        ],
+        "feature_request": [
+            {"name": "saas_feature_name", "label": "Feature requested", "type": "text", "required": True},
+            {"name": "saas_feature_problem", "label": "Problem it solves", "type": "text", "required": True},
+            {"name": "saas_feature_priority", "label": "Priority", "type": "select", "options": ["low", "normal", "high"], "required": True},
+        ],
+        "support_ticket": [
+            {"name": "saas_ticket_subject", "label": "Issue subject", "type": "text", "required": True},
+            {"name": "saas_ticket_description", "label": "Issue description", "type": "text", "required": True},
+            {"name": "saas_ticket_reference", "label": "Affected product / reference", "type": "text"},
+        ],
+    },
+    "vanman-apps": {
+        "app_project": [
+            {"name": "apps_project_scope", "label": "App requirements", "type": "text", "required": True},
+            {"name": "apps_platform", "label": "Target platform", "type": "select", "options": ["android", "ios", "web", "cross_platform"], "required": True},
+            {"name": "apps_client_reference", "label": "Client reference", "type": "text", "required": True},
+        ],
+        "release": [
+            {"name": "apps_release_version", "label": "Release version", "type": "text", "required": True},
+            {"name": "apps_release_platform", "label": "Release platform", "type": "select", "options": ["android", "ios", "web"], "required": True},
+            {"name": "apps_release_notes", "label": "Release notes", "type": "text", "required": True},
+        ],
+        "bug_report": [
+            {"name": "apps_bug_title", "label": "Bug title", "type": "text", "required": True},
+            {"name": "apps_bug_steps", "label": "Reproduction steps", "type": "text", "required": True},
+            {"name": "apps_bug_severity", "label": "Severity", "type": "select", "options": ["low", "normal", "high", "critical"], "required": True},
+        ],
+    },
+    "vanman-web": {
+        "website_project": [
+            {"name": "web_project_business", "label": "Business / website name", "type": "text", "required": True},
+            {"name": "web_project_scope", "label": "Website requirements", "type": "text", "required": True},
+            {"name": "web_project_domain", "label": "Requested domain", "type": "text"},
+        ],
+        "domain_request": [
+            {"name": "web_domain_name", "label": "Requested domain name", "type": "text", "required": True},
+            {"name": "web_domain_owner_reference", "label": "Registrant / owner reference", "type": "text", "required": True},
+            {"name": "web_domain_consent", "label": "Registrant authorisation confirmed", "type": "checkbox", "required": True},
+        ],
+        "content_update": [
+            {"name": "web_content_page", "label": "Page / section", "type": "text", "required": True},
+            {"name": "web_content_change", "label": "Requested content change", "type": "text", "required": True},
+            {"name": "web_content_approval_reference", "label": "Content approval reference", "type": "text", "required": True},
+        ],
+    },
+    "vanman-digital": {
+        "automation_project": [
+            {"name": "digital_process_name", "label": "Business process", "type": "text", "required": True},
+            {"name": "digital_process_current_state", "label": "Current process", "type": "text", "required": True},
+            {"name": "digital_process_desired_state", "label": "Desired outcome", "type": "text", "required": True},
+        ],
+        "assessment": [
+            {"name": "digital_assessment_area", "label": "Assessment area", "type": "select", "options": ["operations", "sales", "marketing", "finance", "customer_service", "technology"], "required": True},
+            {"name": "digital_assessment_findings", "label": "Findings", "type": "text", "required": True},
+            {"name": "digital_assessment_recommendations", "label": "Recommendations", "type": "text", "required": True},
+        ],
+        "training_session": [
+            {"name": "digital_training_topic", "label": "Training topic", "type": "text", "required": True},
+            {"name": "digital_training_datetime", "label": "Training date and time", "type": "datetime-local", "required": True},
+            {"name": "digital_training_attendees", "label": "Attendee count", "type": "number", "required": True},
+        ],
+    },
+    "vanman-search": {
+        "business_listing": [
+            {"name": "search_business_name", "label": "Business name", "type": "text", "required": True},
+            {"name": "search_business_category", "label": "Business category", "type": "text", "required": True},
+            {"name": "search_business_location", "label": "Business location", "type": "text", "required": True},
+            {"name": "search_listing_consent", "label": "Authorisation to publish listing", "type": "checkbox", "required": True},
+        ],
+        "listing_claim": [
+            {"name": "search_claim_listing_reference", "label": "Listing reference", "type": "text", "required": True},
+            {"name": "search_claim_authority_reference", "label": "Business authority reference", "type": "text", "required": True},
+        ],
+        "search_feedback": [
+            {"name": "search_feedback_query", "label": "Search query", "type": "text", "required": True},
+            {"name": "search_feedback_issue", "label": "Issue / feedback", "type": "text", "required": True},
+        ],
+    },
+    "vanman-media": {
+        "media_project": [
+            {"name": "media_project_brief", "label": "Production brief", "type": "text", "required": True},
+            {"name": "media_project_format", "label": "Format", "type": "select", "options": ["video", "audio", "article", "podcast", "photography", "other"], "required": True},
+            {"name": "media_client_reference", "label": "Client reference", "type": "text", "required": True},
+        ],
+        "publication": [
+            {"name": "media_publication_title", "label": "Publication title", "type": "text", "required": True},
+            {"name": "media_publication_owner", "label": "Author / rights holder reference", "type": "text", "required": True},
+            {"name": "media_publication_permission", "label": "Publication rights / permission confirmed", "type": "checkbox", "required": True},
+        ],
+        "content_asset": [
+            {"name": "media_asset_reference", "label": "Asset reference", "type": "text", "required": True},
+            {"name": "media_asset_type", "label": "Asset type", "type": "select", "options": ["image", "video", "audio", "document"], "required": True},
+            {"name": "media_asset_rights_reference", "label": "Rights / licence reference", "type": "text", "required": True},
+        ],
+    },
+    "vanman-advertising": {
+        "campaign": [
+            {"name": "advertising_campaign_objective", "label": "Campaign objective", "type": "text", "required": True},
+            {"name": "advertising_campaign_channel", "label": "Channel", "type": "select", "options": ["search", "social", "display", "email", "other"], "required": True},
+            {"name": "advertising_campaign_budget_kes", "label": "Approved campaign budget (KSh)", "type": "number", "required": True},
+            {"name": "advertising_campaign_approval", "label": "Client approval reference", "type": "text", "required": True},
+        ],
+        "campaign_report": [
+            {"name": "advertising_report_campaign_reference", "label": "Campaign reference", "type": "text", "required": True},
+            {"name": "advertising_report_period", "label": "Reporting period", "type": "text", "required": True},
+            {"name": "advertising_report_results", "label": "Results / metrics", "type": "text", "required": True},
+        ],
+        "ad_creative": [
+            {"name": "advertising_creative_campaign_reference", "label": "Campaign reference", "type": "text", "required": True},
+            {"name": "advertising_creative_asset_reference", "label": "Creative asset reference", "type": "text", "required": True},
+            {"name": "advertising_creative_approval", "label": "Publication approval reference", "type": "text", "required": True},
+        ],
+    },
+    "vanman-commerce": {
+        "store_setup": [
+            {"name": "commerce_store_name", "label": "Store name", "type": "text", "required": True},
+            {"name": "commerce_store_owner_reference", "label": "Store owner reference", "type": "text", "required": True},
+            {"name": "commerce_store_terms_accepted", "label": "Store terms accepted", "type": "checkbox", "required": True},
+        ],
+        "catalogue_item": [
+            {"name": "commerce_item_name", "label": "Item name", "type": "text", "required": True},
+            {"name": "commerce_item_sku", "label": "SKU / item reference", "type": "text", "required": True},
+            {"name": "commerce_item_price_kes", "label": "Item price (KSh)", "type": "number", "required": True},
+        ],
+        "order_handoff": [
+            {"name": "commerce_order_reference", "label": "Order reference", "type": "text", "required": True},
+            {"name": "commerce_fulfilment_partner_reference", "label": "Fulfilment partner reference", "type": "text", "required": True},
+            {"name": "commerce_handoff_status", "label": "Handoff stage", "type": "select", "options": ["pending", "accepted", "fulfilled", "exception"], "required": True},
+        ],
+    },
+    "vanman-market": {
+        "seller_application": [
+            {"name": "market_seller_name", "label": "Seller / business name", "type": "text", "required": True},
+            {"name": "market_seller_registration_reference", "label": "Business registration reference", "type": "text", "required": True},
+            {"name": "market_seller_contact_reference", "label": "Business contact reference", "type": "text", "required": True},
+        ],
+        "marketplace_listing": [
+            {"name": "market_listing_title", "label": "Listing title", "type": "text", "required": True},
+            {"name": "market_listing_description", "label": "Listing description", "type": "text", "required": True},
+            {"name": "market_listing_price_kes", "label": "Listing price (KSh)", "type": "number", "required": True},
+            {"name": "market_listing_authority", "label": "Seller authority reference", "type": "text", "required": True},
+        ],
+        "buyer_enquiry": [
+            {"name": "market_buyer_listing_reference", "label": "Listing reference", "type": "text", "required": True},
+            {"name": "market_buyer_requirements", "label": "Buyer requirements", "type": "text", "required": True},
+            {"name": "market_buyer_contact_consent", "label": "Consent to buyer follow-up", "type": "checkbox", "required": True},
+        ],
+    },
+
 }
 
 
@@ -298,6 +472,28 @@ def validate_product_workflow(product_key, record_type, form):
                 datetime.strptime(result["installation_date"], "%Y-%m-%d")
             except ValueError:
                 raise ValueError("Enter a valid installation date.")
+    if product_key == "vanman-software" and record_type == "project" and "software_budget_kes" in result:
+        if Decimal(result["software_budget_kes"]) <= 0:
+            raise ValueError("The project budget must be greater than zero when supplied.")
+    if product_key == "vanman-apps" and record_type == "bug_report" and not result.get("apps_bug_steps"):
+        raise ValueError("Reproduction steps are required.")
+    if product_key == "vanman-digital" and record_type == "training_session":
+        attendees = Decimal(result.get("digital_training_attendees", "0"))
+        if attendees <= 0 or attendees != attendees.to_integral_value():
+            raise ValueError("Attendee count must be a positive whole number.")
+    if product_key == "vanman-search" and record_type == "business_listing" and not result.get("search_listing_consent"):
+        raise ValueError("Authorisation to publish the listing is required.")
+    if product_key == "vanman-media" and record_type == "publication" and not result.get("media_publication_permission"):
+        raise ValueError("Publication rights / permission must be confirmed.")
+    if product_key == "vanman-advertising" and record_type == "campaign":
+        if Decimal(result.get("advertising_campaign_budget_kes", "0")) <= 0:
+            raise ValueError("The approved campaign budget must be greater than zero.")
+    if product_key == "vanman-commerce" and record_type == "catalogue_item":
+        if Decimal(result.get("commerce_item_price_kes", "0")) <= 0:
+            raise ValueError("The catalogue item price must be greater than zero.")
+    if product_key == "vanman-market" and record_type == "marketplace_listing":
+        if Decimal(result.get("market_listing_price_kes", "0")) <= 0:
+            raise ValueError("The marketplace listing price must be greater than zero.")
     if product_key == "propertyconnect" and record_type == "property_listing":
         if Decimal(result.get("property_listing_price_kes", "0")) <= 0:
             raise ValueError("The asking price or rent must be greater than zero.")
