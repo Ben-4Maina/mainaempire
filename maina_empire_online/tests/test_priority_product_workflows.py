@@ -71,7 +71,7 @@ class PriorityProductWorkflowTests(unittest.TestCase):
         )
 
     def test_solar_quotation_requires_installer_reference_and_amount(self):
-        with self.assertRaisesRegex(ValueError, "installer company"):
+        with self.assertRaisesRegex(ValueError, "Installer company"):
             validate_product_workflow("solarconnect", "quotation", {})
         result = validate_product_workflow("solarconnect", "quotation", {
             "quote_installer_reference": "Installer ref 1",
