@@ -85,7 +85,7 @@ PRODUCTS = {
         "types": ["delivery_request", "operator", "dispatch"],
         "labels": {"delivery_request": "Delivery request", "operator": "Operator profile", "dispatch": "Dispatch record"},
         "fields": ["Pickup / drop-off or operator reference", "Cargo, timing, service and hand-off notes"],
-        "pricing": "KSh 100–300 booking fee + 8% of completed delivery value",
+        "pricing": "KSh 100–300 booking fee + 8% of completed delivery value", "commission_rate": "8", "commission_types": ["delivery_request"],
         "note": "Marketplace coordination only. Transport is provided by independently verified operators; Vanman does not claim to own vehicles or operate a licensed carrier service."
     },
     "learninghub": {
@@ -94,7 +94,7 @@ PRODUCTS = {
         "types": ["course", "lesson", "tutoring_session"],
         "labels": {"course": "Course", "lesson": "Lesson / module", "tutoring_session": "Tutoring session"},
         "fields": ["Course / learner reference", "Learning objectives, syllabus or session notes"],
-        "pricing": "Courses KSh 1,500–15,000 · tutoring KSh 500–1,500/session · 15% platform commission",
+        "pricing": "Courses KSh 1,500–15,000 · tutoring KSh 500–1,500/session · 15% platform commission", "commission_rate": "15", "commission_types": ["course", "tutoring_session"],
         "note": "Course and tutor listings require review. Protect learner data, use age-appropriate safeguards and do not imply accreditation or school status without approval."
     },
     "tradeconnect": {
@@ -103,7 +103,7 @@ PRODUCTS = {
         "types": ["sourcing_request", "supplier", "buyer_lead"],
         "labels": {"sourcing_request": "Sourcing request", "supplier": "Supplier record", "buyer_lead": "Buyer lead"},
         "fields": ["Product / supplier / buyer reference", "Specifications, origin, quantity and due diligence notes"],
-        "pricing": "KSh 5,000 sourcing consultation · 5% of completed order value",
+        "pricing": "KSh 5,000 sourcing consultation · 5% of completed order value", "commission_rate": "5", "commission_types": ["sourcing_request"],
         "note": "Introductions and sourcing coordination only until appropriate trade, customs and product approvals are in place. Verify counterparties and agree commissions in writing; no escrow or custody of trade funds."
     },
     "propertyconnect": {
@@ -112,16 +112,16 @@ PRODUCTS = {
         "types": ["property_lead", "viewing", "referral"],
         "labels": {"property_lead": "Property lead", "viewing": "Viewing request", "referral": "Referral record"},
         "fields": ["Property / buyer / tenant reference", "Budget, location, requirements and consent notes"],
-        "pricing": "KSh 2,500 per qualified lead · proposed 1% success referral fee where lawful and agreed",
+        "pricing": "KSh 2,500 per qualified lead · proposed 1% success referral fee where lawful and agreed", "commission_rate": "1", "commission_types": ["referral"],
         "note": "Lead-generation and referral workflow only. Listings and partners must be verified; regulated agency activity and success fees require appropriate licensing and written agreements."
     },
     "solarconnect": {
         "name": "SolarConnect", "category": "Renewable energy referrals",
         "summary": "Capture solar enquiries, assessment requests and qualified installer referrals.",
-        "types": ["solar_lead", "assessment", "installer_partner"],
-        "labels": {"solar_lead": "Solar customer lead", "assessment": "Site assessment", "installer_partner": "Installer partner"},
+        "types": ["solar_lead", "assessment", "installation"],
+        "labels": {"solar_lead": "Solar customer lead", "assessment": "Site assessment", "installation": "Completed installation"},
         "fields": ["Customer / site reference", "Energy needs, location, consent and assessment notes"],
-        "pricing": "KSh 1,500 per qualified lead · proposed 3% completed-installation referral fee",
+        "pricing": "KSh 1,500 per qualified lead · proposed 3% completed-installation referral fee", "commission_rate": "3", "commission_types": ["installation"],
         "note": "Vanman refers enquiries to independently qualified installers. Technical assessments, quotations and installations remain the responsibility of appropriately licensed partners."
     },
     "workflowgenius": {
@@ -158,7 +158,7 @@ def register(app, helpers):
         "propertyconnect": PRODUCTS["propertyconnect"]["pricing"],
         "solarconnect": PRODUCTS["solarconnect"]["pricing"],
     }
-    PRODUCT_SLUGS = {key + "-ai": key for key in PRODUCTS}
+    PRODUCT_SLUGS = {alias: key for key in PRODUCTS for alias in (key, key + "-ai")}
 
     @bp.get("/products/<slug>")
     def public_product(slug):
@@ -174,7 +174,7 @@ def register(app, helpers):
 
     @require_login
     def hub():
-        return page("Vanman SaaS Suite", """<div class=heading><div><div class=eyebrow>VANMAN · PRODUCT PORTFOLIO</div><h1>All ten SaaS products</h1><p class=muted>Shared workspace, sign-in and security foundation. Each product is an early MVP.</p></div></div><div class=cards>
+        return page("Vanman SaaS Suite", """<div class=heading><div><div class=eyebrow>VANMAN · PRODUCT PORTFOLIO</div><h1>All fifteen SaaS products</h1><p class=muted>Shared workspace, sign-in and security foundation. Each product is an early MVP.</p></div></div><div class=cards>
         <a class=card href="{{ url_for('vanman_autobiz.index') }}"><div class=eyebrow>01 · SME OPERATIONS</div><h3>AutoBiz AI</h3><p>Customers, appointments and follow-ups.</p><strong>Open product →</strong></a>
         {% for slug,p in products.items() %}<a class=card href="{{ url_for('vanman_suite.product',slug=slug) }}"><div class=eyebrow>{{ loop.index+1 }} · {{ p.category }}</div><h3>{{ p.name }}</h3><p>{{ p.summary }}</p><div class=price>{{ p.pricing or "Contact for pricing" }}</div><strong>Open your {{ p.name }} homepage →</strong></a>{% endfor %}
         </div><section class=panel><strong>Release status:</strong> MVP foundations, not a claim of full production readiness. External publishing, AI customer communication, financial reconciliation and other high-risk integrations remain gated until separately tested.</section>""", products=PRODUCTS)
@@ -203,7 +203,7 @@ def register(app, helpers):
         <label class=field>Title / reference<input name=title required minlength=2 maxlength=180></label>
         <label class=field>{{ p.fields[0] }}<input name=field_one maxlength=500></label>
         <label class=field>{{ p.fields[1] }}<textarea name=details rows=3 maxlength=4000></textarea></label>
-        <label class=field>Amount (KSh, optional)<input type=number name=amount_kes min=0 step=.01></label>
+        <label class=field>Order / transaction value (KSh, optional)<input type=number name=amount_kes min=0 step=.01></label>{% if p.commission_rate %}<p class=brief>Indicative commission: {{ p.commission_rate }}% of the value recorded for an eligible completed transaction. Estimate only; no partner payout or automatic deduction is enabled.</p>{% endif %}
         <label class=field>Due date (optional)<input type=date name=due_date></label>
         <button class=button>Save record</button></form></section>
         <section class=panel><h2>Workspace records · {{ rows|length }}</h2>{% for r in rows %}<div class=row><div><strong>{{ r.title }}</strong><small>{{ p.labels[r.record_type] }} · {{ r.created_at.strftime('%d %b %Y') }}{% if r.amount_kes is not none %} · KSh {{ '{:,.2f}'.format(r.amount_kes) }}{% endif %}</small><small>{{ r.metadata.get('field_one','') }}{% if r.details %} · {{ r.details }}{% endif %}</small></div><span class=status>{{ r.status }}</span></div>{% else %}<p class=muted>No records yet. Add your first record using the form.</p>{% endfor %}</section></div>
@@ -242,7 +242,11 @@ def register(app, helpers):
             except ValueError:
                 flash("Enter a valid due date.", "error")
                 return redirect(url_for("vanman_suite.product", slug=slug))
-        metadata = json.dumps({"field_one": field_one})
+        commission_estimate = None
+        commission_rate = p.get("commission_rate")
+        if amount is not None and record_type in p.get("commission_types", []):
+            commission_estimate = (amount * Decimal(str(commission_rate)) / Decimal("100")).quantize(Decimal("0.01"))
+        metadata = json.dumps({"field_one": field_one, "commission_rate": commission_rate if commission_estimate is not None else None, "commission_estimate_kes": float(commission_estimate) if commission_estimate is not None else None})
         with user_db(user) as conn:
             rid = str(uuid4())
             conn.execute(text("""
