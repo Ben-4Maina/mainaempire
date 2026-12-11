@@ -60,6 +60,8 @@ def decide_status(current_status, decision, expires_at, now=None, authorized=Fal
     """Pure state transition guard; authorization must be supplied by route code."""
     if not authorized:
         raise ApprovalError("Only an authorized workspace owner or administrator may decide.")
+    if requested_by is not None and reviewer_id is not None and str(requested_by) == str(reviewer_id):
+        raise ApprovalError("The requester cannot approve their own request.")
     if current_status != "pending":
         raise ApprovalError("Only pending approval requests can be decided.")
     if decision not in ("approved", "rejected"):
