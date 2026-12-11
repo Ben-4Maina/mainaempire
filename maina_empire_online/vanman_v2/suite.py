@@ -135,8 +135,8 @@ PRODUCTS = {
     "deliveryflow": {
         "name": "DeliveryFlow", "category": "Logistics marketplace",
         "summary": "Manage delivery requests, independent operator records and dispatch hand-offs.",
-        "types": ["delivery_request", "operator", "dispatch"],
-        "labels": {"delivery_request": "Delivery request", "operator": "Operator profile", "dispatch": "Dispatch record"},
+        "types": ["delivery_request", "operator", "dispatch", "tracking_update"],
+        "labels": {"delivery_request": "Delivery request", "operator": "Operator profile", "dispatch": "Dispatch record", "tracking_update": "Manual tracking update"},
         "fields": ["Pickup / drop-off or operator reference", "Cargo, timing, service and hand-off notes"],
         "pricing": "KSh 100–300 booking fee + 8% of completed delivery value", "commission_rate": "8", "commission_types": ["delivery_request"],
         "note": "Marketplace coordination only. Transport is provided by independently verified operators; Vanman does not claim to own vehicles or operate a licensed carrier service."
@@ -162,8 +162,8 @@ PRODUCTS = {
     "propertyconnect": {
         "name": "PropertyConnect", "category": "Property lead generation",
         "summary": "Organise property enquiries, viewing requests and referral records for verified property firms.",
-        "types": ["property_lead", "viewing", "referral"],
-        "labels": {"property_lead": "Property lead", "viewing": "Viewing request", "referral": "Referral record"},
+        "types": ["property_listing", "property_lead", "viewing", "referral"],
+        "labels": {"property_listing": "Property listing", "property_lead": "Property lead", "viewing": "Viewing request", "referral": "Referral record"},
         "fields": ["Property / buyer / tenant reference", "Budget, location, requirements and consent notes"],
         "pricing": "KSh 2,500 per qualified lead · proposed 1% success referral fee where lawful and agreed", "commission_rate": "1", "commission_types": ["referral"],
         "note": "Lead-generation and referral workflow only. Listings and partners must be verified; regulated agency activity and success fees require appropriate licensing and written agreements."
@@ -171,8 +171,8 @@ PRODUCTS = {
     "solarconnect": {
         "name": "SolarConnect", "category": "Renewable energy referrals",
         "summary": "Capture solar enquiries, assessment requests and qualified installer referrals.",
-        "types": ["solar_lead", "assessment", "installation"],
-        "labels": {"solar_lead": "Solar customer lead", "assessment": "Site assessment", "installation": "Completed installation"},
+        "types": ["solar_lead", "assessment", "quotation", "installation"],
+        "labels": {"solar_lead": "Solar customer lead", "assessment": "Site assessment", "quotation": "Installer quotation", "installation": "Completed installation"},
         "fields": ["Customer / site reference", "Energy needs, location, consent and assessment notes"],
         "pricing": "KSh 1,500 per qualified lead · proposed 3% completed-installation referral fee", "commission_rate": "3", "commission_types": ["installation"],
         "note": "Vanman refers enquiries to independently qualified installers. Technical assessments, quotations and installations remain the responsibility of appropriately licensed partners."
