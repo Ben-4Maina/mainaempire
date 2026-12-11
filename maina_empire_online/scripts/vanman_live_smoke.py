@@ -52,7 +52,7 @@ def main(argv=None):
         ("/divisions/marketing", 404), ("/divisions/subsidiary-portfolio", 404),
         ("/divisions/cybershield-ai", 404), ("/app", 302),
         ("/static/favicon.svg", 200), ("/favicon.ico", 302),
-    ] + [("/products/" + slug, 200) for slug, _ in PRODUCTS]
+    ] + [("/products/" + slug, 200) for slug, _ in PRODUCTS] + [("/products/" + slug, 404) for slug in RETIRED_PRODUCT_SLUGS]
     for path, expected in checks:
         try:
             status, headers, body = fetch(opener, base_url, path)
