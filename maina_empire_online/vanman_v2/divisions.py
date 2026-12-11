@@ -1,7 +1,8 @@
-"""Legacy division endpoints are intentionally retired; Vanman now publishes five products only."""
+"""Legacy division routes are intentionally retired."""
 from flask import Blueprint, abort
 
 bp = Blueprint("vanman_divisions", __name__)
+DIVISIONS = {}
 
 def register(app, helpers):
     @bp.get("/divisions")
