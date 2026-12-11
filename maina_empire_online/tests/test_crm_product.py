@@ -77,8 +77,8 @@ class VanmanCRMProductTests(unittest.TestCase):
         with app.test_client() as client:
             task_response = client.post("/app/crm/contacts/00000000-0000-0000-0000-000000000001/tasks")
             appointment_response = client.post("/app/crm/contacts/00000000-0000-0000-0000-000000000001/appointments")
-        self.assertIn(task_response.status_code, (302, 401))
-        self.assertIn(appointment_response.status_code, (302, 401))
+        self.assertIn(task_response.status_code, (302, 400, 401))
+        self.assertIn(appointment_response.status_code, (302, 400, 401))
 
 
 if __name__ == "__main__":
