@@ -51,6 +51,17 @@ class PublicFiveProductPageTests(unittest.TestCase):
                 self.assertIn(name.encode(), response.data)
                 self.assertIn(b"Availability and scope", response.data)
 
+    def test_public_discovery_metadata_excludes_private_workspace_routes(self):
+        robots = self.client.get("/robots.txt")
+        self.assertEqual(robots.status_code, 200)
+        self.assertIn(b"Disallow: /app", robots.data)
+        sitemap = self.client.get("/sitemap.xml")
+        self.assertEqual(sitemap.status_code, 200)
+        body = sitemap.get_data(as_text=True)
+        for slug in ("vanman-crm", "workflowgenius", "commercepilot", "supportbot", "profitpilot"):
+            self.assertIn(f"/products/{slug}", body)
+        self.assertNotIn("/app", body)
+
     def test_unknown_or_retired_product_slug_returns_404(self):
         self.assertEqual(self.client.get("/products/crm-flow").status_code, 404)
         self.assertEqual(self.client.get("/products/vanguard-logistics").status_code, 404)
