@@ -13,6 +13,14 @@ PRODUCTS = (
     ("profitpilot", "ProfitPilot"),
 )
 
+RETIRED_PRODUCT_SLUGS = (
+    "leadgenius", "hireflow", "estateflow", "marketflow", "eduflow", "deliveryflow",
+    "learninghub", "tradeconnect", "propertyconnect", "solarconnect",
+    "vanman-software", "vanman-saas", "vanman-apps", "vanman-web",
+    "vanman-digital", "vanman-search", "vanman-media", "vanman-advertising",
+    "vanman-commerce", "vanman-market",
+)
+
 class NoRedirectHandler(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
