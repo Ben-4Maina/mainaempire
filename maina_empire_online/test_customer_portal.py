@@ -420,8 +420,11 @@ def test_public_homepage_is_accessible_without_login(client):
     response = client.get("/")
     assert response.status_code == 200
     assert b"VANMAN" in response.data
-    assert b"Vanguard Logistics" in response.data
-    assert b"Create a customer account" in response.data
+    assert b"Create account" in response.data
+    for product in (b"Vanman CRM", b"WorkflowGenius", b"CommercePilot", b"SupportBot", b"ProfitPilot"):
+        assert product in response.data
+    for retired in (b"Vanguard Logistics", b"Marketing", b"Subsidiary Portfolio"):
+        assert retired not in response.data
 
 
 def test_internal_dashboard_remains_login_protected(client):
@@ -505,23 +508,52 @@ def test_homepage_has_no_admin_button_in_main_navigation_and_links_to_separate_a
     response = client.get("/")
     assert response.status_code == 200
     assert b"Staff / Admin" not in response.data
-    assert b'href="/admin"' in response.data
+    assert b'href="/admin"' not in response.data
+    assert b'href="/portal/login"' in response.data
+    assert b'href="/portal/register"' in response.data
 
 
-def test_public_homepage_shows_approved_services_and_business_os_plans(client):
+def test_public_homepage_shows_only_the_five_focus_products(client):
     response = client.get("/")
     assert response.status_code == 200
-    for label in (
-        b"Business profile", b"KSh 2,500", b"Social media content",
-        b"KSh 3,000", b"Marketing strategy", b"KSh 5,000",
-        b"Business automation consultation", b"KSh 7,500",
-        b"Proposal / quotation writing", b"Starter", b"Growth",
-        b"Professional", b"Enterprise", b"50% deposit",
-        b"Remaining 50%", "2–3 working days".encode("utf-8"),
+    expected = (
+        b"Vanman CRM", b"WorkflowGenius", b"CommercePilot",
+        b"SupportBot", b"ProfitPilot",
+    )
+    for product in expected:
+        assert product in response.data
+    assert response.data.count(b'<article class="card">') == 5
+    assert b"Vanguard Logistics" not in response.data
+    assert b"Marketing strategy" not in response.data
+    assert b"Business profile" not in response.data
+
+
+def test_public_product_catalogue_contains_exactly_five_products(client):
+    response = client.get("/products")
+    assert response.status_code == 200
+    for product in (
+        b"Vanman CRM", b"WorkflowGenius", b"CommercePilot",
+        b"SupportBot", b"ProfitPilot",
     ):
-        assert label in response.data
-    assert b"AI sales intelligence" not in response.data
-    assert b"Logistics coordination" not in response.data
+        assert product in response.data
+    assert response.data.count(b'class="product-card"') == 5
+    assert b"Vanguard Logistics" not in response.data
+    assert b"crm-flow" not in response.data
+
+
+def test_all_five_public_product_detail_pages_load(client):
+    for slug in (
+        "vanman-crm", "workflowgenius", "commercepilot",
+        "supportbot", "profitpilot",
+    ):
+        response = client.get(f"/products/{slug}")
+        assert response.status_code == 200, slug
+        assert b"request product access" in response.data.lower() or b"request access" in response.data.lower(), slug
+
+
+def test_retired_product_slug_is_not_publicly_available(client):
+    response = client.get("/products/crm-flow")
+    assert response.status_code == 404
 
 
 def test_signed_in_customer_visiting_public_homepage_sees_customer_workspace(client):
