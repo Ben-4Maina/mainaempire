@@ -68,6 +68,22 @@ DIVISIONS = {
   "plans":[("Starter","KSh 999","Monthly · proposed"),("Business","KSh 2,499","Monthly · proposed"),("Professional","KSh 4,999","Monthly · proposed"),("Enterprise","Custom quote","Monthly · scoped")],
   "note":"Plan prices are earlier illustrative proposals, not approved market-tested checkout prices. Plan limits and product entitlements must be confirmed before charging."
  },
+ "digital-technology":{
+  "name":"Digital Technology Division","summary":"Ten specialist technology businesses under Vanman Empire, sharing one secure account and workspace foundation while keeping each business's services and records distinct.",
+  "branches":[
+   ("vanman-software","Vanman Software","Custom business systems, inventory, CRM, HR and payroll workflows, invoicing, bookings, dashboards and API integrations.","Custom quote","Discovery-led project"),
+   ("vanman-saas","Vanman SaaS","Subscription software products for customer management, operations and business productivity. First product: Vanman CRM.","Plans to be confirmed","Subscription; no new price activated"),
+   ("vanman-apps","Vanman Apps","Mobile application design and development for businesses. First offer: Vanman Business app.","Custom quote","Project-based; scope required"),
+   ("vanman-web","Vanman Web","Business websites, online stores, website builder projects and ongoing maintenance.","Custom quote","Build and maintenance scoped separately"),
+   ("vanman-digital","Vanman Digital","Digital transformation consulting, workflow discovery and business process automation.","Custom quote","Assessment-led engagement"),
+   ("vanman-search","Vanman Search","Business and product discovery directory, beginning with a curated Kenyan business discovery experience.","Early access / enquire","Listings require owner verification and consent"),
+   ("vanman-media","Vanman Media","Business and technology publication, editorial features, video and podcast production.","Enquire","Editorial and production services; no audience claims"),
+   ("vanman-advertising","Vanman Advertising","Campaign planning, management and reporting across customer-approved third-party advertising platforms.","Custom quote","Management fee separate from ad spend"),
+   ("vanman-commerce","Vanman Commerce","Online store setup, product catalogues, checkout and order-management workflows.","Custom quote","Checkout activation subject to payment and fulfilment tests"),
+   ("vanman-market","Vanman Market","Buyer-seller marketplace foundation with seller onboarding, product discovery and proposed commissions.","Early access / enquire","No live sellers, listings or payouts implied")
+  ],
+  "note":"These are the ten businesses in the Digital Technology Division. Initial public pages support discovery and enquiries; they do not imply that every service, marketplace, mobile app, checkout, listing, integration or payout is already operational. Prices are confirmed by written scope before payment. Shared login does not remove workspace-level access controls."
+ },
  "marketing":{
   "name":"Marketing","summary":"Campaign strategy, content production, advertising operations and reporting.",
   "branches":[
