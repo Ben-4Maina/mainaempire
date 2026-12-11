@@ -43,6 +43,21 @@ def validate_inventory_fields(product_key, record_type, sku_value, quantity_valu
     return {"sku": sku, "quantity_delta": str(delta), "movement": direction}
 
 
+def validate_record_status_transition(current_status, new_status):
+    """Enforce a simple forward-only lifecycle for workspace product records."""
+    allowed = {
+        "open": {"open", "in_progress", "cancelled"},
+        "in_progress": {"in_progress", "completed", "cancelled"},
+        "completed": {"completed"},
+        "cancelled": {"cancelled"},
+    }
+    current = str(current_status or "").strip()
+    target = str(new_status or "").strip()
+    if current not in allowed or target not in allowed[current]:
+        raise ValueError("Invalid status transition. Move open records to in progress, then completed, or cancel them.")
+    return target
+
+
 def inventory_balances(rows):
     """Return per-SKU balances from opening quantities and signed movements."""
     balances = {}
@@ -505,8 +520,10 @@ def register(app, helpers):
             """), {"id": record_id, "w": w["id"], "product": slug}).mappings().first()
             if not current:
                 abort(404)
-            if current["status"] in ("completed", "cancelled") and current["status"] != status:
-                flash("Completed or cancelled records cannot be reopened or changed.", "error")
+            try:
+                status = validate_record_status_transition(current["status"], status)
+            except ValueError as exc:
+                flash(str(exc), "error")
                 return redirect(url_for("vanman_suite.product", slug=slug))
             metadata = current.get("metadata") or {}
             if slug == "commercepilot" and current["record_type"] == "store_order" and status == "cancelled" and current["status"] != "cancelled":

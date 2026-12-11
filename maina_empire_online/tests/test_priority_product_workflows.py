@@ -132,6 +132,24 @@ class PriorityProductWorkflowTests(unittest.TestCase):
             self.assertEqual(len({group["record_type"] for group in groups}), len(groups))
             self.assertTrue(all(group["fields"] for group in groups))
 
+
+    def test_product_record_status_transitions_are_forward_only(self):
+        from vanman_v2.suite import validate_record_status_transition
+
+        self.assertEqual(validate_record_status_transition("open", "in_progress"), "in_progress")
+        self.assertEqual(validate_record_status_transition("in_progress", "completed"), "completed")
+        self.assertEqual(validate_record_status_transition("open", "cancelled"), "cancelled")
+        self.assertEqual(validate_record_status_transition("completed", "completed"), "completed")
+        self.assertEqual(validate_record_status_transition("cancelled", "cancelled"), "cancelled")
+        for current, target in (
+            ("open", "completed"), ("completed", "open"),
+            ("completed", "in_progress"), ("cancelled", "open"),
+            ("cancelled", "completed"), ("unknown", "open"),
+        ):
+            with self.subTest(current=current, target=target):
+                with self.assertRaisesRegex(ValueError, "Invalid status transition"):
+                    validate_record_status_transition(current, target)
+
     def test_priority_product_workspaces_and_status_route_are_registered(self):
         rules = {rule.rule for rule in app.url_map.iter_rules()}
         self.assertIn("/app/suite/<slug>", rules)
