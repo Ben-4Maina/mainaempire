@@ -1,0 +1,55 @@
+import unittest
+from datetime import datetime, timedelta, timezone
+
+from vanman_v2.approvals import (
+    ALLOWED_ACTIONS, ApprovalError, decide_status, validate_request,
+)
+
+
+class ApprovalValidationTests(unittest.TestCase):
+    def test_all_high_impact_action_types_are_explicitly_allowlisted(self):
+        self.assertEqual(len(ALLOWED_ACTIONS), 9)
+        self.assertIn("payment_refund", ALLOWED_ACTIONS)
+        self.assertIn("production_migration", ALLOWED_ACTIONS)
+
+    def test_valid_request_is_normalized_and_json_encoded(self):
+        action, actor, key, encoded, hours = validate_request(
+            "payout", {"amount_kes": 500, "currency": "KES"},
+            "owner-1", "payout:invoice-10", 48,
+        )
+        self.assertEqual((action, actor, key, hours), ("payout", "owner-1", "payout:invoice-10", 48))
+        self.assertIn('"amount_kes":500', encoded)
+
+    def test_unknown_action_is_rejected(self):
+        with self.assertRaises(ApprovalError):
+            validate_request("send_all_emails", {}, "owner", "key")
+
+    def test_payload_must_be_small_json_object(self):
+        with self.assertRaises(ApprovalError):
+            validate_request("payout", ["not", "an", "object"], "owner", "key")
+        with self.assertRaises(ApprovalError):
+            validate_request("payout", {"text": "x" * 17000}, "owner", "key")
+
+    def test_expiry_bounds_are_enforced(self):
+        for hours in (0, 169, -1):
+            with self.subTest(hours=hours), self.assertRaises(ApprovalError):
+                validate_request("payout", {}, "owner", "key", hours)
+
+    def test_only_authorized_owner_or_admin_can_decide(self):
+        with self.assertRaisesRegex(ApprovalError, "authorized"):
+            decide_status("pending", "approved", None, authorized=False)
+
+    def test_pending_request_can_be_approved_or_rejected(self):
+        self.assertEqual(decide_status("pending", "approved", None, authorized=True), "approved")
+        self.assertEqual(decide_status("pending", "rejected", None, authorized=True), "rejected")
+
+    def test_already_decided_or_expired_requests_cannot_be_reused(self):
+        with self.assertRaises(ApprovalError):
+            decide_status("approved", "rejected", None, authorized=True)
+        expired = datetime.now(timezone.utc) - timedelta(minutes=1)
+        with self.assertRaisesRegex(ApprovalError, "expired"):
+            decide_status("pending", "approved", expired, authorized=True)
+
+
+if __name__ == "__main__":
+    unittest.main()
