@@ -747,10 +747,10 @@ def crm_contact_edit(contact_id):
    {"id":contact_id,"w":w["id"]}).mappings().first()
  if not contact:abort(404)
  if contact["owner_id"]!=u["id"]:abort(403)
-   with user_db(u) as c:
-   tasks=[dict(x) for x in c.execute(text("select id::text,title,description,due_at,priority,status from public.v2_autobiz_tasks where workspace_id=cast(:w as uuid) and contact_id=cast(:id as uuid) order by due_at nulls last,created_at desc limit 50"),{"w":w["id"],"id":contact_id}).mappings()]
-   appointments=[dict(x) for x in c.execute(text("select id::text,title,description,starts_at,ends_at,status,reminder_minutes from public.v2_autobiz_appointments where workspace_id=cast(:w as uuid) and contact_id=cast(:id as uuid) order by starts_at desc limit 50"),{"w":w["id"],"id":contact_id}).mappings()]
-return page("Edit contact","""<div class=heading><div><div class=eyebrow>VANMAN CRM</div><h1>Edit contact</h1></div><a class="button secondary" href="{{ url_for('crm') }}">Back to CRM</a></div>
+ with user_db(u) as c:
+  tasks=[dict(x) for x in c.execute(text("select id::text,title,description,due_at,priority,status from public.v2_autobiz_tasks where workspace_id=cast(:w as uuid) and contact_id=cast(:id as uuid) order by due_at nulls last,created_at desc limit 50"),{"w":w["id"],"id":contact_id}).mappings()]
+  appointments=[dict(x) for x in c.execute(text("select id::text,title,description,starts_at,ends_at,status,reminder_minutes from public.v2_autobiz_appointments where workspace_id=cast(:w as uuid) and contact_id=cast(:id as uuid) order by starts_at desc limit 50"),{"w":w["id"],"id":contact_id}).mappings()]
+ return page("Edit contact","""<div class=heading><div><div class=eyebrow>VANMAN CRM</div><h1>Edit contact</h1></div><a class="button secondary" href="{{ url_for('crm') }}">Back to CRM</a></div>
  <section class=panel><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}">
  <label class=field>Name<input name=name value="{{ contact.name }}" required minlength=2 maxlength=180></label>
  <label class=field>Company<input name=company value="{{ contact.company }}" maxlength=180></label>
