@@ -13,8 +13,7 @@ class FocusProductWorkflowTests(unittest.TestCase):
         self.assertFalse(workspace_can_write({"role": "viewer"}))
 
     def test_five_focus_products_are_registered(self):
-        for key in ("supportbot", "workflowgenius", "commercepilot", "profitpilot"):
-            self.assertIn(key, PRODUCTS)
+        self.assertEqual(set(PRODUCTS), {"supportbot", "workflowgenius", "commercepilot", "profitpilot"})
         self.assertTrue(PRODUCTS["commercepilot"]["types"])
 
     def test_supportbot_knowledge_requires_source_and_review_state(self):
