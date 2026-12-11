@@ -60,7 +60,7 @@ BASE="""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewpo
 <link rel=icon type=image/svg+xml href="{{ url_for('static', filename='favicon.svg') }}">
 <title>{{ title }} · Vanman</title><style>
 :root{font-family:Inter,ui-sans-serif,system-ui;color:#172033;background:#f5f7fb}*{box-sizing:border-box}body{margin:0}.top{background:#101c34;color:white;padding:15px max(22px,calc((100% - 1160px)/2));display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}.brand{font-weight:850;letter-spacing:.12em;color:white;text-decoration:none}.brand span{display:inline-grid;place-items:center;background:#6b8cff;color:#fff;width:34px;height:34px;border-radius:10px;margin-right:9px}.brand small{display:block;font-size:9px;letter-spacing:.16em;color:#9daecb;margin-left:44px;margin-top:-7px}.nav{display:flex;gap:17px;align-items:center;flex-wrap:wrap}.nav a,.nav button{color:#dbe4f7;text-decoration:none;font-size:13px;background:none;border:0;cursor:pointer}.nav-menu{position:relative;color:#dbe4f7;font-size:13px}.nav-menu summary{cursor:pointer;list-style:none}.nav-menu summary::-webkit-details-marker{display:none}.nav-dropdown{position:absolute;right:0;top:28px;z-index:20;min-width:205px;max-height:70vh;overflow:auto;padding:9px;background:#fff;border:1px solid #e5eaf3;border-radius:12px;box-shadow:0 12px 30px #07152a30}.nav-dropdown a{display:block;color:#20304b;padding:9px 11px;border-radius:7px}.nav-dropdown a:hover{background:#edf2ff}.wrap{max-width:1160px;margin:36px auto;padding:0 22px;min-height:72vh}.hero{padding:65px 0 55px}.eyebrow{font-size:11px;font-weight:800;letter-spacing:.16em;color:#5474d8;text-transform:uppercase}.hero h1{font-size:clamp(42px,7vw,72px);line-height:1.04;letter-spacing:-.055em;margin:17px 0}.hero h1 span{color:#5979df}.hero p{font-size:18px;color:#65718a;max-width:650px;line-height:1.7}.button{display:inline-block;background:#315be8;color:white;border:0;border-radius:10px;padding:12px 18px;font-weight:700;text-decoration:none;cursor:pointer}.secondary{background:white;color:#28416d;border:1px solid #dce3f0}.button.full{width:100%;text-align:center}.button.small{padding:8px 12px;font-size:12px}.cards,.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:22px 0 34px}.card,.panel,.metric,.auth{background:white;border:1px solid #e5eaf3;border-radius:16px;padding:22px;box-shadow:0 5px 20px #15284a08}.card h3,.panel h2{margin:10px 0}.card p,.muted{color:#68758d;line-height:1.6}.card a{color:#315be8;text-decoration:none;font-weight:700}.metric span,.metric small{display:block;color:#738098;font-size:13px}.metric strong{display:block;font-size:29px;margin:8px 0}.heading{display:flex;justify-content:space-between;align-items:end;gap:18px;flex-wrap:wrap;margin-bottom:24px}.heading h1{font-size:36px;letter-spacing:-.04em;margin:8px 0}.role,.status{font-size:11px;background:#edf2ff;color:#3659bc;padding:6px 9px;border-radius:20px}.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}.auth{max-width:460px;margin:45px auto;padding:32px}.auth h1{font-size:32px;margin:8px 0}.auth p{color:#68758d}.field{display:block;margin:15px 0;font-size:13px;font-weight:700}.field input,.field textarea,.field select{display:block;width:100%;padding:12px;margin-top:7px;border:1px solid #dbe2ee;border-radius:9px;font:inherit;background:#fff}.notice{padding:12px 15px;border-radius:10px;margin:10px 0;background:#eaf1ff;color:#23458e}.notice.error{background:#fff0ef;color:#9e2d26}.notice.success{background:#eaf8f0;color:#17623b}.table{width:100%;border-collapse:collapse}.table th,.table td{text-align:left;padding:12px;border-bottom:1px solid #edf0f5;font-size:13px}.table th{color:#77839a}.row{display:flex;justify-content:space-between;gap:14px;align-items:center;padding:13px 0;border-bottom:1px solid #edf0f5}.row small{display:block;color:#77839a;margin-top:5px}.inline{display:inline}.price{font-size:21px;font-weight:800;margin:12px 0}.footer{text-align:center;color:#8a94a8;font-size:12px;padding:25px}.brief{font-size:12px;color:#718099}.keybox{overflow-wrap:anywhere;background:#101c34;color:#fff;padding:15px;border-radius:9px}.warning{border-color:#f3d49b;background:#fffaf0}
-</style></head><body><header class=top><a class=brand href="{{ url_for('home') }}"><span>V</span>VANMAN<small>BUSINESS OPERATING SYSTEM</small></a><nav class=nav>{% if user %}<a href="{{ url_for('dashboard') }}">Workspace</a><a href="{{ url_for('vanman_divisions.directory') }}">Divisions</a><a href="{{ url_for('catalogue') }}">Services &amp; Order</a><a href="{{ url_for('my_orders') }}">My orders</a><details class=nav-menu><summary>More tools</summary><div class=nav-dropdown><a href="/static/guides/index.html">Guides</a><a href="{{ url_for('crm') }}">CRM</a><a href="{{ url_for('vanman_autobiz.index') }}">AutoBiz AI</a><a href="{{ url_for('vanman_suite.hub') }}">All SaaS products</a><a href="{{ url_for('desk') }}">Desk &amp; Support</a><a href="{{ url_for('analytics') }}">Analytics</a><a href="{{ url_for('developer') }}">Developer</a><a href="{{ url_for('vanman_features.subscriptions') }}">Billing</a><a href="{{ url_for('vanman_features.team') }}">Team &amp; access</a><a href="{{ url_for('vanman_features.files') }}">Files</a><a href="{{ url_for('vanman_cybershield.index') }}">CyberShield AI</a>{% if admin %}<a href="{{ url_for('admin') }}">Admin console</a><a href="{{ url_for('vanman_integrations.index') }}">Integrations</a>{% endif %}</div></details><form class=inline method=post action="{{ url_for('logout') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button>Sign out</button></form>{% else %}<a href="{{ url_for('vanman_divisions.directory') }}">Divisions</a><a class=button href="{{ url_for('public_products') }}">Services &amp; Order</a><a href="/static/guides/index.html">Guides</a><a href="{{ url_for('login') }}">Sign in</a><a href="{{ url_for('admin_login') }}">Administrator</a><a class=button href="{{ url_for('signup') }}">Create account</a>{% endif %}</nav></header><main class=wrap>{% for category,msg in messages %}<div class="notice {{ category }}">{{ msg }}</div>{% endfor %}{{ body }}</main><footer class=footer>© {{ year }} Vanman Technologies · Secure business tools</footer></body></html>"""
+</style></head><body><header class=top><a class=brand href="{{ url_for('home') }}"><span>V</span>VANMAN<small>BUSINESS OPERATING SYSTEM</small></a><nav class=nav>{% if user %}<a href="{{ url_for('dashboard') }}">Workspace</a><a href="{{ url_for('vanman_divisions.directory') }}">Divisions</a><a href="{{ url_for('catalogue') }}">Services &amp; Order</a><a href="{{ url_for('my_orders') }}">My orders</a><details class=nav-menu><summary>More tools</summary><div class=nav-dropdown><a href="/static/guides/index.html">Guides</a><a href="{{ url_for('crm') }}">CRM</a><a href="{{ url_for('vanman_autobiz.index') }}">AutoBiz AI</a><a href="{{ url_for('vanman_suite.hub') }}">All SaaS products</a><a href="{{ url_for('desk') }}">Desk &amp; Support</a><a href="{{ url_for('analytics') }}">Analytics</a><a href="{{ url_for('developer') }}">Developer</a><a href="{{ url_for('vanman_features.subscriptions') }}">Billing</a><a href="{{ url_for('vanman_features.team') }}">Team &amp; access</a><a href="{{ url_for('vanman_features.files') }}">Files</a><a href="{{ url_for('vanman_cybershield.index') }}">CyberShield AI</a>{% if admin %}<a href="{{ url_for('admin') }}">Admin console</a><a href="{{ url_for('vanman_integrations.index') }}">Integrations</a>{% endif %}</div></details><form class=inline method=post action="{{ url_for('logout') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button>Sign out</button></form>{% else %}<a href="{{ url_for('public_products') }}">Products</a><a href="/static/guides/index.html">Guides</a><a href="{{ url_for('login') }}">Sign in</a><a href="{{ url_for('admin_login') }}">Administrator</a><a class=button href="{{ url_for('signup') }}">Create account</a>{% endif %}</nav></header><main class=wrap>{% for category,msg in messages %}<div class="notice {{ category }}">{{ msg }}</div>{% endfor %}{{ body }}</main><footer class=footer>© {{ year }} Vanman Technologies · Secure business tools</footer></body></html>"""
 
 def page(title,body,**ctx):
  user=current_user()
@@ -340,65 +340,66 @@ def readiness():
 def favicon_ico():
  return redirect(url_for("static",filename="favicon.svg"),code=302)
 
+PUBLIC_PRODUCTS = {
+ "vanman-crm": {
+  "slug":"vanman-crm","name":"Vanman CRM","category":"Customer relationship management",
+  "summary":"Keep customer records, leads, follow-ups and appointments organised in one workspace.",
+  "status":"Focused launch product",
+  "features":["Customer and company records","Lead pipeline and sales stages","Follow-up tasks and appointments","Workspace-scoped activity and audit events"],
+  "scope":"CRM records, lead management and follow-ups. Access is subject to workspace membership and role permissions."
+ },
+ "workflowgenius": {
+  "slug":"workflowgenius","name":"WorkflowGenius","category":"Workflow management",
+  "summary":"Document repeatable processes, assign owners and track manual runs with human approvals.",
+  "status":"Early access",
+  "features":["Workflow templates and steps","Assigned owners and reviewers","Manual-review run records","Approval and status tracking"],
+  "scope":"Workflow documentation and manual run tracking only. Automated external execution and integrations are not generally available."
+ },
+ "commercepilot": {
+  "slug":"commercepilot","name":"CommercePilot","category":"Inventory and order operations",
+  "summary":"Track products, stock movements and internal order reservations.",
+  "status":"Focused launch product",
+  "features":["Product and SKU records","Stock-in and stock-out ledger","Stock-aware order reservation","Order cancellation and stock restoration"],
+  "scope":"Internal inventory and order workflows. External storefront, POS, courier and payment integrations require separate verification."
+ },
+ "supportbot": {
+  "slug":"supportbot","name":"SupportBot","category":"Customer support management",
+  "summary":"Organise support tickets, reviewed knowledge sources and human handoffs.",
+  "status":"Early access",
+  "features":["Support ticket categories and priorities","Knowledge source references","Knowledge review states","Human handoff tracking"],
+  "scope":"Support records and knowledge review. Autonomous AI responses and public AI chat are not enabled."
+ },
+ "profitpilot": {
+  "slug":"profitpilot","name":"ProfitPilot","category":"Financial visibility",
+  "summary":"Track income, expenses and documented forecasts with source references.",
+  "status":"Early access",
+  "features":["Income and expense records","Receipt and invoice references","Cash-flow notes","Assumption-based forecasts"],
+  "scope":"Management tracking only; not accounting, tax, audit or regulated financial advice. Verify entries against source records."
+ }
+}
+
+
 @app.get("/")
 def home():
- # One shared public homepage for visitors, customers and staff. Private
- # workspace and admin pages remain behind their existing authentication.
- return page("Vanman | One platform for business", """<style>
-.home-hero{display:grid;grid-template-columns:1.35fr .85fr;gap:28px;align-items:center;padding:44px 0 36px}
-.home-kicker{color:#5875d8;font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
-.home-hero h1{font-size:clamp(38px,6vw,66px);line-height:1.04;letter-spacing:-.055em;margin:14px 0}
-.home-hero h1 span{color:#5875d8}.home-lead{font-size:17px;line-height:1.75;color:#68758d;max-width:690px}
-.home-actions{display:flex;gap:11px;flex-wrap:wrap;margin:24px 0}
-.home-panel{background:linear-gradient(145deg,#101c34,#243e70);color:#fff;border-radius:22px;padding:28px;box-shadow:0 18px 48px #10234720}
-.home-panel p,.home-panel li{color:#d4def1;line-height:1.65}.home-panel h2{font-size:23px;margin:10px 0}
-.home-section{padding:34px 0}.home-section h2{font-size:30px;letter-spacing:-.04em;margin:8px 0}
-.home-section-intro{color:#68758d;max-width:720px;line-height:1.7}
-.home-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:15px;margin-top:20px}
-.home-tile{background:#fff;border:1px solid #e5eaf3;border-radius:16px;padding:21px;box-shadow:0 5px 20px #15284a08}
-.home-tile h3{margin:9px 0}.home-tile p{color:#68758d;line-height:1.65;font-size:14px}
-.home-tile a{color:#315be8;text-decoration:none;font-weight:750}
-.home-icon{width:39px;height:39px;border-radius:12px;background:#edf2ff;color:#315be8;display:grid;place-items:center;font-weight:850}
-.home-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;counter-reset:steps}
-.home-step{background:#fff;border:1px solid #e5eaf3;border-radius:14px;padding:18px}
-.home-step strong{display:block;margin-bottom:7px}.home-step p{font-size:13px;color:#68758d;line-height:1.6}
-.home-cta{margin:24px 0 12px;padding:27px;border-radius:18px;background:#edf2ff;display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap}
-.home-cta p{color:#68758d;margin:6px 0 0}
-@media(max-width:760px){.home-hero{grid-template-columns:1fr;padding-top:24px}.home-panel{padding:22px}.home-section{padding:24px 0}.home-section h2{font-size:26px}}
+ return page("Vanman | Five focused business products", """<style>
+.public-hero{padding:52px 0 34px}.public-hero h1{font-size:clamp(38px,6vw,66px);line-height:1.05;letter-spacing:-.05em;margin:14px 0}
+.public-hero h1 span{color:#5875d8}.public-hero p{font-size:17px;line-height:1.7;color:#68758d;max-width:760px}
+.product-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:25px 0}
+.product-card{background:#fff;border:1px solid #e5eaf3;border-radius:16px;padding:22px;box-shadow:0 5px 20px #15284a08;display:flex;flex-direction:column}
+.product-card h2{font-size:20px;margin:12px 0 8px}.product-card p{color:#68758d;line-height:1.6;font-size:14px;flex:1}
+.product-card a{color:#315be8;text-decoration:none;font-weight:750}.product-status{font-size:11px;color:#3659bc;background:#edf2ff;border-radius:20px;padding:6px 9px;display:inline-block;width:max-content}
+.product-icon{width:38px;height:38px;border-radius:11px;background:#edf2ff;color:#315be8;display:grid;place-items:center;font-weight:850}
+.public-cta{margin:28px 0;padding:26px;border-radius:18px;background:#edf2ff;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.public-cta p{color:#68758d;margin:6px 0}
 </style>
-<section class=home-hero>
- <div><div class=home-kicker>Vanman · Technology &amp; Business Solutions</div>
- <h1>One place to move your <span>business forward.</span></h1>
- <p class=home-lead>Discover practical business services, AI-assisted solutions and digital tools from Vanman. Whether you are exploring, placing a service request or managing your workspace, start here.</p>
- <div class=home-actions><a class=button href="{{ url_for('public_products') }}">Explore services &amp; order</a>{% if user %}<a class="button secondary" href="{{ url_for('dashboard') }}">Open my workspace</a>{% else %}<a class="button secondary" href="{{ url_for('signup') }}">Create an account</a><a class="button secondary" href="{{ url_for('login') }}">Sign in</a>{% endif %}</div>
- <p class=brief>Clear service scope · Transparent quotations · Customer-controlled account access</p>
- </div>
- <aside class=home-panel><div class=home-kicker style="color:#b8c9ff">A simple way to begin</div><h2>From need to delivery</h2>
- <ol><li>Explore the service catalogue.</li><li>Choose what you need and share a short brief.</li><li>Review the quotation and payment terms.</li><li>Track your request from your customer workspace.</li></ol>
- <p class=brief>A request is not a confirmed booking or payment. Work starts after scope, price and payment arrangements are confirmed.</p></aside>
-</section>
-<section class=home-section id=services><div class=home-kicker>Start with what you need</div><h2>Services and products</h2><p class=home-section-intro>One catalogue for Vanman services and digital products. Check the current availability and price before placing a request.</p>
- <div class=home-grid>
-  <article class=home-tile><div class=home-icon>01</div><h3>Business services</h3><p>Business profiles, content, marketing plans, proposals and practical business support.</p><a href="{{ url_for('public_products') }}">Browse and request →</a></article>
-  <article class=home-tile><div class=home-icon>AI</div><h3>Maina-AI</h3><p>AI-assisted research, content and business automation support, with appropriate human review.</p><a href="{{ url_for('public_products') }}">Explore available services →</a></article>
-  <article class=home-tile><div class=home-icon>OS</div><h3>Vanman Business OS</h3><p>A connected workspace direction for customer enquiries, service requests and business operations.</p><a href="{{ url_for('signup') }}">Get started →</a></article>
-  <article class=home-tile><div class=home-icon>+</div><h3>Custom requirements</h3><p>Have a need that is not listed? Send the team your requirements for review and quotation.</p><a href="mailto:vanmanltd052@gmail.com">Contact Vanman →</a></article>
- </div>
-</section>
-<section class=home-section id=divisions><div class=home-kicker>One connected ecosystem</div><h2>Our business divisions</h2><p class=home-section-intro>Explore the areas that make up the Vanman business ecosystem. Availability of individual services is shown in the catalogue.</p>
- <div class=home-grid>
-  <article class=home-tile><div class=home-icon>AI</div><h3>Maina-AI</h3><p>AI products, business research and practical automation services.</p></article>
-  <article class=home-tile><div class=home-icon>VL</div><h3>Vanguard Logistics</h3><p>Logistics and dispatch coordination enquiries.</p></article>
-  <article class=home-tile><div class=home-icon>MK</div><h3>Marketing</h3><p>Marketing strategy, content planning and customer-growth support.</p></article>
-  <article class=home-tile><div class=home-icon>SP</div><h3>Subsidiary Portfolio</h3><p>Business development and portfolio administration.</p></article>
- </div>
- <p style="margin-top:18px"><a href="{{ url_for('vanman_divisions.directory') }}">View division directory →</a></p>
-</section>
-<section class=home-section><div class=home-kicker>How it works</div><h2>Getting started is straightforward</h2>
- <div class=home-steps><article class=home-step><strong>1. Explore</strong><p>Browse the available services and product information.</p></article><article class=home-step><strong>2. Request</strong><p>Sign in or create an account, then submit your requirements.</p></article><article class=home-step><strong>3. Confirm</strong><p>Review the quotation, scope, timing and payment terms before proceeding.</p></article><article class=home-step><strong>4. Track</strong><p>Use your secure workspace to follow your requests and updates.</p></article></div>
-</section>
-<section class=home-cta><div><strong>Ready to get started with Vanman?</strong><p>Browse the catalogue or access your secure workspace.</p></div><a class=button href="{{ url_for('public_products') }}">Services &amp; Order</a></section>
-<section class=home-section><div class=home-kicker>Customer support</div><h2>Need help?</h2><p class=home-section-intro>For service enquiries, quotations and account assistance, contact the Vanman team. Private workspace and administration pages require sign-in and the appropriate access.</p><p><a href="mailto:vanmanltd052@gmail.com">vanmanltd052@gmail.com</a> · <a href="{{ url_for('login') }}">Customer sign in</a></p></section>""")
+<section class=public-hero><div class=eyebrow>VANMAN BUSINESS OS</div><h1>Five focused products.<br><span>One connected workspace.</span></h1>
+<p>Vanman is concentrating on five core business products for customer management, workflow coordination, commerce operations, customer support and financial visibility. Explore each product and its current scope below.</p>
+<div class=home-actions><a class=button href="{{ url_for('public_products') }}">Explore the five products</a>{% if user %}<a class="button secondary" href="{{ url_for('dashboard') }}">Open workspace</a>{% else %}<a class="button secondary" href="{{ url_for('signup') }}">Create account</a><a class="button secondary" href="{{ url_for('login') }}">Sign in</a>{% endif %}</div></section>
+<section><div class=eyebrow>THE FIVE CORE PRODUCTS</div><div class=product-grid>{% for p in products %}<article class="product-card"><div class=product-icon>{{ loop.index }}</div><span class=product-status>{{ p.status }}</span><h2>{{ p.name }}</h2><p>{{ p.summary }}</p><a href="{{ url_for('public_product_detail',slug=p.slug) }}">Explore {{ p.name }} →</a></article>{% endfor %}</div></section>
+<section class=public-cta><div><strong>Need access to a Vanman product?</strong><p>Create one account and request onboarding for the product you need.</p></div><a class=button href="{{ url_for('signup') }}">Get started</a></section>
+<section><p class=brief>Product availability, access and integrations depend on onboarding and verification. Early-access labels indicate that a product is not yet generally available. Existing customer records and other internal divisions are not deleted by this public catalogue change.</p></section>""",products=PUBLIC_PRODUCTS.values())
+
+
 
 def safe_next_path(value):
  value=(value or "").strip()
@@ -1041,13 +1042,37 @@ def quote(oid):
 
 @app.get("/products")
 def public_products():
- items=[]
- try:
-  with engine().connect() as conn:
-   items=[dict(x) for x in conn.execute(text("select slug,name,category,summary,price_kes,billing_model from public.v2_products where active=true order by display_order")).mappings()]
- except Exception:
-  items=[]
- return page("Services & Products","""<div class=heading><div><div class=eyebrow>VANMAN SERVICE DIRECTORY</div><h1>Explore all services and products</h1><p class=muted>Choose what you need. You will use one Vanman account to request services and access every authorised workspace.</p></div><a class=button href="{{ url_for('login',next=url_for('catalogue')) if not user else url_for('catalogue') }}">Open service catalogue</a></div><div class=cards>{% for p in items %}<article class=card><div class=eyebrow>{{ p.category }}</div><h3>{{ p.name }}</h3><p>{{ p.summary }}</p><div class=price>{% if p.price_kes and p.price_kes>0 %}KSh {{ '{:,.2f}'.format(p.price_kes) }}{% else %}Quotation after request{% endif %}</div><a href="{{ url_for('login',next=url_for('catalogue',service=p.slug)) if not user else url_for('catalogue',service=p.slug) }}">Select {{ p.name }} →</a></article>{% else %}<article class=card><h3>More services are being prepared</h3><p>Contact Vanman for a custom request.</p></article>{% endfor %}</div>""",items=items,user=current_user())
+ return page("Vanman | Five core products", """<div class=heading><div><div class=eyebrow>VANMAN BUSINESS OS</div><h1>Five core products</h1><p class=muted>Compare the current product scope and availability before requesting access.</p></div></div>
+ <div class=product-grid>{% for p in products %}<article class="product-card"><div class=product-icon>{{ loop.index }}</div><span class=product-status>{{ p.status }}</span><h2>{{ p.name }}</h2><p>{{ p.summary }}</p><a href="{{ url_for('public_product_detail',slug=p.slug) }}">View product details →</a></article>{% endfor %}</div>""",products=PUBLIC_PRODUCTS.values())
+
+
+@app.get("/products/<slug>")
+def public_product_detail(slug):
+ product=PUBLIC_PRODUCTS.get(slug)
+ if product is None: abort(404)
+ return page("Vanman | "+product["name"], """<div class=heading><div><div class=eyebrow>{{ product.category }}</div><h1>{{ product.name }}</h1><p class=muted>{{ product.summary }}</p><span class=product-status>{{ product.status }}</span></div><a class=button secondary href="{{ url_for('public_products') }}">All five products</a></div>
+ <section class=panel><h2>Included capabilities</h2><ul>{% for feature in product.features %}<li>{{ feature }}</li>{% endfor %}</ul></section>
+ <section class="panel warning" style="margin-top:18px"><h2>Availability and scope</h2><p>{{ product.scope }}</p></section>
+ <section class=public-cta style="margin-top:20px"><div><strong>Interested in {{ product.name }}?</strong><p>Create an account to discuss onboarding and access.</p></div><a class=button href="{{ url_for('signup') }}">Create account</a><a class="button secondary" href="{{ url_for('login') }}">Sign in</a></section>""",product=product)
+
+
+
+
+@app.get("/robots.txt")
+def robots_txt():
+ body = "User-agent: *\\nAllow: /\\nDisallow: /app\\nDisallow: /admin\\nDisallow: /login\\nDisallow: /signup\\nDisallow: /payments\\nDisallow: /webhooks\\nSitemap: " + url_for("sitemap_xml", _external=True) + "\\n"
+ return app.response_class(body, mimetype="text/plain")
+
+
+@app.get("/sitemap.xml")
+def sitemap_xml():
+ urls = [url_for("home", _external=True), url_for("public_products", _external=True)]
+ urls.extend(url_for("public_product_detail", slug=slug, _external=True) for slug in PUBLIC_PRODUCTS)
+ from xml.sax.saxutils import escape
+ entries = "".join("<url><loc>" + escape(url) + "</loc></url>" for url in urls)
+ xml = '<?xml version="1.0" encoding="UTF-8"?>' + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + entries + "</urlset>"
+ return app.response_class(xml, mimetype="application/xml")
+
 
 @app.route("/app/crm/deals",methods=["GET","POST"])
 @require_login
