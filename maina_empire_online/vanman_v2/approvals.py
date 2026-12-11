@@ -120,7 +120,8 @@ def decide_approval(conn, workspace_id, approval_id, decision, reviewer_id, auth
         if not row:
             raise ApprovalError("Approval request was not found in this workspace.")
         new_status = decide_status(
-            row["status"], decision, row["expires_at"], authorized=bool(authorized)
+            row["status"], decision, row["expires_at"], authorized=bool(authorized),
+            requested_by=row["requested_by"], reviewer_id=reviewer,
         )
         updated = conn.execute(text("""
             update public.v2_approval_requests
