@@ -262,7 +262,7 @@ class PropertySolarAcceptanceValidationTests(unittest.TestCase):
             })
 
     def test_property_viewing_rejects_malformed_datetime(self):
-        with self.assertRaisesRegex(ValueError, "valid viewing date"):
+        with self.assertRaisesRegex(ValueError, "valid date and time"):
             validate_product_workflow("propertyconnect", "viewing", {
                 "viewing_property_reference": "PROP-1",
                 "viewing_datetime": "next Tuesday",
