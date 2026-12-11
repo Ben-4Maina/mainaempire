@@ -1,0 +1,60 @@
+"""Public-facing five-product catalogue and product detail route tests."""
+import unittest
+from unittest.mock import patch
+
+from vanman_v2.app import app
+
+
+EXPECTED = (
+    "Vanman CRM",
+    "WorkflowGenius",
+    "CommercePilot",
+    "SupportBot",
+    "ProfitPilot",
+)
+
+
+class PublicFiveProductPageTests(unittest.TestCase):
+    def setUp(self):
+        app.config.update(TESTING=True, WTF_CSRF_ENABLED=False, SESSION_COOKIE_SECURE=False)
+        self.user_patch = patch("vanman_v2.app.current_user", return_value=None)
+        self.user_patch.start()
+        self.addCleanup(self.user_patch.stop)
+        self.client = app.test_client()
+
+    def test_homepage_shows_only_five_core_products(self):
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        body = response.get_data(as_text=True)
+        for name in EXPECTED:
+            self.assertIn(name, body)
+        self.assertEqual(body.count('class="product-card"'), 5)
+        for retired in ("Vanguard Logistics", "Subsidiary Portfolio", "Maina-AI"):
+            self.assertNotIn(retired, body)
+
+    def test_public_catalogue_contains_exactly_five_products(self):
+        response = self.client.get("/products")
+        self.assertEqual(response.status_code, 200)
+        body = response.get_data(as_text=True)
+        for name in EXPECTED:
+            self.assertIn(name, body)
+        self.assertEqual(body.count('class="product-card"'), 5)
+
+    def test_all_five_public_product_detail_pages_load(self):
+        for slug, name in zip(
+            ("vanman-crm", "workflowgenius", "commercepilot", "supportbot", "profitpilot"),
+            EXPECTED,
+        ):
+            with self.subTest(product=name):
+                response = self.client.get(f"/products/{slug}")
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(name.encode(), response.data)
+                self.assertIn(b"Availability and scope", response.data)
+
+    def test_unknown_or_retired_product_slug_returns_404(self):
+        self.assertEqual(self.client.get("/products/crm-flow").status_code, 404)
+        self.assertEqual(self.client.get("/products/vanguard-logistics").status_code, 404)
+
+
+if __name__ == "__main__":
+    unittest.main()
