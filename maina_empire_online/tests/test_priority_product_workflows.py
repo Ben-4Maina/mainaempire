@@ -145,5 +145,109 @@ class PriorityProductWorkflowTests(unittest.TestCase):
         self.assertIn(response.status_code, (302, 400, 401))
 
 
+class LearningHubWorkflowTests(unittest.TestCase):
+    def test_course_requires_pricing_tutor_and_learning_outcomes(self):
+        with self.assertRaisesRegex(ValueError, "Course title"):
+            validate_product_workflow("learninghub", "course", {})
+        result = validate_product_workflow("learninghub", "course", {
+            "course_title": "Bookkeeping Basics", "course_subject": "Business",
+            "course_level": "beginner", "course_price_kes": "2500",
+            "course_tutor_reference": "TUTOR-1", "course_outline": "Core bookkeeping skills",
+        })
+        self.assertEqual(result["course_title"], "Bookkeeping Basics")
+        with self.assertRaisesRegex(ValueError, "greater than zero"):
+            validate_product_workflow("learninghub", "course", {
+                "course_title": "Course", "course_subject": "Business",
+                "course_level": "beginner", "course_price_kes": "0",
+                "course_tutor_reference": "TUTOR-1", "course_outline": "Outcomes",
+            })
+
+    def test_learninghub_rejects_invalid_levels_and_non_integer_lesson_sequence(self):
+        with self.assertRaisesRegex(ValueError, "valid learning level"):
+            validate_product_workflow("learninghub", "course", {
+                "course_title": "Course", "course_subject": "Business",
+                "course_level": "expert", "course_price_kes": "2500",
+                "course_tutor_reference": "TUTOR-1", "course_outline": "Outcomes",
+            })
+        with self.assertRaisesRegex(ValueError, "positive whole number"):
+            validate_product_workflow("learninghub", "lesson", {
+                "lesson_course_reference": "COURSE-1", "lesson_title": "Lesson",
+                "lesson_sequence": "1.5", "lesson_content_reference": "CONTENT-1",
+            })
+
+    def test_tutoring_session_requires_valid_duration_and_learner_reference(self):
+        with self.assertRaisesRegex(ValueError, "positive whole number"):
+            validate_product_workflow("learninghub", "tutoring_session", {
+                "tutoring_course_reference": "COURSE-1", "tutoring_tutor_reference": "TUTOR-1",
+                "tutoring_datetime": "2026-12-20T10:00", "tutoring_duration_minutes": "0",
+                "tutoring_learner_reference": "LEARNER-1",
+            })
+        result = validate_product_workflow("learninghub", "tutoring_session", {
+            "tutoring_course_reference": "COURSE-1", "tutoring_tutor_reference": "TUTOR-1",
+            "tutoring_datetime": "2026-12-20T10:00", "tutoring_duration_minutes": "45",
+            "tutoring_learner_reference": "LEARNER-1", "tutoring_guardian_consent": "yes",
+        })
+        self.assertTrue(result["tutoring_guardian_consent"])
+
+
+class TradeConnectWorkflowTests(unittest.TestCase):
+    def test_sourcing_request_requires_destination_quantity_and_unit(self):
+        with self.assertRaisesRegex(ValueError, "Product / service description"):
+            validate_product_workflow("tradeconnect", "sourcing_request", {})
+        result = validate_product_workflow("tradeconnect", "sourcing_request", {
+            "sourcing_product_description": "Packaging materials",
+            "sourcing_destination_country": "Kenya", "sourcing_quantity": "1000",
+            "sourcing_unit": "pieces", "sourcing_incoterm": "FOB",
+        })
+        self.assertEqual(result["sourcing_quantity"], "1000")
+
+    def test_sourcing_request_rejects_zero_quantity_and_invalid_incoterm(self):
+        base = {
+            "sourcing_product_description": "Packaging", "sourcing_destination_country": "Kenya",
+            "sourcing_quantity": "0", "sourcing_unit": "pieces",
+        }
+        with self.assertRaisesRegex(ValueError, "greater than zero"):
+            validate_product_workflow("tradeconnect", "sourcing_request", base)
+        base["sourcing_quantity"] = "5"
+        base["sourcing_incoterm"] = "MADE_UP"
+        with self.assertRaisesRegex(ValueError, "valid preferred trade term"):
+            validate_product_workflow("tradeconnect", "sourcing_request", base)
+
+    def test_supplier_due_diligence_cannot_be_self_marked_verified(self):
+        with self.assertRaisesRegex(ValueError, "valid due diligence status"):
+            validate_product_workflow("tradeconnect", "supplier", {
+                "supplier_legal_name": "Example Supplier", "supplier_country": "Kenya",
+                "supplier_product_categories": "Packaging",
+                "supplier_registration_reference": "REG-1",
+                "supplier_contact_reference": "CONTACT-1",
+                "supplier_due_diligence_status": "verified",
+            })
+        result = validate_product_workflow("tradeconnect", "supplier", {
+            "supplier_legal_name": "Example Supplier", "supplier_country": "Kenya",
+            "supplier_product_categories": "Packaging",
+            "supplier_registration_reference": "REG-1",
+            "supplier_contact_reference": "CONTACT-1",
+            "supplier_due_diligence_status": "pending",
+        })
+        self.assertEqual(result["supplier_due_diligence_status"], "pending")
+
+    def test_buyer_lead_requires_explicit_contact_consent(self):
+        data = {
+            "buyer_company_name": "Buyer Ltd", "buyer_country": "Kenya",
+            "buyer_product_interest": "Packaging", "buyer_destination": "Nairobi",
+            "buyer_contact_reference": "CONTACT-1",
+        }
+        with self.assertRaisesRegex(ValueError, "Consent"):
+            validate_product_workflow("tradeconnect", "buyer_lead", data)
+        data["buyer_contact_consent"] = "yes"
+        self.assertTrue(validate_product_workflow("tradeconnect", "buyer_lead", data)["buyer_contact_consent"])
+
+    def test_learninghub_and_tradeconnect_forms_have_separate_record_groups(self):
+        for product in ("learninghub", "tradeconnect"):
+            groups = workflow_form_groups(product)
+            self.assertEqual(len(groups), 3)
+            self.assertTrue(all(group["fields"] for group in groups))
+
+
 if __name__ == "__main__":
     unittest.main()
