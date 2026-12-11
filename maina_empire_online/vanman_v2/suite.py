@@ -1,4 +1,4 @@
-"""Vanman SaaS Suite: shared, workspace-isolated MVP records for nine products.
+"""Vanman product suite: workspace-isolated MVP records for four selected products.
 
 Each module has a product-specific record type and workflow. This first release
 uses one RLS-protected record store to avoid duplicating tenant/auth plumbing.
