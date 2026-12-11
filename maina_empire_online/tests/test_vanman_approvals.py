@@ -2,7 +2,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 from vanman_v2.approvals import (
-    ALLOWED_ACTIONS, ApprovalError, decide_status, validate_request,
+    ALLOWED_ACTIONS, ApprovalError, decide_status, validate_idempotent_replay, validate_request,
 )
 
 
@@ -30,6 +30,28 @@ class ApprovalValidationTests(unittest.TestCase):
         with self.assertRaises(ApprovalError):
             validate_request("payout", {"text": "x" * 17000}, "owner", "key")
 
+    def test_idempotent_replay_returns_same_request_only_for_same_payload(self):
+        existing = {
+            "id": "approval-1", "status": "pending", "action_type": "payout",
+            "payload": {"amount_kes": 500}, "requested_by": "owner-1",
+        }
+        replay = validate_idempotent_replay(
+            existing, "payout", {"amount_kes": 500}, "owner-1"
+        )
+        self.assertEqual(replay["id"], "approval-1")
+        with self.assertRaisesRegex(ApprovalError, "different request"):
+            validate_idempotent_replay(
+                existing, "payout", {"amount_kes": 900}, "owner-1"
+            )
+        with self.assertRaisesRegex(ApprovalError, "different request"):
+            validate_idempotent_replay(
+                existing, "payment_refund", {"amount_kes": 500}, "owner-1"
+            )
+        with self.assertRaisesRegex(ApprovalError, "different request"):
+            validate_idempotent_replay(
+                existing, "payout", {"amount_kes": 500}, "another-user"
+            )
+
     def test_expiry_bounds_are_enforced(self):
         for hours in (0, 169, -1):
             with self.subTest(hours=hours), self.assertRaises(ApprovalError):
@@ -42,6 +64,11 @@ class ApprovalValidationTests(unittest.TestCase):
     def test_pending_request_can_be_approved_or_rejected(self):
         self.assertEqual(decide_status("pending", "approved", None, authorized=True), "approved")
         self.assertEqual(decide_status("pending", "rejected", None, authorized=True), "rejected")
+
+    def test_requester_cannot_approve_own_request(self):
+        with self.assertRaisesRegex(ApprovalError, "own request"):
+            decide_status("pending", "approved", None, authorized=True,
+                          requested_by="same-user", reviewer_id="same-user")
 
     def test_already_decided_or_expired_requests_cannot_be_reused(self):
         with self.assertRaises(ApprovalError):

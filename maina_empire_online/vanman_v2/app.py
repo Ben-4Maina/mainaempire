@@ -723,7 +723,7 @@ def admin():
   products=[dict(x) for x in c.execute(text("select id::text,name,price_kes,billing_model,delivery_mode from public.v2_products order by display_order")).mappings()]
   orders=[dict(x) for x in c.execute(text("select o.id::text,o.order_number,o.status,o.amount_kes,o.created_at,p.name product from public.v2_service_orders o join public.v2_products p on p.id=o.product_id order by o.created_at desc limit 40")).mappings()]
   email_rows=[dict(x) for x in c.execute(text("select recipient_email,subject,status,attempts,created_at,sent_at,last_error from public.v2_email_outbox order by created_at desc limit 10")).mappings()]
- return page("Platform admin","""<div class=heading><div><div class=eyebrow>VANMAN PLATFORM CONTROL</div><h1>Administrator console</h1><p class=muted>Private operations overview · signed in as {{ admin_email }}</p></div><form method=post action="{{ url_for('admin_run_delivery_once') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button class="button small">Process one queued delivery</button></form></div>
+ return page("Platform admin","""<div class=heading><div><div class=eyebrow>VANMAN PLATFORM CONTROL</div><h1>Administrator console</h1><p class=muted>Private operations overview · signed in as {{ admin_email }}</p></div><a class="button secondary small" href="{{ url_for('vanman_approval_queue') }}">Automation approvals</a><form method=post action="{{ url_for('admin_run_delivery_once') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button class="button small">Process one queued delivery</button></form></div>
 <div class=metrics>{% for k,v in stats.items() %}<div class=metric><span>{{ k|replace('_',' ')|title }}</span><strong>{{ v }}</strong></div>{% endfor %}</div>
 <section class=panel><div class=heading><div><div class=eyebrow>TRANSACTIONAL EMAIL</div><h2>Brevo email operations</h2></div><span class=role>{{ 'Configured' if email_configured else 'Needs configuration' }}</span></div>
 <p class=muted>{% if email_configured %}Brevo API key and sender address are present in the server environment. This does not by itself prove successful delivery.{% else %}Add BREVO_API_KEY and BREVO_SENDER_EMAIL in Render to enable transactional email sending.{% endif %}</p>
@@ -801,11 +801,29 @@ def set_price(pid):
 @app.post("/admin/orders/<oid>/quote")
 @require_admin
 def quote(oid):
- try:a=Decimal(request.form.get("amount",""));assert a.is_finite() and a>0
- except Exception:flash("Enter a valid quote.","error");return redirect(url_for("admin"))
- with engine().begin() as c:r=c.execute(text("update public.v2_service_orders set amount_kes=:a,updated_at=now() where id=cast(:id as uuid) and status='awaiting_payment'"),{"a":a,"id":oid})
- if r.rowcount!=1:abort(404)
- flash("Quote saved. Customer can now pay.","success");return redirect(url_for("admin"))
+ from vanman_v2.quote_policy import parse_quote
+ try:a=parse_quote(request.form.get("amount",""))
+ except ValueError:
+  flash("Enter a valid quote greater than zero.","error")
+  return redirect(url_for("admin"))
+ u=current_user()
+ # Lock the order and record every quote change in the same transaction.
+ # This prevents edits to paid/cancelled orders and preserves a financial audit trail.
+ with engine().begin() as c:
+  order=c.execute(text("""select id::text,amount_kes,status from public.v2_service_orders
+   where id=cast(:id as uuid) for update"""),{"id":oid}).mappings().first()
+  if not order:abort(404)
+  if order["status"]!="awaiting_payment": 
+   flash("Only orders awaiting payment can be quoted.","error")
+   return redirect(url_for("admin"))
+  c.execute(text("""insert into public.v2_order_quote_history
+   (order_id,previous_amount_kes,quoted_amount_kes,quoted_by)
+   values(cast(:id as uuid),:previous,:amount,cast(:admin as uuid))"""),
+   {"id":oid,"previous":order["amount_kes"],"amount":a,"admin":u["id"]})
+  c.execute(text("""update public.v2_service_orders set amount_kes=:a,updated_at=now()
+   where id=cast(:id as uuid) and status='awaiting_payment'"""),{"a":a,"id":oid})
+ flash("Quote saved and recorded in the order history. Customer can now pay.","success")
+ return redirect(url_for("admin"))
 
 
 @app.get("/products")
@@ -892,6 +910,9 @@ register_public_quotes(app, globals())
 
 from vanman_v2.divisions import register as register_divisions
 register_divisions(app, globals())
+
+from vanman_v2.approvals import register as register_approvals
+register_approvals(app, globals())
 
 @app.errorhandler(503)
 def unavailable(e):return page("Setup required","<section class=auth><h1>Vanman is being configured</h1><p class=muted>The secure Supabase connection is not ready. Please try again later.</p></section>"),503
