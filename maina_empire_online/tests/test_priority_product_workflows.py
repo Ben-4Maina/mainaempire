@@ -50,6 +50,46 @@ class PriorityProductWorkflowTests(unittest.TestCase):
         data["solar_consent"] = "on"
         self.assertTrue(validate_product_workflow("solarconnect", "solar_lead", data)["solar_consent"])
 
+    def test_property_listing_requires_authority_and_positive_price(self):
+        data = {
+            "property_listing_location": "Nakuru",
+            "property_listing_type": "residential",
+            "property_listing_price_kes": "0",
+            "property_listing_contact": "Agent",
+            "property_listing_authority_reference": "AUTH-1",
+        }
+        with self.assertRaisesRegex(ValueError, "greater than zero"):
+            validate_product_workflow("propertyconnect", "property_listing", data)
+        data["property_listing_price_kes"] = "25000"
+        data["property_listing_bedrooms"] = "2.5"
+        with self.assertRaisesRegex(ValueError, "whole number"):
+            validate_product_workflow("propertyconnect", "property_listing", data)
+        data["property_listing_bedrooms"] = "2"
+        self.assertEqual(
+            validate_product_workflow("propertyconnect", "property_listing", data)["property_listing_price_kes"],
+            "25000",
+        )
+
+    def test_solar_quotation_requires_installer_reference_and_amount(self):
+        with self.assertRaisesRegex(ValueError, "installer company"):
+            validate_product_workflow("solarconnect", "quotation", {})
+        result = validate_product_workflow("solarconnect", "quotation", {
+            "quote_installer_reference": "Installer ref 1",
+            "quote_reference": "Q-2026-01",
+            "quote_amount_kes": "185000",
+        })
+        self.assertEqual(result["quote_amount_kes"], "185000")
+
+    def test_delivery_tracking_update_requires_dispatch_reference(self):
+        with self.assertRaisesRegex(ValueError, "Dispatch reference"):
+            validate_product_workflow("deliveryflow", "tracking_update", {})
+        result = validate_product_workflow("deliveryflow", "tracking_update", {
+            "tracking_dispatch_reference": "DSP-001",
+            "tracking_stage": "in_transit",
+            "tracking_location": "Nakuru",
+        })
+        self.assertEqual(result["tracking_stage"], "in_transit")
+
     def test_store_order_requires_valid_sku_and_positive_quantity(self):
         with self.assertRaisesRegex(ValueError, "SKU"):
             validate_product_workflow("commercepilot", "store_order", {
