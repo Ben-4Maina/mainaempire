@@ -663,7 +663,7 @@ def validate_crm_contact(form):
  notes=(form.get("notes") or "").strip()
  if len(name)<2 or len(name)>180:
   raise ValueError("Enter a contact name between 2 and 180 characters.")
- if email and (len(email)>180 or not re.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+",email)):
+ if email and (len(email)>180 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+",email)):
   raise ValueError("Enter a valid email address.")
  if len(phone)>50 or len(company)>180 or len(notes)>3000:
   raise ValueError("Check the phone, company and notes lengths.")
