@@ -249,5 +249,54 @@ class TradeConnectWorkflowTests(unittest.TestCase):
             self.assertTrue(all(group["fields"] for group in groups))
 
 
+class PropertySolarAcceptanceValidationTests(unittest.TestCase):
+    def test_property_budget_and_referral_fee_must_be_positive_when_supplied(self):
+        with self.assertRaisesRegex(ValueError, "property budget"):
+            validate_product_workflow("propertyconnect", "property_lead", {
+                "property_location": "Nakuru", "property_consent": "yes",
+                "property_budget_kes": "0",
+            })
+        with self.assertRaisesRegex(ValueError, "referral fee"):
+            validate_product_workflow("propertyconnect", "referral", {
+                "referral_partner": "Agency A", "referral_fee_kes": "0",
+            })
+
+    def test_property_viewing_rejects_malformed_datetime(self):
+        with self.assertRaisesRegex(ValueError, "valid date and time"):
+            validate_product_workflow("propertyconnect", "viewing", {
+                "viewing_property_reference": "PROP-1",
+                "viewing_datetime": "next Tuesday",
+                "viewing_contact_reference": "CONTACT-1",
+            })
+
+    def test_solar_assessment_and_installation_numeric_values_must_be_positive(self):
+        with self.assertRaisesRegex(ValueError, "consumption"):
+            validate_product_workflow("solarconnect", "assessment", {
+                "assessment_site_reference": "SITE-1",
+                "assessment_monthly_kwh": "0",
+                "assessment_date": "2026-12-20",
+            })
+        with self.assertRaisesRegex(ValueError, "system size"):
+            validate_product_workflow("solarconnect", "installation", {
+                "installation_partner": "Installer A",
+                "installation_system_kw": "0",
+            })
+
+    def test_solar_quote_amount_and_customer_bill_must_be_positive_when_supplied(self):
+        with self.assertRaisesRegex(ValueError, "quotation amount"):
+            validate_product_workflow("solarconnect", "quotation", {
+                "quote_installer_reference": "INSTALLER-1",
+                "quote_reference": "QUOTE-1",
+                "quote_amount_kes": "0",
+            })
+        with self.assertRaisesRegex(ValueError, "electricity bill"):
+            validate_product_workflow("solarconnect", "solar_lead", {
+                "solar_site_location": "Nakuru",
+                "solar_energy_need": "Backup power",
+                "solar_consent": "yes",
+                "solar_monthly_bill_kes": "0",
+            })
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -265,6 +265,39 @@ def validate_product_workflow(product_key, record_type, form):
                 raise ValueError("The sourcing budget must be greater than zero when supplied.")
         if record_type == "buyer_lead" and not result.get("buyer_contact_consent"):
             raise ValueError("Consent to receive sourcing follow-up is required.")
+    if product_key == "propertyconnect":
+        if record_type == "property_lead" and "property_budget_kes" in result:
+            if Decimal(result["property_budget_kes"]) <= 0:
+                raise ValueError("The property budget must be greater than zero when supplied.")
+        if record_type == "referral" and "referral_fee_kes" in result:
+            if Decimal(result["referral_fee_kes"]) <= 0:
+                raise ValueError("The agreed referral fee must be greater than zero when supplied.")
+        if record_type == "viewing":
+            try:
+                datetime.strptime(result.get("viewing_datetime", ""), "%Y-%m-%dT%H:%M")
+            except ValueError:
+                raise ValueError("Enter a valid viewing date and time.")
+    if product_key == "solarconnect":
+        positive_fields = {
+            "solar_lead": ("solar_monthly_bill_kes", "Average monthly electricity bill"),
+            "assessment": ("assessment_monthly_kwh", "Estimated monthly consumption"),
+            "quotation": ("quote_amount_kes", "Installer quotation amount"),
+            "installation": ("installation_system_kw", "Solar system size"),
+        }
+        if record_type in positive_fields:
+            key, label = positive_fields[record_type]
+            if key in result and Decimal(result[key]) <= 0:
+                raise ValueError(label + " must be greater than zero when supplied.")
+        if record_type == "assessment" and "assessment_date" in result:
+            try:
+                datetime.strptime(result["assessment_date"], "%Y-%m-%d")
+            except ValueError:
+                raise ValueError("Enter a valid site assessment date.")
+        if record_type == "installation" and "installation_date" in result:
+            try:
+                datetime.strptime(result["installation_date"], "%Y-%m-%d")
+            except ValueError:
+                raise ValueError("Enter a valid installation date.")
     if product_key == "propertyconnect" and record_type == "property_listing":
         if Decimal(result.get("property_listing_price_kes", "0")) <= 0:
             raise ValueError("The asking price or rent must be greater than zero.")
