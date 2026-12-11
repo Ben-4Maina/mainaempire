@@ -98,6 +98,13 @@ class CoreProductRouteTests(unittest.TestCase):
         with self.suite_app.test_client() as client:
             return client.post(f"/app/suite/{slug}/records", data=data, follow_redirects=False)
 
+    def _audit_actions(self):
+        return [
+            params.get("action")
+            for sql, params in self.connection.calls
+            if "insert into public.v2_audit_events" in sql
+        ]
+
     def test_workflowgenius_record_creation_emits_audit_event(self):
         response = self._post_suite_record("workflowgenius", {
             "record_type": "workflow", "title": "New lead follow-up",
@@ -110,7 +117,7 @@ class CoreProductRouteTests(unittest.TestCase):
         self.assertEqual(response.status_code, 302)
         sql = "\n".join(call[0] for call in self.connection.calls)
         self.assertIn("insert into public.v2_suite_records", sql)
-        self.assertIn("workflowgenius.record.created", sql)
+        self.assertIn("workflowgenius.record.created", self._audit_actions())
 
     def test_profitpilot_income_creation_emits_audit_event(self):
         response = self._post_suite_record("profitpilot", {
@@ -122,7 +129,7 @@ class CoreProductRouteTests(unittest.TestCase):
         })
         self.assertEqual(response.status_code, 302)
         sql = "\n".join(call[0] for call in self.connection.calls)
-        self.assertIn("profitpilot.record.created", sql)
+        self.assertIn("profitpilot.record.created", self._audit_actions())
 
     def test_supportbot_ticket_creation_emits_audit_event(self):
         response = self._post_suite_record("supportbot", {
@@ -133,7 +140,7 @@ class CoreProductRouteTests(unittest.TestCase):
         })
         self.assertEqual(response.status_code, 302)
         sql = "\n".join(call[0] for call in self.connection.calls)
-        self.assertIn("supportbot.record.created", sql)
+        self.assertIn("supportbot.record.created", self._audit_actions())
 
     def test_commercepilot_product_creation_emits_audit_event(self):
         response = self._post_suite_record("commercepilot", {
@@ -143,7 +150,7 @@ class CoreProductRouteTests(unittest.TestCase):
         })
         self.assertEqual(response.status_code, 302)
         sql = "\n".join(call[0] for call in self.connection.calls)
-        self.assertIn("commercepilot.record.created", sql)
+        self.assertIn("commercepilot.record.created", self._audit_actions())
 
     def test_crm_contact_creation_emits_audit_event(self):
         with v2_app.test_client() as client:
@@ -203,7 +210,7 @@ class CoreProductRouteTests(unittest.TestCase):
         self.assertEqual(response.status_code, 302)
         sql = "\n".join(call[0] for call in self.connection.calls)
         self.assertIn("update public.v2_suite_records", sql)
-        self.assertIn("workflowgenius.record.status_updated", sql)
+        self.assertIn("workflowgenius.record.status_updated", self._audit_actions())
 
     def test_supportbot_reads_only_approved_knowledge_records(self):
         with self.suite_app.test_client() as client:
