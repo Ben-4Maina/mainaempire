@@ -39,8 +39,22 @@ WORKFLOW_FIELDS = {
             {"name": "dispatch_reference", "label": "Dispatch reference", "type": "text", "required": True},
             {"name": "dispatch_status", "label": "Dispatch stage", "type": "select", "options": ["planned", "assigned", "picked_up", "delivered", "cancelled"]},
         ],
+        "tracking_update": [
+            {"name": "tracking_dispatch_reference", "label": "Dispatch reference", "type": "text", "required": True},
+            {"name": "tracking_stage", "label": "Tracking stage", "type": "select", "options": ["planned", "assigned", "picked_up", "in_transit", "delivered", "exception"]},
+            {"name": "tracking_location", "label": "Reported location", "type": "text"},
+            {"name": "tracking_note", "label": "Update / exception note", "type": "text"},
+        ],
     },
     "propertyconnect": {
+        "property_listing": [
+            {"name": "property_listing_location", "label": "Listing location", "type": "text", "required": True},
+            {"name": "property_listing_type", "label": "Property type", "type": "select", "options": ["residential", "commercial", "land", "industrial", "other"], "required": True},
+            {"name": "property_listing_price_kes", "label": "Asking price / rent (KSh)", "type": "number", "required": True},
+            {"name": "property_listing_bedrooms", "label": "Bedrooms (if applicable)", "type": "number"},
+            {"name": "property_listing_contact", "label": "Listing contact", "type": "text", "required": True},
+            {"name": "property_listing_authority_reference", "label": "Owner / agency authorisation reference", "type": "text", "required": True},
+        ],
         "property_lead": [
             {"name": "property_location", "label": "Property location", "type": "text", "required": True},
             {"name": "property_type", "label": "Property type", "type": "select", "options": ["residential", "commercial", "land", "industrial", "other"]},
@@ -74,6 +88,12 @@ WORKFLOW_FIELDS = {
             {"name": "assessment_monthly_kwh", "label": "Estimated monthly consumption (kWh)", "type": "number"},
             {"name": "assessment_date", "label": "Assessment date", "type": "date", "required": True},
             {"name": "assessment_installer_reference", "label": "Qualified installer reference", "type": "text"},
+        ],
+        "quotation": [
+            {"name": "quote_installer_reference", "label": "Installer company / contact reference", "type": "text", "required": True},
+            {"name": "quote_reference", "label": "Installer-provided quotation reference", "type": "text", "required": True},
+            {"name": "quote_amount_kes", "label": "Quoted amount (KSh)", "type": "number", "required": True},
+            {"name": "quote_valid_until", "label": "Quote valid until", "type": "date"},
         ],
         "installation": [
             {"name": "installation_partner", "label": "Installer company / partner", "type": "text", "required": True},
