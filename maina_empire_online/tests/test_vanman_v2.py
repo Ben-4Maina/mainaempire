@@ -153,16 +153,17 @@ class VanmanV2Tests(unittest.TestCase):
             self.assertEqual(Decimal(PRODUCTS[key]["commission_rate"]), rate)
             self.assertTrue(PRODUCTS[key]["commission_types"])
 
-    def test_five_new_divisions_are_registered_and_public_pages_render(self):
+    def test_five_new_divisions_are_registered_and_nonfocus_products_require_login(self):
         from vanman_v2.divisions import DIVISIONS
         expected = {"logistics-delivery", "education-technology", "international-trade",
                     "property-technology", "renewable-energy"}
         self.assertTrue(expected.issubset(DIVISIONS))
         with app.test_client() as client:
-            self.assertEqual(client.get("/products/deliveryflow").status_code, 200)
+            self.assertEqual(client.get("/products/deliveryflow").status_code, 404)
             branch_response = client.get("/divisions/logistics-delivery/branches/delivery-marketplace")
             self.assertEqual(branch_response.status_code, 302)
-            self.assertIn("/products/deliveryflow", branch_response.headers.get("Location", ""))
+            self.assertIn("/login", branch_response.headers.get("Location", ""))
+            self.assertIn("deliveryflow", branch_response.headers.get("Location", ""))
         for slug in expected:
             with app.test_client() as client:
                 response = client.get("/divisions/" + slug)

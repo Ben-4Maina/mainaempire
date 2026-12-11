@@ -145,7 +145,7 @@ def register(app, helpers):
  def branch_page(slug,branch_slug,signed_in=False):
   suite_routes={"supportbot-ai":"supportbot","leadgenius-ai":"leadgenius","profitpilot-ai":"profitpilot","hireflow-ai":"hireflow","estateflow-ai":"estateflow","commercepilot-ai":"commercepilot","marketflow-ai":"marketflow","eduflow-ai":"eduflow","workflowgenius-ai":"workflowgenius","delivery-marketplace":"deliveryflow","online-learning":"learninghub","supplier-buyer-network":"tradeconnect","property-lead-network":"propertyconnect","solar-lead-network":"solarconnect"}
   if branch_slug in suite_routes:
-   return redirect(url_for("vanman_suite.public_product",slug=suite_routes[branch_slug]))
+   return redirect(url_for("login",next=url_for("vanman_suite.product",slug=suite_routes[branch_slug])))
   if slug == "business-os" and branch_slug == "autobiz-ai":
    return redirect(url_for("vanman_autobiz.index"))
   d=DIVISIONS.get(slug)
