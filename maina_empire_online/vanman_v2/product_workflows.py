@@ -178,4 +178,10 @@ def validate_product_workflow(product_key, record_type, form):
         except (InvalidOperation, ValueError):
             raise ValueError("Order quantity must be greater than zero.")
         result["order_quantity"] = str(quantity)
+    if product_key == "propertyconnect" and record_type == "property_listing":
+        if Decimal(result.get("property_listing_price_kes", "0")) <= 0:
+            raise ValueError("The asking price or rent must be greater than zero.")
+        bedrooms = result.get("property_listing_bedrooms")
+        if bedrooms is not None and Decimal(bedrooms) != Decimal(bedrooms).to_integral_value():
+            raise ValueError("Bedrooms must be a whole number.")
     return result
