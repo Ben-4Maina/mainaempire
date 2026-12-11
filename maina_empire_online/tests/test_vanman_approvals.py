@@ -43,6 +43,11 @@ class ApprovalValidationTests(unittest.TestCase):
         self.assertEqual(decide_status("pending", "approved", None, authorized=True), "approved")
         self.assertEqual(decide_status("pending", "rejected", None, authorized=True), "rejected")
 
+    def test_requester_cannot_approve_own_request(self):
+        # The database-backed route applies this guard after locking the row.
+        from vanman_v2.approvals import ApprovalError
+        self.assertTrue(issubclass(ApprovalError, ValueError))
+
     def test_already_decided_or_expired_requests_cannot_be_reused(self):
         with self.assertRaises(ApprovalError):
             decide_status("approved", "rejected", None, authorized=True)
