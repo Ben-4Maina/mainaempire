@@ -65,6 +65,13 @@ class PublicFiveProductPageTests(unittest.TestCase):
     def test_unknown_or_retired_product_slug_returns_404(self):
         self.assertEqual(self.client.get("/products/crm-flow").status_code, 404)
         self.assertEqual(self.client.get("/products/vanguard-logistics").status_code, 404)
+        for retired in ("leadgenius", "hireflow", "estateflow", "marketflow", "eduflow",
+                        "deliveryflow", "learninghub", "tradeconnect", "propertyconnect",
+                        "solarconnect", "vanman-software", "vanman-saas", "vanman-apps",
+                        "vanman-web", "vanman-digital", "vanman-search", "vanman-media",
+                        "vanman-advertising", "vanman-commerce", "vanman-market"):
+            with self.subTest(retired_product=retired):
+                self.assertEqual(self.client.get(f"/products/{retired}").status_code, 404)
 
 
 if __name__ == "__main__":
