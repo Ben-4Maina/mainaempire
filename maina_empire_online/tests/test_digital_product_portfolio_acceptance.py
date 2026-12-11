@@ -16,6 +16,25 @@ DIGITAL_PRODUCTS = (
 )
 
 
+def valid_form(fields):
+    values = {}
+    for field in fields:
+        kind = field["type"]
+        if kind == "checkbox":
+            values[field["name"]] = "yes"
+        elif kind == "select":
+            values[field["name"]] = field.get("options", [""])[0]
+        elif kind == "number":
+            values[field["name"]] = "1"
+        elif kind == "date":
+            values[field["name"]] = "2027-01-15"
+        elif kind == "datetime-local":
+            values[field["name"]] = "2027-01-15T10:00"
+        else:
+            values[field["name"]] = "Valid test value"
+    return values
+
+
 class DigitalProductCatalogueAcceptanceTests(unittest.TestCase):
     def test_each_digital_product_has_matching_catalogue_and_workflow_types(self):
         for product_key in DIGITAL_PRODUCTS:
@@ -42,28 +61,22 @@ class DigitalProductCatalogueAcceptanceTests(unittest.TestCase):
     def test_required_text_fields_are_rejected_when_missing(self):
         for product_key in DIGITAL_PRODUCTS:
             for record_type, fields in WORKFLOW_FIELDS[product_key].items():
-                required = next(
-                    (field for field in fields if field.get("required") and field["type"] != "checkbox"),
-                    None,
-                )
-                if required is None:
-                    continue
-                with self.subTest(product=product_key, record_type=record_type):
-                    with self.assertRaisesRegex(ValueError, "is required"):
-                        validate_product_workflow(product_key, record_type, {})
+                for required in (field for field in fields if field.get("required") and field["type"] != "checkbox"):
+                    with self.subTest(product=product_key, record_type=record_type, field=required["name"]):
+                        data = valid_form(fields)
+                        data[required["name"]] = ""
+                        with self.assertRaisesRegex(ValueError, "is required"):
+                            validate_product_workflow(product_key, record_type, data)
 
     def test_required_checkboxes_are_rejected_when_unchecked(self):
         for product_key in DIGITAL_PRODUCTS:
             for record_type, fields in WORKFLOW_FIELDS[product_key].items():
-                required = next(
-                    (field for field in fields if field.get("required") and field["type"] == "checkbox"),
-                    None,
-                )
-                if required is None:
-                    continue
-                with self.subTest(product=product_key, record_type=record_type):
-                    with self.assertRaisesRegex(ValueError, "is required"):
-                        validate_product_workflow(product_key, record_type, {required["name"]: ""})
+                for required in (field for field in fields if field.get("required") and field["type"] == "checkbox"):
+                    with self.subTest(product=product_key, record_type=record_type, field=required["name"]):
+                        data = valid_form(fields)
+                        data[required["name"]] = ""
+                        with self.assertRaisesRegex(ValueError, "is required"):
+                            validate_product_workflow(product_key, record_type, data)
 
     def test_all_select_fields_reject_values_outside_the_declared_options(self):
         for product_key in DIGITAL_PRODUCTS:
@@ -72,7 +85,8 @@ class DigitalProductCatalogueAcceptanceTests(unittest.TestCase):
                     if field["type"] != "select":
                         continue
                     with self.subTest(product=product_key, record_type=record_type, field=field["name"]):
-                        data = {field["name"]: "__not_an_allowed_option__"}
+                        data = valid_form(fields)
+                        data[field["name"]] = "__not_an_allowed_option__"
                         with self.assertRaisesRegex(ValueError, "Choose a valid"):
                             validate_product_workflow(product_key, record_type, data)
 
@@ -83,18 +97,22 @@ class DigitalProductCatalogueAcceptanceTests(unittest.TestCase):
                     if field["type"] != "number":
                         continue
                     with self.subTest(product=product_key, record_type=record_type, field=field["name"]):
+                        data = valid_form(fields)
+                        data[field["name"]] = "not-a-number"
                         with self.assertRaisesRegex(ValueError, "Enter a valid non-negative value"):
-                            validate_product_workflow(product_key, record_type, {field["name"]: "not-a-number"})
+                            validate_product_workflow(product_key, record_type, data)
 
     def test_all_text_fields_enforce_shared_length_limit(self):
         for product_key in DIGITAL_PRODUCTS:
             for record_type, fields in WORKFLOW_FIELDS[product_key].items():
-                field = next((item for item in fields if item["type"] == "text"), None)
-                if field is None:
-                    continue
-                with self.subTest(product=product_key, record_type=record_type, field=field["name"]):
-                    with self.assertRaisesRegex(ValueError, "500 characters or fewer"):
-                        validate_product_workflow(product_key, record_type, {field["name"]: "x" * 501})
+                for field in fields:
+                    if field["type"] != "text":
+                        continue
+                    with self.subTest(product=product_key, record_type=record_type, field=field["name"]):
+                        data = valid_form(fields)
+                        data[field["name"]] = "x" * 501
+                        with self.assertRaisesRegex(ValueError, "500 characters or fewer"):
+                            validate_product_workflow(product_key, record_type, data)
 
 
 if __name__ == "__main__":
