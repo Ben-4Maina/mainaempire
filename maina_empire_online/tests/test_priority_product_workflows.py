@@ -3,6 +3,7 @@ import unittest
 
 from vanman_v2.product_workflows import validate_product_workflow, workflow_form_fields
 from vanman_v2.app import app
+from vanman_v2.suite import inventory_balances, validate_inventory_fields
 
 
 class PriorityProductWorkflowTests(unittest.TestCase):
@@ -63,6 +64,20 @@ class PriorityProductWorkflowTests(unittest.TestCase):
             "order_sku": " sku-1 ", "order_quantity": "2"
         })
         self.assertEqual(result["order_sku"], "SKU-1")
+
+    def test_inventory_ledger_counts_order_reservations_and_cancellations(self):
+        rows = [
+            {"record_type": "product", "metadata": {"sku": "SKU-1", "initial_quantity": "10"}},
+            {"record_type": "stock_movement", "metadata": {"sku": "SKU-1", "quantity_delta": "-3", "movement": "order_reservation"}},
+            {"record_type": "stock_movement", "metadata": {"sku": "SKU-1", "quantity_delta": "3", "movement": "order_cancellation_reversal"}},
+        ]
+        self.assertEqual(inventory_balances(rows)["SKU-1"], 10)
+
+    def test_stock_movement_rejects_zero_and_invalid_direction(self):
+        with self.assertRaisesRegex(ValueError, "greater than zero"):
+            validate_inventory_fields("commercepilot", "stock_movement", "SKU-1", "0", "in")
+        with self.assertRaisesRegex(ValueError, "Choose stock received"):
+            validate_inventory_fields("commercepilot", "stock_movement", "SKU-1", "2", "unknown")
 
     def test_workflow_form_fields_are_unique(self):
         for product in ("commercepilot", "deliveryflow", "propertyconnect", "solarconnect"):
