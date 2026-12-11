@@ -1,6 +1,6 @@
 """Fresh Supabase-first Vanman platform. Start: gunicorn vanman_v2.app:app"""
 import os,json,re,secrets,hashlib,hmac,time,threading,urllib.request,urllib.error
-from uuid import uuid4
+from uuid import UUID, uuid4
 from decimal import Decimal,InvalidOperation
 from contextlib import contextmanager
 from functools import wraps
@@ -651,20 +651,131 @@ def paystack_webhook():
   return jsonify(ok=True)
  except Exception:app.logger.exception("Paystack webhook failed");return jsonify(ok=False),500
 
+CRM_CONTACT_STATUSES = ("lead", "qualified", "customer", "inactive")
+
+
+def validate_crm_contact(form):
+ name=(form.get("name") or "").strip()
+ email=(form.get("email") or "").strip().lower()
+ phone=(form.get("phone") or "").strip()
+ company=(form.get("company") or "").strip()
+ status=(form.get("status") or "lead").strip().lower()
+ notes=(form.get("notes") or "").strip()
+ if len(name)<2 or len(name)>180:
+  raise ValueError("Enter a contact name between 2 and 180 characters.")
+ if email and (len(email)>180 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+",email)):
+  raise ValueError("Enter a valid email address.")
+ if len(phone)>50 or len(company)>180 or len(notes)>3000:
+  raise ValueError("Check the phone, company and notes lengths.")
+ if status not in CRM_CONTACT_STATUSES:
+  raise ValueError("Choose a valid customer status.")
+ return {"name":name,"email":email,"phone":phone,"company":company,"status":status,"notes":notes}
+
+
 @app.route("/app/crm",methods=["GET","POST"])
 @require_login
 def crm():
  u=current_user();w=workspace(u)
  if request.method=="POST":
-  n=request.form.get("name","").strip()
-  if len(n)<2:flash("Enter a contact name.","error")
+  try:data=validate_crm_contact(request.form)
+  except ValueError as exc:
+   flash(str(exc),"error")
   else:
-   with user_db(u) as c:c.execute(text("insert into public.v2_crm_contacts(workspace_id,owner_id,name,email,phone,company) values(cast(:w as uuid),cast(:u as uuid),:n,:e,:p,:co)"),
-    {"w":w["id"],"u":u["id"],"n":n,"e":request.form.get("email","")[:180],"p":request.form.get("phone","")[:50],"co":request.form.get("company","")[:180]})
-   flash("Contact saved.","success")
+   with user_db(u) as c:c.execute(text("""insert into public.v2_crm_contacts
+    (workspace_id,owner_id,name,email,phone,company,status,notes)
+    values(cast(:w as uuid),cast(:u as uuid),:name,:email,:phone,:company,:status,:notes)"""),
+    {"w":w["id"],"u":u["id"],**data})
+   flash("Contact saved to your workspace.","success")
   return redirect(url_for("crm"))
- with user_db(u) as c:rows=[dict(x) for x in c.execute(text("select name,email,phone,company,status from public.v2_crm_contacts where workspace_id=cast(:w as uuid) order by created_at desc limit 250"),{"w":w["id"]}).mappings()]
- return page("CRM","""<div class=heading><div><div class=eyebrow>VANMAN CRM</div><h1>Customer relationships</h1><a href="{{ url_for('crm_deals') }}">Open sales pipeline →</a></div></div><div class=split><section class=panel><h2>Add contact</h2><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}">{% for f in ['name','email','phone','company'] %}<label class=field>{{ f|title }}<input name={{ f }} {% if f=='name' %}required{% endif %}></label>{% endfor %}<button class=button>Save contact</button></form></section><section class=panel><h2>Contacts · {{ rows|length }}</h2>{% for r in rows %}<div class=row><div><strong>{{ r.name }}</strong><small>{{ r.company or r.email or r.phone }}</small></div><span class=status>{{ r.status }}</span></div>{% else %}<p class=muted>No contacts yet.</p>{% endfor %}</section></div>""",rows=rows,w=w)
+ query=(request.args.get("q") or "").strip()[:100]
+ selected=(request.args.get("status") or "all").strip().lower()
+ if selected not in ("all",)+CRM_CONTACT_STATUSES:selected="all"
+ with user_db(u) as c:
+  rows=[dict(x) for x in c.execute(text("""select id::text,owner_id::text,name,email,phone,company,status,notes,created_at
+   from public.v2_crm_contacts where workspace_id=cast(:w as uuid)
+    and (:status='all' or status=:status)
+    and (:q='' or name ilike :pattern or company ilike :pattern or email ilike :pattern or phone ilike :pattern)
+   order by created_at desc limit 250"""),
+   {"w":w["id"],"status":selected,"q":query,"pattern":"%"+query+"%"}).mappings()]
+  counts={r["status"]:r["total"] for r in c.execute(text("""select status,count(*)::int as total
+   from public.v2_crm_contacts where workspace_id=cast(:w as uuid) group by status"""),{"w":w["id"]}).mappings()}
+ return page("CRM","""<div class=heading><div><div class=eyebrow>VANMAN SOFTWARE · CUSTOMER RELATIONSHIPS</div><h1>Customer CRM</h1><p class=muted>Keep customer records, qualify leads and manage your sales pipeline in one workspace.</p><a href="{{ url_for('crm_deals') }}">Open sales pipeline →</a></div></div>
+ <div class=metrics>{% for s in statuses %}<div class=metric><span>{{ s|title }}</span><strong>{{ counts.get(s,0) }}</strong><small>Workspace contacts</small></div>{% endfor %}</div>
+ <div class=split><section class=panel><h2>Add a customer or lead</h2><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}">
+ <label class=field>Name<input name=name required minlength=2 maxlength=180></label>
+ <label class=field>Company<input name=company maxlength=180></label>
+ <label class=field>Email<input name=email type=email maxlength=180></label>
+ <label class=field>Phone<input name=phone maxlength=50></label>
+ <label class=field>Relationship stage<select name=status>{% for s in statuses %}<option value="{{ s }}">{{ s|title }}</option>{% endfor %}</select></label>
+ <label class=field>Notes<textarea name=notes rows=3 maxlength=3000></textarea></label>
+ <button class=button>Save contact</button></form></section>
+ <section class=panel><h2>Find contacts</h2><form method=get><label class=field>Search name, company, email or phone<input name=q value="{{ query }}" maxlength=100></label>
+ <label class=field>Relationship stage<select name=status>{% for s in ['all']+statuses %}<option value="{{ s }}" {% if selected==s %}selected{% endif %}>{{ s|title }}</option>{% endfor %}</select></label>
+ <button class=button>Apply filters</button> <a class="button secondary" href="{{ url_for('crm') }}">Clear</a></form>
+ <p class=muted>{{ rows|length }} matching contacts shown (maximum 250).</p></section></div>
+ <section class=panel><h2>Contacts</h2>{% for r in rows %}<div class=row><div><strong>{{ r.name }}</strong><small>{{ r.company or 'No company' }}{% if r.email %} · {{ r.email }}{% endif %}{% if r.phone %} · {{ r.phone }}{% endif %}</small>{% if r.notes %}<small>{{ r.notes }}</small>{% endif %}</div><div><span class=status>{{ r.status }}</span><p>{% if r.owner_id==u.id %}<a href="{{ url_for('crm_contact_edit',contact_id=r.id) }}">Edit contact →</a>{% else %}<span class=muted>Managed by another workspace member</span>{% endif %}</p></div></div>{% else %}<p class=muted>No contacts match these filters. Add your first contact or clear the filters.</p>{% endfor %}</section>""",
+ rows=rows,w=w,u=u,query=query,selected=selected,statuses=CRM_CONTACT_STATUSES,counts=counts)
+
+
+@app.route("/app/crm/contacts/<contact_id>",methods=["GET","POST"])
+@require_login
+def crm_contact_edit(contact_id):
+ try:contact_id=str(UUID(contact_id))
+ except (ValueError,TypeError):abort(404)
+ u=current_user();w=workspace(u)
+ if request.method=="POST":
+  try:data=validate_crm_contact(request.form)
+  except ValueError as exc:
+   flash(str(exc),"error")
+   return redirect(url_for("crm_contact_edit",contact_id=contact_id))
+  with user_db(u) as c:
+   current=c.execute(text("""select owner_id::text from public.v2_crm_contacts
+    where id=cast(:id as uuid) and workspace_id=cast(:w as uuid)"""),
+    {"id":contact_id,"w":w["id"]}).mappings().first()
+   if not current:abort(404)
+   if current["owner_id"]!=u["id"]:abort(403)
+   changed=c.execute(text("""update public.v2_crm_contacts set name=:name,email=:email,phone=:phone,
+    company=:company,status=:status,notes=:notes,updated_at=now()
+    where id=cast(:id as uuid) and workspace_id=cast(:w as uuid) returning id"""),
+    {"id":contact_id,"w":w["id"],**data}).first()
+  if not changed:abort(404)
+  flash("Contact updated.","success")
+  return redirect(url_for("crm"))
+ with user_db(u) as c:
+  contact=c.execute(text("""select id::text,owner_id::text,name,email,phone,company,status,notes
+   from public.v2_crm_contacts where id=cast(:id as uuid) and workspace_id=cast(:w as uuid)"""),
+   {"id":contact_id,"w":w["id"]}).mappings().first()
+ if not contact:abort(404)
+ if contact["owner_id"]!=u["id"]:abort(403)
+ return page("Edit contact","""<div class=heading><div><div class=eyebrow>VANMAN CRM</div><h1>Edit contact</h1></div><a class="button secondary" href="{{ url_for('crm') }}">Back to CRM</a></div>
+ <section class=panel><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}">
+ <label class=field>Name<input name=name value="{{ contact.name }}" required minlength=2 maxlength=180></label>
+ <label class=field>Company<input name=company value="{{ contact.company }}" maxlength=180></label>
+ <label class=field>Email<input name=email type=email value="{{ contact.email }}" maxlength=180></label>
+ <label class=field>Phone<input name=phone value="{{ contact.phone }}" maxlength=50></label>
+ <label class=field>Relationship stage<select name=status>{% for s in statuses %}<option value="{{ s }}" {% if contact.status==s %}selected{% endif %}>{{ s|title }}</option>{% endfor %}</select></label>
+ <label class=field>Notes<textarea name=notes rows=4 maxlength=3000>{{ contact.notes }}</textarea></label>
+ <button class=button>Save changes</button></form></section>""",contact=contact,statuses=CRM_CONTACT_STATUSES)
+
+
+@app.post("/app/crm/deals/<deal_id>/stage")
+@require_login
+def crm_deal_stage(deal_id):
+ try:deal_id=str(UUID(deal_id))
+ except (ValueError,TypeError):abort(404)
+ stage=(request.form.get("stage") or "").strip().lower()
+ if stage not in ("new","qualified","proposal","won","lost"):
+  flash("Choose a valid deal stage.","error")
+  return redirect(url_for("crm_deals"))
+ u=current_user();w=workspace(u)
+ with user_db(u) as c:
+  changed=c.execute(text("""update public.v2_crm_deals set stage=:stage,updated_at=now()
+   where id=cast(:id as uuid) and workspace_id=cast(:w as uuid) returning id"""),
+   {"stage":stage,"id":deal_id,"w":w["id"]}).first()
+ if not changed:abort(404)
+ flash("Deal stage updated.","success")
+ return redirect(url_for("crm_deals"))
+
 
 @app.route("/app/desk",methods=["GET","POST"])
 @require_login
@@ -844,25 +955,28 @@ def crm_deals():
   title=request.form.get("title","").strip();stage=request.form.get("stage","new")
   try:value=Decimal(request.form.get("value_kes","0"))
   except Exception:value=Decimal("-1")
-  contact=request.form.get("contact_id") or None
-  if len(title)<2 or not value.is_finite() or value<0 or stage not in ("new","qualified","proposal","won","lost"):
+  contact=(request.form.get("contact_id") or "").strip() or None
+  if len(title)<2 or len(title)>180 or not value.is_finite() or value<0 or stage not in ("new","qualified","proposal","won","lost"):
    flash("Check the deal title, value and stage.","error")
   else:
    with user_db(u) as conn:
     if contact:
+     try:contact=str(UUID(contact))
+     except (ValueError,TypeError):abort(400)
      valid=conn.execute(text("select 1 from public.v2_crm_contacts where id=cast(:id as uuid) and workspace_id=cast(:w as uuid)"),{"id":contact,"w":w["id"]}).first()
      if not valid:abort(400)
     conn.execute(text("""insert into public.v2_crm_deals(workspace_id,contact_id,title,value_kes,stage)
       values(cast(:w as uuid),cast(:contact as uuid),:title,:value,:stage)"""),
-      {"w":w["id"],"contact":contact,"title":title[:180],"value":value,"stage":stage})
+      {"w":w["id"],"contact":contact,"title":title,"value":value,"stage":stage})
    flash("Deal added to your pipeline.","success")
   return redirect(url_for("crm_deals"))
  with user_db(u) as conn:
   contacts=[dict(x) for x in conn.execute(text("select id::text,name from public.v2_crm_contacts where workspace_id=cast(:w as uuid) order by name"),{"w":w["id"]}).mappings()]
-  deals=[dict(x) for x in conn.execute(text("""select d.title,d.value_kes,d.stage,d.created_at,c.name contact_name
-   from public.v2_crm_deals d left join public.v2_crm_contacts c on c.id=d.contact_id
+  deals=[dict(x) for x in conn.execute(text("""select d.id::text,d.title,d.value_kes,d.stage,d.created_at,c.name contact_name
+   from public.v2_crm_deals d left join public.v2_crm_contacts c
+    on c.id=d.contact_id and c.workspace_id=d.workspace_id
    where d.workspace_id=cast(:w as uuid) order by d.created_at desc limit 250"""),{"w":w["id"]}).mappings()]
- return page("CRM Pipeline","""<div class=heading><div><div class=eyebrow>VANMAN CRM</div><h1>Sales pipeline</h1><p class=muted>Track opportunities and expected value.</p></div></div><div class=split><section class=panel><h2>Add a deal</h2><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Deal name<input name=title required></label><label class=field>Contact<select name=contact_id><option value="">No contact linked</option>{% for c in contacts %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label><label class=field>Value (KSh)<input type=number min=0 step=.01 name=value_kes value=0></label><label class=field>Stage<select name=stage>{% for s in ['new','qualified','proposal','won','lost'] %}<option>{{ s }}</option>{% endfor %}</select></label><button class=button>Add deal</button></form></section><section class=panel><h2>Pipeline · {{ deals|length }}</h2>{% for d in deals %}<div class=row><div><strong>{{ d.title }}</strong><small>{{ d.contact_name or 'No contact' }} · KSh {{ '{:,.2f}'.format(d.value_kes) }}</small></div><span class=status>{{ d.stage }}</span></div>{% else %}<p class=muted>No deals yet.</p>{% endfor %}</section></div>""",contacts=contacts,deals=deals)
+ return page("CRM Pipeline","""<div class=heading><div><div class=eyebrow>VANMAN CRM</div><h1>Sales pipeline</h1><p class=muted>Track opportunities, deal values and progress from new lead to won or lost.</p><a href="{{ url_for('crm') }}">← Back to contacts</a></div></div><div class=split><section class=panel><h2>Add a deal</h2><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Deal name<input name=title required minlength=2 maxlength=180></label><label class=field>Contact<select name=contact_id><option value="">No contact linked</option>{% for c in contacts %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label><label class=field>Value (KSh)<input type=number min=0 step=.01 name=value_kes value=0></label><label class=field>Stage<select name=stage>{% for s in ['new','qualified','proposal','won','lost'] %}<option value="{{ s }}">{{ s|title }}</option>{% endfor %}</select></label><button class=button>Add deal</button></form></section><section class=panel><h2>Pipeline · {{ deals|length }}</h2>{% for d in deals %}<div class=row><div><strong>{{ d.title }}</strong><small>{{ d.contact_name or 'No contact' }} · KSh {{ '{:,.2f}'.format(d.value_kes) }}</small></div><div><span class=status>{{ d.stage }}</span><form method=post action="{{ url_for('crm_deal_stage',deal_id=d.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Update stage<select name=stage>{% for s in ['new','qualified','proposal','won','lost'] %}<option value="{{ s }}" {% if d.stage==s %}selected{% endif %}>{{ s|title }}</option>{% endfor %}</select></label><button class='button small secondary'>Save stage</button></form></div></div>{% else %}<p class=muted>No deals yet.</p>{% endfor %}</section></div>""",contacts=contacts,deals=deals)
 
 @app.post("/app/desk/<ticket_id>/reply")
 @require_login
