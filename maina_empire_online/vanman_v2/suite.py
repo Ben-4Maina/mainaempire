@@ -19,6 +19,11 @@ bp = Blueprint("vanman_suite", __name__)
 INVENTORY_SKU_RE = re.compile(r"^[A-Z0-9][A-Z0-9._/-]{0,39}$")
 
 
+def workspace_can_write(workspace_context):
+    """Only owners, admins and members may change product workspace records."""
+    return bool(workspace_context and workspace_context.get("role") in ("owner", "admin", "member"))
+
+
 def validate_inventory_fields(product_key, record_type, sku_value, quantity_value, direction_value):
     """Validate the record-based CommercePilot inventory MVP fields."""
     if product_key != "commercepilot" or record_type not in ("product", "stock_movement"):
@@ -284,6 +289,9 @@ PRODUCTS = {
 }
 
 def register(app, helpers):
+    # Build a fresh blueprint per app so isolated test apps and app factories
+    # can register the suite without mutating an already-registered blueprint.
+    bp = Blueprint("vanman_suite", __name__)
     current_user = helpers["current_user"]
     require_login = helpers["require_login"]
     engine = helpers["engine"]
@@ -381,6 +389,8 @@ def register(app, helpers):
             abort(404)
         user = current_user()
         w = workspace(user)
+        if not workspace_can_write(w):
+            abort(403)
         record_type = (request.form.get("record_type") or "").strip()
         title = (request.form.get("title") or "").strip()
         field_one = (request.form.get("field_one") or "").strip()
@@ -509,6 +519,8 @@ def register(app, helpers):
             return redirect(url_for("vanman_suite.product", slug=slug))
         user = current_user()
         w = workspace(user)
+        if not workspace_can_write(w):
+            abort(403)
         with user_db(user) as conn:
             current = conn.execute(text("""
                 select id::text, record_type, status, metadata
@@ -591,6 +603,7 @@ def register(app, helpers):
                 from public.v2_suite_records
                 where workspace_id=cast(:w as uuid)
                   and product_key='supportbot' and record_type='knowledge'
+                  and metadata->>'support_knowledge_review'='approved'
                 order by created_at desc limit 10
             """), {"w": w["id"]}).mappings()]
         knowledge = []
@@ -632,14 +645,24 @@ def register(app, helpers):
             return redirect(url_for("vanman_suite.product", slug="supportbot"))
         user = current_user()
         w = workspace(user)
+        if not workspace_can_write(w):
+            abort(403)
         ticket_number = "VD-" + __import__("secrets").token_hex(4).upper()
         with user_db(user) as conn:
-            conn.execute(text("""
+            ticket_id = conn.execute(text("""
                 insert into public.v2_desk_tickets
                   (workspace_id, created_by, ticket_number, subject, description)
                 values (cast(:w as uuid), cast(:u as uuid), :n, :s, :d)
+                returning id::text
             """), {"w": w["id"], "u": user["id"], "n": ticket_number,
-                   "s": "SupportBot human handoff", "d": question})
+                   "s": "SupportBot human handoff", "d": question}).scalar_one()
+            conn.execute(text("""
+                insert into public.v2_audit_events
+                  (workspace_id, actor_id, action, entity_type, entity_id, metadata)
+                values (cast(:w as uuid), cast(:u as uuid), 'supportbot.handoff.created',
+                        'desk_ticket', :id, cast(:meta as jsonb))
+            """), {"w": w["id"], "u": user["id"], "id": ticket_id,
+                   "meta": json.dumps({"ticket_number": ticket_number})})
         try:
             from vanman_v2.notifications import enqueue_notice
             with engine().begin() as conn:

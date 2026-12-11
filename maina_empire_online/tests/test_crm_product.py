@@ -1,7 +1,7 @@
 """Tests for the Vanman CRM first commercial workflow slice."""
 import unittest
 
-from vanman_v2.app import app, validate_crm_contact, CRM_CONTACT_STATUSES
+from vanman_v2.app import app, validate_crm_contact, CRM_CONTACT_STATUSES, workspace_can_write
 from vanman_v2.features import product_gate_for_path
 
 
@@ -45,6 +45,13 @@ class VanmanCRMProductTests(unittest.TestCase):
                 "notes": "x" * 3001,
                 "status": "lead",
             })
+
+    def test_workspace_write_permissions_exclude_viewers(self):
+        self.assertTrue(workspace_can_write({"role": "owner"}))
+        self.assertTrue(workspace_can_write({"role": "admin"}))
+        self.assertTrue(workspace_can_write({"role": "member"}))
+        self.assertFalse(workspace_can_write({"role": "viewer"}))
+        self.assertFalse(workspace_can_write(None))
 
     def test_contact_statuses_are_explicit(self):
         self.assertEqual(

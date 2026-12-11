@@ -2,10 +2,16 @@
 import unittest
 
 from vanman_v2.product_workflows import validate_product_workflow, workflow_form_groups
-from vanman_v2.suite import PRODUCTS
+from vanman_v2.suite import PRODUCTS, workspace_can_write
 
 
 class FocusProductWorkflowTests(unittest.TestCase):
+    def test_product_workspace_write_permissions_exclude_viewers(self):
+        self.assertTrue(workspace_can_write({"role": "owner"}))
+        self.assertTrue(workspace_can_write({"role": "admin"}))
+        self.assertTrue(workspace_can_write({"role": "member"}))
+        self.assertFalse(workspace_can_write({"role": "viewer"}))
+
     def test_five_focus_products_are_registered(self):
         for key in ("supportbot", "workflowgenius", "commercepilot", "profitpilot"):
             self.assertIn(key, PRODUCTS)
