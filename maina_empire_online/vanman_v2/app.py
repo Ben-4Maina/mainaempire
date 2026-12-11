@@ -727,10 +727,24 @@ def admin():
 <div class=metrics>{% for k,v in stats.items() %}<div class=metric><span>{{ k|replace('_',' ')|title }}</span><strong>{{ v }}</strong></div>{% endfor %}</div>
 <section class=panel><div class=heading><div><div class=eyebrow>TRANSACTIONAL EMAIL</div><h2>Brevo email operations</h2></div><span class=role>{{ 'Configured' if email_configured else 'Needs configuration' }}</span></div>
 <p class=muted>{% if email_configured %}Brevo API key and sender address are present in the server environment. This does not by itself prove successful delivery.{% else %}Add BREVO_API_KEY and BREVO_SENDER_EMAIL in Render to enable transactional email sending.{% endif %}</p>
+<form method=post action="{{ url_for('admin_brevo_check') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button class="button secondary" {% if not email_configured %}disabled{% endif %}>Check Brevo API connection</button></form>
 <form method=post action="{{ url_for('admin_test_email') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><p class=muted>A test message will be queued to your administrator email: <strong>{{ admin_email }}</strong>.</p><button class=button {% if not email_configured %}disabled{% endif %}>Queue test email to me</button></form>
 <h3>Recent email activity</h3><div style=overflow-x:auto><table class=table><thead><tr><th>Recipient</th><th>Subject</th><th>Status</th><th>Attempts</th><th>Last error</th></tr></thead><tbody>{% for e in email_rows %}<tr><td>{{ e.recipient_email }}</td><td>{{ e.subject }}</td><td>{{ e.status }}</td><td>{{ e.attempts }}</td><td>{{ e.last_error or '—' }}</td></tr>{% else %}<tr><td colspan=5>No email activity yet.</td></tr>{% endfor %}</tbody></table></div></section>
 <section class=panel><h2>Product pricing &amp; billing</h2>{% for p in products %}<form class=row method=post action="{{ url_for('set_price',pid=p.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><div><strong>{{ p.name }}</strong><small>{{ p.delivery_mode }}</small></div><input type=number name=price min=0 step=.01 value="{{ p.price_kes or '' }}" placeholder=Price required><select name=billing_model><option value=contact_sales {% if p.billing_model=='contact_sales' %}selected{% endif %}>Quote first</option><option value=one_time {% if p.billing_model=='one_time' %}selected{% endif %}>One-time / lifetime</option><option value=monthly {% if p.billing_model=='monthly' %}selected{% endif %}>Monthly access · manual renewal</option><option value=annual {% if p.billing_model=='annual' %}selected{% endif %}>Annual access · manual renewal</option></select><button class='button small'>Save</button></form>{% endfor %}</section>
 <section class=panel><h2>Recent orders · quote requests</h2>{% for o in orders %}<form class=row method=post action="{{ url_for('quote',oid=o.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><div><strong>{{ o.order_number }} · {{ o.product }}</strong><small>{{ o.status }}</small></div><input type=number name=amount min=.01 step=.01 value="{{ o.amount_kes if o.amount_kes else '' }}" placeholder=Quote required><button class='button small'>Set quote</button></form>{% else %}<p class=muted>No orders yet.</p>{% endfor %}</section>""",stats=stats,products=products,orders=orders,email_rows=email_rows,email_configured=email_configured,admin_email=current_user().get("email",""))
+
+
+@app.post("/admin/email/check")
+@require_admin
+def admin_brevo_check():
+ try:
+  from vanman_v2.notifications import check_connection
+  result=check_connection()
+  flash(result["message"],"success" if result["ok"] else "error")
+ except Exception as exc:
+  app.logger.exception("Administrator Brevo connection check failed")
+  flash("Brevo connection check failed ("+type(exc).__name__+").","error")
+ return redirect(url_for("admin"))
 
 
 @app.post("/admin/email/test")
