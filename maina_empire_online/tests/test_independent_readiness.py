@@ -1,4 +1,4 @@
-"""Independent regression coverage for Vanman product catalogue and CyberShield safety."""
+"""Regression coverage for the 24-product suite catalogue and CyberShield safety."""
 import socket
 import unittest
 from unittest.mock import patch
