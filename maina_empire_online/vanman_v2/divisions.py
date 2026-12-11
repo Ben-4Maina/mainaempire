@@ -25,6 +25,32 @@ DIVISIONS = {
   ],
   "note":"Logistics rates depend on route, cargo, distance, frequency and service scope. Software range is a planning estimate, not an activated price."
  },
+
+ "logistics-delivery":{
+  "name":"Logistics & Delivery","summary":"A delivery-request marketplace that matches customers with independently verified transport operators.",
+  "branches":[("delivery-marketplace","Delivery Marketplace","Request a delivery, record pickup and drop-off details, and coordinate operator hand-offs","KSh 100–300 booking + 8% completed delivery value","Proposed fee; operator transport charges separate")],
+  "note":"Vanman coordinates marketplace requests; independent operators provide transport. Operator identity, insurance, licences and service areas must be verified before activation."
+ },
+ "education-technology":{
+  "name":"Education Technology","summary":"An online learning platform for courses, learning modules and human-reviewed AI tutoring support.",
+  "branches":[("online-learning","Online Learning & Tutoring","Organise courses, lessons and tutoring-session requests","KSh 1,500–15,000 courses · KSh 500–1,500 tutoring","Proposed prices; 15% platform commission on paid sales")],
+  "note":"Course quality, tutor credentials, learner privacy, child safeguards and any accreditation claims must be reviewed before public listings."
+ },
+ "international-trade":{
+  "name":"International Trade","summary":"A sourcing and introductions platform connecting verified buyers and suppliers across markets.",
+  "branches":[("supplier-buyer-network","Supplier & Buyer Network","Track product sourcing requests, supplier due diligence and buyer leads","KSh 5,000 consultation + 5% completed order value","Proposed; written agreement required")],
+  "note":"Vanman does not take custody of trade funds or represent itself as importer/exporter of record. Customs, product and counterparty checks remain mandatory."
+ },
+ "property-technology":{
+  "name":"Property Technology","summary":"A property lead and viewing coordination platform for verified property firms.",
+  "branches":[("property-lead-network","Property Lead Network","Capture buyer and tenant requirements, viewing requests and referral status","KSh 2,500 qualified lead · proposed 1% success fee","Subject to licensing and written partner agreement")],
+  "note":"Lead generation only unless appropriately licensed. Property facts, ownership, listing authority and partner credentials must be checked."
+ },
+ "renewable-energy":{
+  "name":"Renewable Energy","summary":"A customer acquisition and referral platform for qualified solar and renewable-energy installers.",
+  "branches":[("solar-lead-network","Solar Lead Network","Capture customer energy needs and refer consented enquiries to qualified installers","KSh 1,500 qualified lead · proposed 3% completed installation","Partner agreement required; installer sets technical quote")],
+  "note":"Vanman does not install or certify systems. Technical advice, site assessment and installation are performed by appropriately qualified and licensed partners."
+ },
  "business-os":{
   "name":"Vanman Business OS","summary":"A connected operating system with ten focused SaaS products.",
   "branches":[
@@ -121,7 +147,7 @@ def register(app, helpers):
  @bp.get("/app/divisions/<slug>/branches/<branch_slug>")
  @require_login
  def workspace_branch(slug,branch_slug):
-  suite_routes={"supportbot-ai":"supportbot","leadgenius-ai":"leadgenius","profitpilot-ai":"profitpilot","hireflow-ai":"hireflow","estateflow-ai":"estateflow","commercepilot-ai":"commercepilot","marketflow-ai":"marketflow","eduflow-ai":"eduflow","workflowgenius-ai":"workflowgenius"}
+  suite_routes={"supportbot-ai":"supportbot","delivery-marketplace":"deliveryflow","online-learning":"learninghub","supplier-buyer-network":"tradeconnect","property-lead-network":"propertyconnect","solar-lead-network":"solarconnect","leadgenius-ai":"leadgenius","profitpilot-ai":"profitpilot","hireflow-ai":"hireflow","estateflow-ai":"estateflow","commercepilot-ai":"commercepilot","marketflow-ai":"marketflow","eduflow-ai":"eduflow","workflowgenius-ai":"workflowgenius"}
   if slug == "business-os" and branch_slug in suite_routes:
    return redirect(url_for("vanman_suite.product",slug=suite_routes[branch_slug]))
   if slug == "business-os" and branch_slug == "autobiz-ai":
