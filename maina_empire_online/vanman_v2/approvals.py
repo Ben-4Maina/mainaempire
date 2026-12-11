@@ -76,6 +76,20 @@ def decide_status(current_status, decision, expires_at, now=None, authorized=Fal
     return decision
 
 
+def validate_idempotent_replay(existing, action, payload, actor):
+    """Reject reuse of an idempotency key for a different request."""
+    stored_payload = existing["payload"]
+    if isinstance(stored_payload, str):
+        stored_payload = json.loads(stored_payload)
+    if (existing["action_type"] != action
+            or existing["requested_by"] != actor
+            or stored_payload != payload):
+        raise ApprovalError(
+            "This idempotency key is already associated with a different request."
+        )
+    return dict(existing)
+
+
 def request_approval(conn, workspace_id, action_type, payload, requested_by,
                      idempotency_key, expires_in_hours=24):
     """Insert an approval request. Duplicate keys return the existing request."""
@@ -96,13 +110,13 @@ def request_approval(conn, workspace_id, action_type, payload, requested_by,
     if row:
         return dict(row)
     existing = conn.execute(text("""
-        select id::text, status, action_type, created_at, expires_at
+        select id::text, status, action_type, payload, requested_by, created_at, expires_at
         from public.v2_approval_requests
         where workspace_id=cast(:workspace_id as uuid) and idempotency_key=:key
     """), {"workspace_id": workspace_id, "key": key}).mappings().first()
     if not existing:
         raise ApprovalError("Could not create or retrieve the approval request.")
-    return dict(existing)
+    return validate_idempotent_replay(existing, action, payload, actor)
 
 
 def decide_approval(conn, workspace_id, approval_id, decision, reviewer_id, authorized):
@@ -112,7 +126,7 @@ def decide_approval(conn, workspace_id, approval_id, decision, reviewer_id, auth
         raise ApprovalError("A valid reviewing actor is required.")
     with conn.begin_nested():
         row = conn.execute(text("""
-            select id::text, status, expires_at
+            select id::text, status, expires_at, requested_by
             from public.v2_approval_requests
             where id=cast(:id as uuid) and workspace_id=cast(:workspace_id as uuid)
             for update
