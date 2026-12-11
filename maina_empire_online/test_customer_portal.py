@@ -521,7 +521,8 @@ def test_public_homepage_shows_only_the_five_focus_products(client):
         b"SupportBot", b"ProfitPilot",
     )
     for product in expected:
-        assert response.data.count(product) == 1
+        assert product in response.data
+    assert response.data.count(b'<article class="card">') == 5
     assert b"Vanguard Logistics" not in response.data
     assert b"Marketing strategy" not in response.data
     assert b"Business profile" not in response.data
@@ -545,10 +546,9 @@ def test_all_five_public_product_detail_pages_load(client):
         "vanman-crm", "workflowgenius", "commercepilot",
         "supportbot", "profitpilot",
     ):
-        with pytest.subTest(slug=slug):
-            response = client.get(f"/products/{slug}")
-            assert response.status_code == 200
-            assert b"request product access" in response.data.lower() or b"request access" in response.data.lower()
+        response = client.get(f"/products/{slug}")
+        assert response.status_code == 200, slug
+        assert b"request product access" in response.data.lower() or b"request access" in response.data.lower(), slug
 
 
 def test_retired_product_slug_is_not_publicly_available(client):
