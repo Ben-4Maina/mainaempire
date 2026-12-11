@@ -747,7 +747,10 @@ def crm_contact_edit(contact_id):
    {"id":contact_id,"w":w["id"]}).mappings().first()
  if not contact:abort(404)
  if contact["owner_id"]!=u["id"]:abort(403)
- return page("Edit contact","""<div class=heading><div><div class=eyebrow>VANMAN CRM</div><h1>Edit contact</h1></div><a class="button secondary" href="{{ url_for('crm') }}">Back to CRM</a></div>
+   with user_db(u) as c:
+   tasks=[dict(x) for x in c.execute(text("select id::text,title,description,due_at,priority,status from public.v2_autobiz_tasks where workspace_id=cast(:w as uuid) and contact_id=cast(:id as uuid) order by due_at nulls last,created_at desc limit 50"),{"w":w["id"],"id":contact_id}).mappings()]
+   appointments=[dict(x) for x in c.execute(text("select id::text,title,description,starts_at,ends_at,status,reminder_minutes from public.v2_autobiz_appointments where workspace_id=cast(:w as uuid) and contact_id=cast(:id as uuid) order by starts_at desc limit 50"),{"w":w["id"],"id":contact_id}).mappings()]
+return page("Edit contact","""<div class=heading><div><div class=eyebrow>VANMAN CRM</div><h1>Edit contact</h1></div><a class="button secondary" href="{{ url_for('crm') }}">Back to CRM</a></div>
  <section class=panel><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}">
  <label class=field>Name<input name=name value="{{ contact.name }}" required minlength=2 maxlength=180></label>
  <label class=field>Company<input name=company value="{{ contact.company }}" maxlength=180></label>
@@ -755,7 +758,71 @@ def crm_contact_edit(contact_id):
  <label class=field>Phone<input name=phone value="{{ contact.phone }}" maxlength=50></label>
  <label class=field>Relationship stage<select name=status>{% for s in statuses %}<option value="{{ s }}" {% if contact.status==s %}selected{% endif %}>{{ s|title }}</option>{% endfor %}</select></label>
  <label class=field>Notes<textarea name=notes rows=4 maxlength=3000>{{ contact.notes }}</textarea></label>
- <button class=button>Save changes</button></form></section>""",contact=contact,statuses=CRM_CONTACT_STATUSES)
+ <button class=button>Save changes</button></form></section>
+  <div class=split><section class=panel><h2>Add follow-up task</h2><form method=post action="{{ url_for('crm_contact_task',contact_id=contact.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Task title<input name=title required minlength=2 maxlength=180></label><label class=field>Due date (Kenya time, optional)<input type=datetime-local name=due_at></label><label class=field>Priority<select name=priority><option value=normal>Normal</option><option value=high>High</option><option value=low>Low</option></select></label><label class=field>Notes<textarea name=description rows=2 maxlength=3000></textarea></label><button class=button>Add task</button></form><h3>Follow-ups</h3>{% for task in tasks %}<div class=row><div><strong>{{ task.title }}</strong><small>{{ task.due_at or 'No due date' }} · {{ task.priority }} · {{ task.status }}</small></div></div>{% else %}<p class=muted>No follow-up tasks yet.</p>{% endfor %}</section>
+  <section class=panel><h2>Schedule appointment</h2><form method=post action="{{ url_for('crm_contact_appointment',contact_id=contact.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Appointment title<input name=title required minlength=2 maxlength=180></label><label class=field>Starts (Kenya time)<input type=datetime-local name=starts_at required></label><label class=field>Ends (optional)<input type=datetime-local name=ends_at></label><label class=field>Reminder<select name=reminder_minutes><option value=0>At appointment</option><option value=15>15 minutes</option><option value=30 selected>30 minutes</option><option value=60>1 hour</option><option value=1440>1 day</option></select></label><label class=field>Notes<textarea name=description rows=2 maxlength=3000></textarea></label><button class=button>Save appointment</button></form><h3>Appointments</h3>{% for appt in appointments %}<div class=row><div><strong>{{ appt.title }}</strong><small>{{ appt.starts_at }} · {{ appt.status }}</small></div></div>{% else %}<p class=muted>No appointments yet.</p>{% endfor %}</section></div>""",contact=contact,statuses=CRM_CONTACT_STATUSES,tasks=tasks,appointments=appointments)
+
+
+@app.post("/app/crm/contacts/<contact_id>/tasks")
+@require_login
+def crm_contact_task(contact_id):
+ try:contact_id=str(UUID(contact_id))
+ except (ValueError,TypeError):abort(404)
+ from vanman_v2.autobiz import parse_local_datetime
+ u=current_user();w=workspace(u)
+ title=(request.form.get("title") or "").strip()
+ description=(request.form.get("description") or "").strip()
+ priority=(request.form.get("priority") or "normal").strip().lower()
+ try:
+  due_at=parse_local_datetime(request.form.get("due_at"))
+  if len(title)<2 or len(title)>180 or len(description)>3000 or priority not in ("low","normal","high"):
+   raise ValueError("Check the task title, notes and priority.")
+ except ValueError as exc:
+  flash(str(exc),"error");return redirect(url_for("crm_contact_edit",contact_id=contact_id))
+ with user_db(u) as c:
+  contact=c.execute(text("select owner_id::text from public.v2_crm_contacts where id=cast(:id as uuid) and workspace_id=cast(:w as uuid)"),{"id":contact_id,"w":w["id"]}).mappings().first()
+  if not contact:abort(404)
+  if contact["owner_id"]!=u["id"]:abort(403)
+  task_id=c.execute(text("""insert into public.v2_autobiz_tasks(workspace_id,contact_id,created_by,title,description,due_at,priority)
+   values(cast(:w as uuid),cast(:contact as uuid),cast(:u as uuid),:title,:description,:due,:priority) returning id::text"""),
+   {"w":w["id"],"contact":contact_id,"u":u["id"],"title":title,"description":description,"due":due_at,"priority":priority}).scalar_one()
+  c.execute(text("""insert into public.v2_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+   values(cast(:w as uuid),cast(:u as uuid),'crm.follow_up.created','autobiz_task',:id,'{}'::jsonb)"""),{"w":w["id"],"u":u["id"],"id":task_id})
+ flash("Follow-up task added to this CRM contact.","success")
+ return redirect(url_for("crm_contact_edit",contact_id=contact_id))
+
+
+@app.post("/app/crm/contacts/<contact_id>/appointments")
+@require_login
+def crm_contact_appointment(contact_id):
+ try:contact_id=str(UUID(contact_id))
+ except (ValueError,TypeError):abort(404)
+ from datetime import datetime,timezone
+ from vanman_v2.autobiz import parse_local_datetime
+ u=current_user();w=workspace(u)
+ title=(request.form.get("title") or "").strip()
+ description=(request.form.get("description") or "").strip()
+ try:
+  starts_at=parse_local_datetime(request.form.get("starts_at"),required=True)
+  ends_at=parse_local_datetime(request.form.get("ends_at"))
+  reminder=int(request.form.get("reminder_minutes","30"))
+  if len(title)<2 or len(title)>180 or len(description)>3000:raise ValueError("Check the appointment title and notes.")
+  if starts_at<=datetime.now(timezone.utc):raise ValueError("Choose an appointment time in the future.")
+  if ends_at and ends_at<=starts_at:raise ValueError("The end time must be after the start time.")
+  if reminder not in (0,15,30,60,1440):raise ValueError("Choose a valid reminder interval.")
+ except (ValueError,TypeError) as exc:
+  flash(str(exc),"error");return redirect(url_for("crm_contact_edit",contact_id=contact_id))
+ with user_db(u) as c:
+  contact=c.execute(text("select owner_id::text from public.v2_crm_contacts where id=cast(:id as uuid) and workspace_id=cast(:w as uuid)"),{"id":contact_id,"w":w["id"]}).mappings().first()
+  if not contact:abort(404)
+  if contact["owner_id"]!=u["id"]:abort(403)
+  appointment_id=c.execute(text("""insert into public.v2_autobiz_appointments(workspace_id,contact_id,created_by,title,description,starts_at,ends_at,reminder_minutes)
+   values(cast(:w as uuid),cast(:contact as uuid),cast(:u as uuid),:title,:description,:starts,:ends,:reminder) returning id::text"""),
+   {"w":w["id"],"contact":contact_id,"u":u["id"],"title":title,"description":description,"starts":starts_at,"ends":ends_at,"reminder":reminder}).scalar_one()
+  c.execute(text("""insert into public.v2_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+   values(cast(:w as uuid),cast(:u as uuid),'crm.appointment.created','appointment',:id,'{}'::jsonb)"""),{"w":w["id"],"u":u["id"],"id":appointment_id})
+ flash("Appointment added to this CRM contact.","success")
+ return redirect(url_for("crm_contact_edit",contact_id=contact_id))
 
 
 @app.post("/app/crm/deals/<deal_id>/stage")
