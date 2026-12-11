@@ -88,204 +88,37 @@ def inventory_balances(rows):
 
 PRODUCTS = {
     "supportbot": {
-        "name": "SupportBot AI", "category": "AI customer support",
-        "summary": "Approved knowledge, support requests and human handoffs.",
+        "name": "SupportBot", "category": "Customer support",
+        "summary": "Manage support knowledge, tickets and human handoffs.",
         "types": ["knowledge", "support_ticket", "handoff"],
         "labels": {"knowledge": "Knowledge article", "support_ticket": "Support ticket", "handoff": "Human handoff"},
         "fields": ["Content / question", "Source URL or customer context"],
-        "note": "AI answers, citations and public chat widget are not enabled until the knowledge-grounding and safety tests pass."
-    },
-    "leadgenius": {
-        "name": "LeadGenius AI", "category": "Sales prospecting",
-        "summary": "Organise prospects, qualification and follow-up actions.",
-        "types": ["prospect", "qualification", "follow_up"],
-        "labels": {"prospect": "Prospect", "qualification": "Qualification", "follow_up": "Follow-up"},
-        "fields": ["Company / contact details", "Need, source or next action"],
-        "note": "No automated scraping or unsolicited messaging. Record lawful sources and contact preferences."
-    },
-    "profitpilot": {
-        "name": "ProfitPilot AI", "category": "Financial visibility",
-        "summary": "Track income, costs and cash-flow notes.",
-        "types": ["income", "expense", "forecast"],
-        "labels": {"income": "Income", "expense": "Expense", "forecast": "Forecast"},
-        "fields": ["Category / counterparty", "Description / assumptions"],
-        "note": "Management tracking only; not accounting, tax, audit, lending or investment advice. Verify entries against source records."
-    },
-    "hireflow": {
-        "name": "HireFlow AI", "category": "Recruitment management",
-        "summary": "Track vacancies and candidate pipeline stages.",
-        "types": ["vacancy", "candidate", "interview"],
-        "labels": {"vacancy": "Vacancy", "candidate": "Candidate", "interview": "Interview"},
-        "fields": ["Role / candidate reference", "Job-related notes / interview details"],
-        "note": "AI must not make hiring decisions. Keep notes job-related, restrict CV access and require human review."
-    },
-    "estateflow": {
-        "name": "EstateFlow AI", "category": "Property management",
-        "summary": "Keep property, tenancy and maintenance records.",
-        "types": ["property", "tenancy", "maintenance"],
-        "labels": {"property": "Property / unit", "tenancy": "Tenant / lease", "maintenance": "Maintenance request"},
-        "fields": ["Property / tenant reference", "Lease, issue or maintenance details"],
-        "note": "Rent entries are manual records only. This app does not hold or transfer rent funds."
-    },
-    "commercepilot": {
-        "name": "CommercePilot AI", "category": "E-commerce operations",
-        "summary": "Manage products, stock changes and order records.",
-        "types": ["product", "stock_movement", "store_order"],
-        "labels": {"product": "Product", "stock_movement": "Stock movement", "store_order": "Store order"},
-        "fields": ["SKU / quantity / reference", "Product details / movement reason"],
-        "note": "Initial stock tracking is record-based; transaction-safe inventory reservation and storefront integrations are not yet enabled."
-    },
-    "marketflow": {
-        "name": "MarketFlow AI", "category": "Marketing operations",
-        "summary": "Plan campaigns, content drafts and approvals.",
-        "types": ["campaign", "content_draft", "approval"],
-        "labels": {"campaign": "Campaign", "content_draft": "Content draft", "approval": "Approval"},
-        "fields": ["Channel / audience", "Brief, draft or approval notes"],
-        "note": "Drafts require human approval. No guaranteed reach or sales; publishing integrations are not enabled."
-    },
-    "eduflow": {
-        "name": "EduFlow AI", "category": "School administration",
-        "summary": "Organise classes, learner attendance and fee ledger notes.",
-        "types": ["class", "attendance", "fee_entry"],
-        "labels": {"class": "Class / enrollment", "attendance": "Attendance entry", "fee_entry": "Fee ledger entry"},
-        "fields": ["Class / learner reference", "Attendance or fee details"],
-        "note": "Children's data is highly sensitive. Use minimal identifiers and role restrictions; do not enter unnecessary child or guardian information."
-    },
-
-    "deliveryflow": {
-        "name": "DeliveryFlow", "category": "Logistics marketplace",
-        "summary": "Manage delivery requests, independent operator records and dispatch hand-offs.",
-        "types": ["delivery_request", "operator", "dispatch", "tracking_update"],
-        "labels": {"delivery_request": "Delivery request", "operator": "Operator profile", "dispatch": "Dispatch record", "tracking_update": "Manual tracking update"},
-        "fields": ["Pickup / drop-off or operator reference", "Cargo, timing, service and hand-off notes"],
-        "pricing": "KSh 100–300 booking fee + 8% of completed delivery value", "commission_rate": "8", "commission_types": ["delivery_request"],
-        "note": "Marketplace coordination only. Transport is provided by independently verified operators; Vanman does not claim to own vehicles or operate a licensed carrier service."
-    },
-    "learninghub": {
-        "name": "LearningHub", "category": "Education technology",
-        "summary": "Organise online courses, learning modules and tutoring sessions.",
-        "types": ["course", "lesson", "tutoring_session"],
-        "labels": {"course": "Course", "lesson": "Lesson / module", "tutoring_session": "Tutoring session"},
-        "fields": ["Course / learner reference", "Learning objectives, syllabus or session notes"],
-        "pricing": "Courses KSh 1,500–15,000 · tutoring KSh 500–1,500/session · 15% platform commission", "commission_rate": "15", "commission_types": ["course", "tutoring_session"],
-        "note": "Course and tutor listings require review. Protect learner data, use age-appropriate safeguards and do not imply accreditation or school status without approval."
-    },
-    "tradeconnect": {
-        "name": "TradeConnect", "category": "International trade sourcing",
-        "summary": "Track buyer enquiries, supplier records and sourcing requests.",
-        "types": ["sourcing_request", "supplier", "buyer_lead"],
-        "labels": {"sourcing_request": "Sourcing request", "supplier": "Supplier record", "buyer_lead": "Buyer lead"},
-        "fields": ["Product / supplier / buyer reference", "Specifications, origin, quantity and due diligence notes"],
-        "pricing": "KSh 5,000 sourcing consultation · 5% of completed order value", "commission_rate": "5", "commission_types": ["sourcing_request"],
-        "note": "Introductions and sourcing coordination only until appropriate trade, customs and product approvals are in place. Verify counterparties and agree commissions in writing; no escrow or custody of trade funds."
-    },
-    "propertyconnect": {
-        "name": "PropertyConnect", "category": "Property lead generation",
-        "summary": "Organise property enquiries, viewing requests and referral records for verified property firms.",
-        "types": ["property_listing", "property_lead", "viewing", "referral"],
-        "labels": {"property_listing": "Property listing", "property_lead": "Property lead", "viewing": "Viewing request", "referral": "Referral record"},
-        "fields": ["Property / buyer / tenant reference", "Budget, location, requirements and consent notes"],
-        "pricing": "KSh 2,500 per qualified lead · proposed 1% success referral fee where lawful and agreed", "commission_rate": "1", "commission_types": ["referral"],
-        "note": "Lead-generation and referral workflow only. Listings and partners must be verified; regulated agency activity and success fees require appropriate licensing and written agreements."
-    },
-    "solarconnect": {
-        "name": "SolarConnect", "category": "Renewable energy referrals",
-        "summary": "Capture solar enquiries, assessment requests and qualified installer referrals.",
-        "types": ["solar_lead", "assessment", "quotation", "installation"],
-        "labels": {"solar_lead": "Solar customer lead", "assessment": "Site assessment", "quotation": "Installer quotation", "installation": "Completed installation"},
-        "fields": ["Customer / site reference", "Energy needs, location, consent and assessment notes"],
-        "pricing": "KSh 1,500 per qualified lead · proposed 3% completed-installation referral fee", "commission_rate": "3", "commission_types": ["installation"],
-        "note": "Vanman refers enquiries to independently qualified installers. Technical assessments, quotations and installations remain the responsibility of appropriately licensed partners."
+        "note": "Human-reviewed support records. AI replies and public chat are not enabled until grounding and safety tests pass."
     },
     "workflowgenius": {
-        "name": "WorkflowGenius AI", "category": "Workflow automation",
-        "summary": "Document workflow templates, runs and review steps.",
+        "name": "WorkflowGenius", "category": "Workflow automation",
+        "summary": "Document workflow templates, runs and approval steps.",
         "types": ["workflow", "run", "approval"],
         "labels": {"workflow": "Workflow template", "run": "Workflow run", "approval": "Approval step"},
         "fields": ["Trigger / action", "Configuration / run result"],
-        "note": "This MVP records workflows but does not execute arbitrary code, webhooks or third-party actions. Secrets and credentials are not accepted."
+        "note": "Records workflow plans and review steps; it does not execute arbitrary code or external actions."
     },
-    "vanman-software": {
-        "name": "Vanman Software", "category": "Custom software delivery",
-        "summary": "Manage scoped software projects, change requests and customer support.",
-        "types": ["project", "change_request", "support_request"],
-        "labels": {"project": "Software project", "change_request": "Change request", "support_request": "Support request"},
-        "fields": ["Client / project reference", "Requirements, scope and delivery notes"],
-        "note": "Project records and delivery coordination only. A contract, agreed scope and acceptance criteria are required before paid work begins."
+    "commercepilot": {
+        "name": "CommercePilot", "category": "Commerce operations",
+        "summary": "Manage product records, stock movements and order records.",
+        "types": ["product", "stock_movement", "store_order"],
+        "labels": {"product": "Product", "stock_movement": "Stock movement", "store_order": "Store order"},
+        "fields": ["SKU / quantity / reference", "Product details / movement reason"],
+        "note": "Record-based inventory management. Live checkout and transactional stock reservation are not enabled."
     },
-    "vanman-saas": {
-        "name": "Vanman SaaS", "category": "Subscription software",
-        "summary": "Track subscription requests, feature feedback and product support.",
-        "types": ["subscription_request", "feature_request", "support_ticket"],
-        "labels": {"subscription_request": "Subscription request", "feature_request": "Feature request", "support_ticket": "Support ticket"},
-        "fields": ["Plan / product reference", "Customer requirements and support details"],
-        "note": "Subscription requests are records only. No automatic recurring charge or plan activation is implied."
+    "profitpilot": {
+        "name": "ProfitPilot", "category": "Financial visibility",
+        "summary": "Track income, expenses and cash-flow assumptions.",
+        "types": ["income", "expense", "forecast"],
+        "labels": {"income": "Income", "expense": "Expense", "forecast": "Forecast"},
+        "fields": ["Category / counterparty", "Description / assumptions"],
+        "note": "Management tracking only; not an accounting, tax, audit, lending or investment system."
     },
-    "vanman-apps": {
-        "name": "Vanman Apps", "category": "Application development",
-        "summary": "Manage app projects, release records and structured bug reports.",
-        "types": ["app_project", "release", "bug_report"],
-        "labels": {"app_project": "App project", "release": "Release record", "bug_report": "Bug report"},
-        "fields": ["App / client reference", "Platform, release and issue details"],
-        "note": "Release records do not publish applications to app stores. Store credentials, review and signing remain controlled release steps."
-    },
-    "vanman-web": {
-        "name": "Vanman Web", "category": "Websites and digital publishing",
-        "summary": "Manage website projects, domain requests and approved content updates.",
-        "types": ["website_project", "domain_request", "content_update"],
-        "labels": {"website_project": "Website project", "domain_request": "Domain request", "content_update": "Content update"},
-        "fields": ["Website / domain reference", "Requirements, ownership and approval details"],
-        "note": "Domain and hosting provisioning are not automatic. Registrant authorisation and provider setup must be verified."
-    },
-    "vanman-digital": {
-        "name": "Vanman Digital", "category": "Digital transformation",
-        "summary": "Track automation projects, business assessments and training sessions.",
-        "types": ["automation_project", "assessment", "training_session"],
-        "labels": {"automation_project": "Automation project", "assessment": "Business assessment", "training_session": "Training session"},
-        "fields": ["Business process / client reference", "Current state, outcomes and recommendations"],
-        "note": "Assessment and project records only; no external system is changed without scoped authorisation and review."
-    },
-    "vanman-search": {
-        "name": "Vanman Search", "category": "Business discovery",
-        "summary": "Manage authorised business listings, listing claims and search feedback.",
-        "types": ["business_listing", "listing_claim", "search_feedback"],
-        "labels": {"business_listing": "Business listing", "listing_claim": "Listing claim", "search_feedback": "Search feedback"},
-        "fields": ["Business / listing reference", "Category, location and verification notes"],
-        "note": "This is a listing-management foundation, not a web-scale search engine. Listings require owner authorisation and review."
-    },
-    "vanman-media": {
-        "name": "Vanman Media", "category": "Media production and publishing",
-        "summary": "Manage media projects, publication rights and content assets.",
-        "types": ["media_project", "publication", "content_asset"],
-        "labels": {"media_project": "Media project", "publication": "Publication", "content_asset": "Content asset"},
-        "fields": ["Project / asset reference", "Production brief, format and rights notes"],
-        "note": "No media is published automatically. Rights, licences, moderation and editorial approval remain required."
-    },
-    "vanman-advertising": {
-        "name": "Vanman Advertising", "category": "Campaign management",
-        "summary": "Track approved campaigns, campaign reporting and advertising creatives.",
-        "types": ["campaign", "campaign_report", "ad_creative"],
-        "labels": {"campaign": "Campaign", "campaign_report": "Campaign report", "ad_creative": "Ad creative"},
-        "fields": ["Campaign / client reference", "Channel, budget, approval and results"],
-        "note": "Campaign records only. Publication and ad spend require explicit client approval and verified platform access."
-    },
-    "vanman-commerce": {
-        "name": "Vanman Commerce", "category": "Online commerce services",
-        "summary": "Manage store setup, catalogue records and fulfilment handoffs.",
-        "types": ["store_setup", "catalogue_item", "order_handoff"],
-        "labels": {"store_setup": "Store setup", "catalogue_item": "Catalogue item", "order_handoff": "Order handoff"},
-        "fields": ["Store / order reference", "Catalogue, owner and fulfilment details"],
-        "note": "This complements CommercePilot's inventory ledger. It does not imply live checkout, payment settlement or carrier integration."
-    },
-    "vanman-market": {
-        "name": "Vanman Market", "category": "Marketplace operations",
-        "summary": "Manage seller applications, marketplace listings and buyer enquiries.",
-        "types": ["seller_application", "marketplace_listing", "buyer_enquiry"],
-        "labels": {"seller_application": "Seller application", "marketplace_listing": "Marketplace listing", "buyer_enquiry": "Buyer enquiry"},
-        "fields": ["Seller / listing reference", "Description, pricing and authority details"],
-        "note": "Marketplace records only. Seller identity, listing authority, moderation, payment and dispute processes must be verified before public trading."
-    },
-
 }
 
 def register(app, helpers):
@@ -301,30 +134,9 @@ def register(app, helpers):
 
     PUBLIC_PRICING = {
         "supportbot": "Contact for pricing · final price pending approval",
-        "leadgenius": "Contact for pricing · final price pending approval",
-        "profitpilot": "Contact for pricing · final price pending approval",
-        "hireflow": "Contact for pricing · final price pending approval",
-        "estateflow": "Contact for pricing · final price pending approval",
-        "commercepilot": "Contact for pricing · final price pending approval",
-        "marketflow": "Contact for pricing · final price pending approval",
-        "eduflow": "Contact for pricing · final price pending approval",
         "workflowgenius": "Contact for pricing · final price pending approval",
-        "deliveryflow": PRODUCTS["deliveryflow"]["pricing"],
-        "learninghub": PRODUCTS["learninghub"]["pricing"],
-        "tradeconnect": PRODUCTS["tradeconnect"]["pricing"],
-        "propertyconnect": PRODUCTS["propertyconnect"]["pricing"],
-        "solarconnect": PRODUCTS["solarconnect"]["pricing"],
-        "vanman-software": "Custom quote · scope and acceptance criteria required",
-        "vanman-saas": "Subscription plan to be confirmed · no automatic renewal",
-        "vanman-apps": "Custom quote · platform and scope dependent",
-        "vanman-web": "Custom quote · hosting and domain fees separate",
-        "vanman-digital": "Custom quote · assessment-led",
-        "vanman-search": "Early access · listing approval required",
-        "vanman-media": "Custom quote · rights and production scope dependent",
-        "vanman-advertising": "Custom quote · advertising spend separate",
-        "vanman-commerce": "Custom quote · checkout activation subject to integration tests",
-        "vanman-market": "Early access · seller verification required",
-
+        "commercepilot": "Contact for pricing · final price pending approval",
+        "profitpilot": "Contact for pricing · final price pending approval",
     }
     ACTIVE_PRODUCT_KEYS = frozenset({"supportbot", "profitpilot", "commercepilot", "workflowgenius"})
     PRODUCT_SLUGS = {alias: key for key in ACTIVE_PRODUCT_KEYS for alias in (key, key + "-ai")}
@@ -344,7 +156,7 @@ def register(app, helpers):
     @require_login
     def hub():
         return page("Vanman SaaS Suite", """<div class=heading><div><div class=eyebrow>VANMAN · PRODUCT PORTFOLIO</div><h1>Four focused workspace products</h1><p class=muted>One secure workspace for SupportBot, WorkflowGenius, CommercePilot and ProfitPilot. Vanman CRM is available separately in the main workspace.</p></div></div><div class=cards>
-        {% for slug,p in products.items() if slug in active_product_keys %}<a class=card href="{{ url_for('vanman_suite.product',slug=slug) }}"><div class=eyebrow>{{ loop.index+1 }} · {{ p.category }}</div><h3>{{ p.name }}</h3><p>{{ p.summary }}</p><div class=price>{{ p.pricing or "Contact for pricing" }}</div><strong>Open your {{ p.name }} homepage →</strong></a>{% endfor %}
+        {% for slug,p in products.items() if slug in active_product_keys %}<a class=card href="{{ url_for('vanman_suite.product',slug=slug) }}"><div class=eyebrow>{{ loop.index }} · {{ p.category }}</div><h3>{{ p.name }}</h3><p>{{ p.summary }}</p><div class=price>{{ p.pricing or "Contact for pricing" }}</div><strong>Open your {{ p.name }} homepage →</strong></a>{% endfor %}
         </div><section class=panel><strong>Release status:</strong> MVP foundations, not a claim of full production readiness. External publishing, AI customer communication, financial reconciliation and other high-risk integrations remain gated until separately tested.</section>""", products=PRODUCTS, active_product_keys=ACTIVE_PRODUCT_KEYS)
 
     @bp.get("/app/suite/<slug>")
