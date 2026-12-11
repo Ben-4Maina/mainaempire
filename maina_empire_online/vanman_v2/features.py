@@ -19,6 +19,25 @@ from werkzeug.utils import secure_filename
 from sqlalchemy import text
 
 bp = Blueprint("vanman_features", __name__)
+
+def product_gate_for_path(path):
+    gates = {
+        "/app/crm": "crm",
+        "/app/crm/deals": "crm",
+        "/app/desk": "desk-cloud",
+        "/app/analytics": "analytics",
+        "/app/developer": "connect-developer",
+        "/app/developer/apps": "connect-developer",
+        "/app/developer/keys": "connect-developer",
+        "/app/developer/docs": "connect-developer",
+        "/app/files": "desk-cloud",
+    }
+    if path in gates:
+        return gates[path]
+    if path.startswith("/app/crm/"):
+        return "crm"
+    return None
+
 BUCKET = "vanman-workspace-files"
 MAX_FILE_BYTES = 10 * 1024 * 1024
 ALLOWED_MIME = {
@@ -54,18 +73,7 @@ def register(app, h):
 
     @bp.before_app_request
     def enforce_product_entitlements():
-        gates = {
-            "/app/crm": "crm",
-            "/app/crm/deals": "crm",
-            "/app/desk": "desk-cloud",
-            "/app/analytics": "analytics",
-            "/app/developer": "connect-developer",
-            "/app/developer/apps": "connect-developer",
-            "/app/developer/keys": "connect-developer",
-            "/app/developer/docs": "connect-developer",
-            "/app/files": "desk-cloud",
-        }
-        slug = gates.get(request.path)
+        slug = product_gate_for_path(request.path)
         if not slug:
             return None
         user = current_user()
