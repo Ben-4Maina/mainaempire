@@ -4,6 +4,7 @@ Each module has a product-specific record type and workflow. This first release
 uses one RLS-protected record store to avoid duplicating tenant/auth plumbing.
 """
 import json
+import re
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from uuid import uuid4
@@ -12,6 +13,56 @@ from flask import Blueprint, abort, flash, redirect, request, url_for
 from sqlalchemy import text
 
 bp = Blueprint("vanman_suite", __name__)
+
+INVENTORY_SKU_RE = re.compile(r"^[A-Z0-9][A-Z0-9._/-]{0,39}$")
+
+
+def validate_inventory_fields(product_key, record_type, sku_value, quantity_value, direction_value):
+    """Validate the record-based CommercePilot inventory MVP fields."""
+    if product_key != "commercepilot" or record_type not in ("product", "stock_movement"):
+        return {}
+    sku = str(sku_value or "").strip().upper()
+    if not INVENTORY_SKU_RE.fullmatch(sku):
+        raise ValueError("Enter a valid SKU (maximum 40 characters; letters, numbers, dots, underscores, slashes or hyphens).")
+    try:
+        quantity = Decimal(str(quantity_value or ""))
+        if not quantity.is_finite() or quantity < 0 or quantity > Decimal("1000000000"):
+            raise InvalidOperation()
+    except (InvalidOperation, ValueError):
+        raise ValueError("Enter a valid non-negative inventory quantity.")
+    if record_type == "product":
+        return {"sku": sku, "initial_quantity": str(quantity), "quantity_delta": str(quantity), "movement": "opening"}
+    if quantity <= 0:
+        raise ValueError("A stock movement quantity must be greater than zero.")
+    direction = str(direction_value or "").strip().lower()
+    if direction not in ("in", "out"):
+        raise ValueError("Choose stock received or stock issued.")
+    delta = quantity if direction == "in" else -quantity
+    return {"sku": sku, "quantity_delta": str(delta), "movement": direction}
+
+
+def inventory_balances(rows):
+    """Return per-SKU balances from opening quantities and signed movements."""
+    balances = {}
+    for row in rows:
+        metadata = row.get("metadata") or {}
+        if not isinstance(metadata, dict):
+            continue
+        sku = str(metadata.get("sku") or "").strip().upper()
+        if not sku:
+            continue
+        if row.get("record_type") == "product":
+            raw = metadata.get("initial_quantity", "0")
+        elif row.get("record_type") == "stock_movement":
+            raw = metadata.get("quantity_delta", "0")
+        else:
+            continue
+        try:
+            balances[sku] = balances.get(sku, Decimal("0")) + Decimal(str(raw))
+        except (InvalidOperation, ValueError):
+            continue
+    return balances
+
 
 PRODUCTS = {
     "supportbot": {
@@ -193,22 +244,23 @@ def register(app, helpers):
                        status, metadata, created_at
                 from public.v2_suite_records
                 where workspace_id=cast(:w as uuid) and product_key=:product
-                order by created_at desc limit 100
+                order by created_at desc limit 500
             """), {"w": w["id"], "product": slug}).mappings()]
         for row in rows:
             row["metadata"] = row["metadata"] or {}
+        balances = inventory_balances(rows) if slug == "commercepilot" else {}
         return page(p["name"], """<div class=heading><div><div class=eyebrow>{{ p.category }} · YOUR PRODUCT HOMEPAGE</div><h1>{{ p.name }}</h1><p class=muted>{{ p.summary }}</p></div><a class='button secondary' href="{{ url_for('vanman_suite.hub') }}">All products</a></div><section class=panel><h2>Pricing</h2><div class=price>{{ pricing }}</div><p class=brief>Indicative launch pricing only. Final scope, partner terms and any applicable taxes are confirmed before payment.</p></section>
         <div class=split><section class=panel><h2>Create a record</h2><form method=post action="{{ url_for('vanman_suite.create_record',slug=slug) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}">
         <label class=field>Record type<select name=record_type>{% for t in p.types %}<option value="{{ t }}">{{ p.labels[t] }}</option>{% endfor %}</select></label>
         <label class=field>Title / reference<input name=title required minlength=2 maxlength=180></label>
         <label class=field>{{ p.fields[0] }}<input name=field_one maxlength=500></label>
         <label class=field>{{ p.fields[1] }}<textarea name=details rows=3 maxlength=4000></textarea></label>
-        <label class=field>Order / transaction value (KSh, optional)<input type=number name=amount_kes min=0 step=.01></label>{% if p.commission_rate %}<p class=brief>Indicative commission: {{ p.commission_rate }}% of the value recorded for an eligible completed transaction. Estimate only; no partner payout or automatic deduction is enabled.</p>{% endif %}
+        <label class=field>Quantity (inventory products / movements)<input type=number name=quantity min=0 step=.001></label><label class=field>Stock movement direction<select name=movement_direction><option value=in>Stock received</option><option value=out>Stock issued</option></select></label><label class=field>Order / transaction value (KSh, optional)<input type=number name=amount_kes min=0 step=.01></label>{% if p.commission_rate %}<p class=brief>Indicative commission: {{ p.commission_rate }}% of the value recorded for an eligible completed transaction. Estimate only; no partner payout or automatic deduction is enabled.</p>{% endif %}
         <label class=field>Due date (optional)<input type=date name=due_date></label>
         <button class=button>Save record</button></form></section>
         <section class=panel><h2>Workspace records · {{ rows|length }}</h2>{% for r in rows %}<div class=row><div><strong>{{ r.title }}</strong><small>{{ p.labels[r.record_type] }} · {{ r.created_at.strftime('%d %b %Y') }}{% if r.amount_kes is not none %} · KSh {{ '{:,.2f}'.format(r.amount_kes) }}{% endif %}</small><small>{{ r.metadata.get('field_one','') }}{% if r.details %} · {{ r.details }}{% endif %}</small>{% if r.metadata.get('commission_estimate_kes') is not none %}<small>Indicative commission estimate: KSh {{ '{:,.2f}'.format(r.metadata.get('commission_estimate_kes')) }} (not deducted)</small>{% endif %}</div><span class=status>{{ r.status }}</span></div>{% else %}<p class=muted>No records yet. Add your first record using the form.</p>{% endfor %}</section></div>
-        {% if slug == 'supportbot' %}<section class=panel><h2>Ask SupportBot</h2><p class=muted>Answers are grounded only in knowledge articles saved in this workspace. If the knowledge base does not contain the answer, SupportBot will say so rather than inventing a policy.</p><form method=post action="{{ url_for('vanman_suite.ask_supportbot') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Your question<textarea name=question rows=3 maxlength=1000 required placeholder="Ask about an approved product, policy or support procedure"></textarea></label><button class=button>Ask using Gemini</button></form><form method=post action="{{ url_for('vanman_suite.handoff_supportbot') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Need a person? Describe what you need<textarea name=question rows=2 maxlength=1000 required></textarea></label><button class="button secondary">Create human support ticket</button></form></section>{% endif %}
-        <section class='panel warning'><strong>Scope and safety:</strong> {{ p.note }}</section>""", p=p, slug=slug, rows=rows, pricing=PUBLIC_PRICING[slug])
+        {% if slug == 'commercepilot' %}<section class=panel><h2>Inventory balances</h2><p class=muted>Opening quantities plus recorded stock movements. This MVP does not reserve stock for orders or prevent simultaneous edits.</p>{% for sku,balance in balances.items() %}<div class=row><strong>{{ sku }}</strong><span class=status>{{ balance }}</span></div>{% else %}<p class=muted>Add a product record with a SKU and opening quantity to begin.</p>{% endfor %}</section>{% endif %}{% if slug == 'supportbot' %}<section class=panel><h2>Ask SupportBot</h2><p class=muted>Answers are grounded only in knowledge articles saved in this workspace. If the knowledge base does not contain the answer, SupportBot will say so rather than inventing a policy.</p><form method=post action="{{ url_for('vanman_suite.ask_supportbot') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Your question<textarea name=question rows=3 maxlength=1000 required placeholder="Ask about an approved product, policy or support procedure"></textarea></label><button class=button>Ask using Gemini</button></form><form method=post action="{{ url_for('vanman_suite.handoff_supportbot') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Need a person? Describe what you need<textarea name=question rows=2 maxlength=1000 required></textarea></label><button class="button secondary">Create human support ticket</button></form></section>{% endif %}
+        <section class='panel warning'><strong>Scope and safety:</strong> {{ p.note }}</section>""", p=p, slug=slug, rows=rows, balances=balances, pricing=PUBLIC_PRICING[slug])
 
     @bp.post("/app/suite/<slug>/records")
     @require_login
@@ -242,11 +294,45 @@ def register(app, helpers):
             except ValueError:
                 flash("Enter a valid due date.", "error")
                 return redirect(url_for("vanman_suite.product", slug=slug))
+        inventory_data = {}
+        if slug == "commercepilot":
+            try:
+                inventory_data = validate_inventory_fields(
+                    slug, record_type, field_one,
+                    request.form.get("quantity"),
+                    request.form.get("movement_direction"),
+                )
+            except ValueError as exc:
+                flash(str(exc), "error")
+                return redirect(url_for("vanman_suite.product", slug=slug))
+            if inventory_data:
+                with user_db(user) as conn:
+                    inventory_rows = [dict(r) for r in conn.execute(text("""
+                        select record_type, metadata from public.v2_suite_records
+                        where workspace_id=cast(:w as uuid) and product_key='commercepilot'
+                        order by created_at
+                    """), {"w": w["id"]}).mappings()]
+                if record_type == "product" and any(
+                    str((r.get("metadata") or {}).get("sku") or "").strip().upper() == inventory_data["sku"]
+                    for r in inventory_rows
+                ):
+                    flash("That SKU already exists in this workspace. Use a stock movement to change its quantity.", "error")
+                    return redirect(url_for("vanman_suite.product", slug=slug))
+                if record_type == "stock_movement":
+                    balances = inventory_balances(inventory_rows)
+                    if inventory_data["sku"] not in balances:
+                        flash("Create the product SKU before recording a stock movement.", "error")
+                        return redirect(url_for("vanman_suite.product", slug=slug))
+                    if balances[inventory_data["sku"]] + Decimal(inventory_data["quantity_delta"]) < 0:
+                        flash("This movement would make stock negative. Check the available quantity.", "error")
+                        return redirect(url_for("vanman_suite.product", slug=slug))
         commission_estimate = None
         commission_rate = p.get("commission_rate")
         if amount is not None and record_type in p.get("commission_types", []):
             commission_estimate = (amount * Decimal(str(commission_rate)) / Decimal("100")).quantize(Decimal("0.01"))
-        metadata = json.dumps({"field_one": field_one, "commission_rate": commission_rate if commission_estimate is not None else None, "commission_estimate_kes": float(commission_estimate) if commission_estimate is not None else None})
+        metadata_values = {"field_one": field_one, "commission_rate": commission_rate if commission_estimate is not None else None, "commission_estimate_kes": float(commission_estimate) if commission_estimate is not None else None}
+        metadata_values.update(inventory_data)
+        metadata = json.dumps(metadata_values)
         with user_db(user) as conn:
             rid = str(uuid4())
             conn.execute(text("""
