@@ -143,45 +143,18 @@ class VanmanV2Tests(unittest.TestCase):
 
 
 
-    def test_commission_rates_are_configured_for_each_new_product(self):
-        from decimal import Decimal
-        from vanman_v2.suite import PRODUCTS
-        expected = {"deliveryflow": Decimal("8"), "learninghub": Decimal("15"),
-                    "tradeconnect": Decimal("5"), "propertyconnect": Decimal("1"),
-                    "solarconnect": Decimal("3")}
-        for key, rate in expected.items():
-            self.assertEqual(Decimal(PRODUCTS[key]["commission_rate"]), rate)
-            self.assertTrue(PRODUCTS[key]["commission_types"])
-
-    def test_five_new_divisions_are_registered_and_nonfocus_products_require_login(self):
+    def test_legacy_divisions_and_product_routes_are_retired(self):
         from vanman_v2.divisions import DIVISIONS
-        expected = {"logistics-delivery", "education-technology", "international-trade",
-                    "property-technology", "renewable-energy"}
-        self.assertTrue(expected.issubset(DIVISIONS))
-        with app.test_client() as client:
-            self.assertEqual(client.get("/products/deliveryflow").status_code, 404)
-            directory_response = client.get("/divisions", follow_redirects=False)
-            self.assertEqual(directory_response.status_code, 302)
-            self.assertTrue(directory_response.headers.get("Location", "").endswith("/products"))
-            branch_response = client.get("/divisions/logistics-delivery/branches/delivery-marketplace", follow_redirects=False)
-            self.assertEqual(branch_response.status_code, 302)
-            self.assertIn("/login", branch_response.headers.get("Location", ""))
-            self.assertIn("delivery-marketplace", branch_response.headers.get("Location", ""))
-        for slug in expected:
-            with app.test_client() as client:
-                response = client.get("/divisions/" + slug, follow_redirects=False)
-                self.assertEqual(response.status_code, 302)
-                self.assertIn("/login", response.headers.get("Location", ""))
-
-    def test_five_new_suite_products_have_record_types_and_prices(self):
         from vanman_v2.suite import PRODUCTS
-        expected = {"deliveryflow", "learninghub", "tradeconnect",
-                    "propertyconnect", "solarconnect"}
-        self.assertTrue(expected.issubset(PRODUCTS))
-        for key in expected:
-            self.assertTrue(PRODUCTS[key]["types"])
-            self.assertTrue(PRODUCTS[key]["pricing"])
-            self.assertTrue(PRODUCTS[key]["note"])
+        self.assertEqual(DIVISIONS, {})
+        self.assertEqual(set(PRODUCTS), {"supportbot", "workflowgenius", "commercepilot", "profitpilot"})
+        with app.test_client() as client:
+            for path in ("/divisions", "/divisions/maina-ai", "/divisions/vanguard-logistics",
+                         "/divisions/cybershield-ai", "/divisions/subsidiary-portfolio",
+                         "/products/deliveryflow", "/products/leadgenius", "/products/hireflow"):
+                with self.subTest(path=path):
+                    self.assertEqual(client.get(path).status_code, 404)
+
 
 if __name__ == "__main__":
     unittest.main()
