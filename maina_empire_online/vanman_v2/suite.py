@@ -12,6 +12,8 @@ from uuid import uuid4
 from flask import Blueprint, abort, flash, redirect, request, url_for
 from sqlalchemy import text
 
+from vanman_v2.product_workflows import validate_product_workflow, workflow_form_fields
+
 bp = Blueprint("vanman_suite", __name__)
 
 INVENTORY_SKU_RE = re.compile(r"^[A-Z0-9][A-Z0-9._/-]{0,39}$")
@@ -249,6 +251,7 @@ def register(app, helpers):
         for row in rows:
             row["metadata"] = row["metadata"] or {}
         balances = inventory_balances(rows) if slug == "commercepilot" else {}
+        form_fields = workflow_form_fields(slug)
         return page(p["name"], """<div class=heading><div><div class=eyebrow>{{ p.category }} · YOUR PRODUCT HOMEPAGE</div><h1>{{ p.name }}</h1><p class=muted>{{ p.summary }}</p></div><a class='button secondary' href="{{ url_for('vanman_suite.hub') }}">All products</a></div><section class=panel><h2>Pricing</h2><div class=price>{{ pricing }}</div><p class=brief>Indicative launch pricing only. Final scope, partner terms and any applicable taxes are confirmed before payment.</p></section>
         <div class=split><section class=panel><h2>Create a record</h2><form method=post action="{{ url_for('vanman_suite.create_record',slug=slug) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}">
         <label class=field>Record type<select name=record_type>{% for t in p.types %}<option value="{{ t }}">{{ p.labels[t] }}</option>{% endfor %}</select></label>
@@ -256,11 +259,12 @@ def register(app, helpers):
         <label class=field>{{ p.fields[0] }}<input name=field_one maxlength=500></label>
         <label class=field>{{ p.fields[1] }}<textarea name=details rows=3 maxlength=4000></textarea></label>
         {% if slug == 'commercepilot' %}<label class=field>Quantity (inventory products / movements)<input type=number name=quantity min=0 step=.001></label><label class=field>Stock movement direction<select name=movement_direction><option value=in>Stock received</option><option value=out>Stock issued</option></select></label>{% endif %}<label class=field>Order / transaction value (KSh, optional)<input type=number name=amount_kes min=0 step=.01></label>{% if p.commission_rate %}<p class=brief>Indicative commission: {{ p.commission_rate }}% of the value recorded for an eligible completed transaction. Estimate only; no partner payout or automatic deduction is enabled.</p>{% endif %}
+        {% for field in workflow_fields %}<label class=field>{{ field.label }}{% if field.type == 'select' %}<select name="{{ field.name }}"><option value="">Select…</option>{% for option in field.options %}<option value="{{ option }}">{{ option|replace('_',' ')|title }}</option>{% endfor %}</select>{% elif field.type == 'checkbox' %}<input type=checkbox name="{{ field.name }}" value=yes>{% else %}<input type="{{ field.type }}" name="{{ field.name }}" {% if field.type == 'number' %}min=0 step=0.01{% endif %}>{% endif %}</label>{% endfor %}
         <label class=field>Due date (optional)<input type=date name=due_date></label>
         <button class=button>Save record</button></form></section>
-        <section class=panel><h2>Workspace records · {{ rows|length }}</h2>{% for r in rows %}<div class=row><div><strong>{{ r.title }}</strong><small>{{ p.labels[r.record_type] }} · {{ r.created_at.strftime('%d %b %Y') }}{% if r.amount_kes is not none %} · KSh {{ '{:,.2f}'.format(r.amount_kes) }}{% endif %}</small><small>{{ r.metadata.get('field_one','') }}{% if r.details %} · {{ r.details }}{% endif %}</small>{% if r.metadata.get('commission_estimate_kes') is not none %}<small>Indicative commission estimate: KSh {{ '{:,.2f}'.format(r.metadata.get('commission_estimate_kes')) }} (not deducted)</small>{% endif %}</div><span class=status>{{ r.status }}</span></div>{% else %}<p class=muted>No records yet. Add your first record using the form.</p>{% endfor %}</section></div>
+        <section class=panel><h2>Workspace records · {{ rows|length }}</h2>{% for r in rows %}<div class=row><div><strong>{{ r.title }}</strong><small>{{ p.labels[r.record_type] }} · {{ r.created_at.strftime('%d %b %Y') }}{% if r.amount_kes is not none %} · KSh {{ '{:,.2f}'.format(r.amount_kes) }}{% endif %}</small><small>{{ r.metadata.get('field_one','') }}{% if r.details %} · {{ r.details }}{% endif %}</small>{% for key,value in r.metadata.items() %}{% if key not in ['field_one','commission_rate','commission_estimate_kes','sku','initial_quantity','quantity_delta','movement'] and value not in [none,'',false] %}<small>{{ key|replace('_',' ')|title }}: {{ value }}</small>{% endif %}{% endfor %}{% if r.metadata.get('commission_estimate_kes') is not none %}<small>Indicative commission estimate: KSh {{ '{:,.2f}'.format(r.metadata.get('commission_estimate_kes')) }} (not deducted)</small>{% endif %}</div><div><span class=status>{{ r.status }}</span><form method=post action="{{ url_for('vanman_suite.update_record_status',slug=slug,record_id=r.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><select name=status aria-label="Update record status"><option value="open" {% if r.status=='open' %}selected{% endif %}>Open</option><option value="in_progress" {% if r.status=='in_progress' %}selected{% endif %}>In progress</option><option value="completed" {% if r.status=='completed' %}selected{% endif %}>Completed</option><option value="cancelled" {% if r.status=='cancelled' %}selected{% endif %}>Cancelled</option></select><button class="button small secondary">Update</button></form></div></div>{% else %}<p class=muted>No records yet. Add your first record using the form.</p>{% endfor %}</section></div>
         {% if slug == 'commercepilot' %}<section class=panel><h2>Inventory balances</h2><p class=muted>Opening quantities plus recorded stock movements. This MVP does not reserve stock for orders or prevent simultaneous edits.</p>{% for sku,balance in balances.items() %}<div class=row><strong>{{ sku }}</strong><span class=status>{{ balance }}</span></div>{% else %}<p class=muted>Add a product record with a SKU and opening quantity to begin.</p>{% endfor %}</section>{% endif %}{% if slug == 'supportbot' %}<section class=panel><h2>Ask SupportBot</h2><p class=muted>Answers are grounded only in knowledge articles saved in this workspace. If the knowledge base does not contain the answer, SupportBot will say so rather than inventing a policy.</p><form method=post action="{{ url_for('vanman_suite.ask_supportbot') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Your question<textarea name=question rows=3 maxlength=1000 required placeholder="Ask about an approved product, policy or support procedure"></textarea></label><button class=button>Ask using Gemini</button></form><form method=post action="{{ url_for('vanman_suite.handoff_supportbot') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Need a person? Describe what you need<textarea name=question rows=2 maxlength=1000 required></textarea></label><button class="button secondary">Create human support ticket</button></form></section>{% endif %}
-        <section class='panel warning'><strong>Scope and safety:</strong> {{ p.note }}</section>""", p=p, slug=slug, rows=rows, balances=balances, pricing=PUBLIC_PRICING[slug])
+        <section class='panel warning'><strong>Scope and safety:</strong> {{ p.note }}</section>""", p=p, slug=slug, rows=rows, balances=balances, pricing=PUBLIC_PRICING[slug], workflow_fields=form_fields)
 
     @bp.post("/app/suite/<slug>/records")
     @require_login
@@ -294,6 +298,11 @@ def register(app, helpers):
             except ValueError:
                 flash("Enter a valid due date.", "error")
                 return redirect(url_for("vanman_suite.product", slug=slug))
+        try:
+            workflow_data = validate_product_workflow(slug, record_type, request.form)
+        except ValueError as exc:
+            flash(str(exc), "error")
+            return redirect(url_for("vanman_suite.product", slug=slug))
         inventory_data = {}
         if slug == "commercepilot":
             try:
@@ -332,6 +341,7 @@ def register(app, helpers):
             commission_estimate = (amount * Decimal(str(commission_rate)) / Decimal("100")).quantize(Decimal("0.01"))
         metadata_values = {"field_one": field_one, "commission_rate": commission_rate if commission_estimate is not None else None, "commission_estimate_kes": float(commission_estimate) if commission_estimate is not None else None}
         metadata_values.update(inventory_data)
+        metadata_values.update(workflow_data)
         metadata = json.dumps(metadata_values)
         with user_db(user) as conn:
             rid = str(uuid4())
@@ -353,6 +363,38 @@ def register(app, helpers):
             """), {"w": w["id"], "u": user["id"], "action": slug + ".record.created",
                    "id": rid, "meta": json.dumps({"record_type": record_type})})
         flash("Record saved in your private workspace.", "success")
+        return redirect(url_for("vanman_suite.product", slug=slug))
+
+    @bp.post("/app/suite/<slug>/records/<record_id>/status")
+    @require_login
+    def update_record_status(slug, record_id):
+        if slug not in PRODUCTS:
+            abort(404)
+        status = (request.form.get("status") or "").strip()
+        if status not in ("open", "in_progress", "completed", "cancelled"):
+            flash("Choose a valid record status.", "error")
+            return redirect(url_for("vanman_suite.product", slug=slug))
+        user = current_user()
+        w = workspace(user)
+        with user_db(user) as conn:
+            result = conn.execute(text("""
+                update public.v2_suite_records
+                   set status=:status, updated_at=now()
+                 where id=cast(:id as uuid)
+                   and workspace_id=cast(:w as uuid)
+                   and product_key=:product
+                returning id
+            """), {"status": status, "id": record_id, "w": w["id"], "product": slug}).first()
+            if not result:
+                abort(404)
+            conn.execute(text("""
+                insert into public.v2_audit_events
+                  (workspace_id, actor_id, action, entity_type, entity_id, metadata)
+                values (cast(:w as uuid), cast(:u as uuid), :action, 'suite_record',
+                        :id, cast(:meta as jsonb))
+            """), {"w": w["id"], "u": user["id"], "action": slug + ".record.status_updated",
+                   "id": record_id, "meta": json.dumps({"status": status})})
+        flash("Record status updated.", "success")
         return redirect(url_for("vanman_suite.product", slug=slug))
 
     @bp.post("/app/suite/supportbot/ask")
