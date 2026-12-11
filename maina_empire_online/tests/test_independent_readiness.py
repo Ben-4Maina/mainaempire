@@ -8,12 +8,15 @@ from vanman_v2.suite import PRODUCTS
 
 
 class ProductCatalogueTests(unittest.TestCase):
-    def test_all_fourteen_suite_products_have_complete_record_workflows(self):
+    def test_all_twenty_four_suite_products_have_complete_record_workflows(self):
         expected = {
             "supportbot", "leadgenius", "profitpilot", "hireflow",
             "estateflow", "commercepilot", "marketflow", "eduflow",
             "workflowgenius", "deliveryflow", "learninghub", "tradeconnect",
             "propertyconnect", "solarconnect",
+            "vanman-software", "vanman-saas", "vanman-apps", "vanman-web",
+            "vanman-digital", "vanman-search", "vanman-media",
+            "vanman-advertising", "vanman-commerce", "vanman-market",
         }
         self.assertEqual(set(PRODUCTS), expected)
         for key, product in PRODUCTS.items():
