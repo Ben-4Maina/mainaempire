@@ -144,3 +144,30 @@ class VanmanV2Tests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_brevo_ip_allowlist_diagnostic_includes_safe_resolution_steps(self):
+        import urllib.error
+        from vanman_v2.notifications import check_connection
+        body = json.dumps({"code": "unauthorized", "message": "We have detected an unrecognised IP address 74.220.51.161."}).encode()
+        error = urllib.error.HTTPError("https://api.brevo.com/v3/account", 401, "Unauthorized", {}, __import__("io").BytesIO(body))
+        with patch.dict(os.environ, {"BREVO_API_KEY": "test-key"}):
+            with patch("urllib.request.urlopen", side_effect=error):
+                result = check_connection()
+        self.assertFalse(result["ok"])
+        self.assertIn("74.220.51.161", result["message"])
+        self.assertIn("Render Connect", result["message"])
+        self.assertIn("Brevo Settings", result["message"])
+        self.assertIn("0.0.0.0/0", result["message"])
+        self.assertNotIn("test-key", result["message"])
+
+    def test_brevo_invalid_key_diagnostic_does_not_claim_ip_block(self):
+        import urllib.error
+        from vanman_v2.notifications import check_connection
+        body = json.dumps({"code": "unauthorized", "message": "Invalid API key"}).encode()
+        error = urllib.error.HTTPError("https://api.brevo.com/v3/account", 401, "Unauthorized", {}, __import__("io").BytesIO(body))
+        with patch.dict(os.environ, {"BREVO_API_KEY": "test-key"}):
+            with patch("urllib.request.urlopen", side_effect=error):
+                result = check_connection()
+        self.assertFalse(result["ok"])
+        self.assertIn("Invalid API key", result["message"])
+        self.assertNotIn("Render Connect", result["message"])
