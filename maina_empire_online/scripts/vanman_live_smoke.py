@@ -13,6 +13,14 @@ PRODUCTS = (
     ("profitpilot", "ProfitPilot"),
 )
 
+RETIRED_PRODUCT_SLUGS = (
+    "leadgenius", "hireflow", "estateflow", "marketflow", "eduflow", "deliveryflow",
+    "learninghub", "tradeconnect", "propertyconnect", "solarconnect",
+    "vanman-software", "vanman-saas", "vanman-apps", "vanman-web",
+    "vanman-digital", "vanman-search", "vanman-media", "vanman-advertising",
+    "vanman-commerce", "vanman-market",
+)
+
 class NoRedirectHandler(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
@@ -39,10 +47,12 @@ def main(argv=None):
     failures, responses = [], {}
     checks = [
         ("/healthz", 200), ("/readyz", 200), ("/", 200), ("/products", 200),
-        ("/robots.txt", 200), ("/sitemap.xml", 200), ("/divisions", 302),
-        ("/app", 302), ("/products/deliveryflow", 404),
+        ("/robots.txt", 200), ("/sitemap.xml", 200), ("/divisions", 404),
+        ("/divisions/maina-ai", 404), ("/divisions/vanguard-logistics", 404),
+        ("/divisions/marketing", 404), ("/divisions/subsidiary-portfolio", 404),
+        ("/divisions/cybershield-ai", 404), ("/app", 302),
         ("/static/favicon.svg", 200), ("/favicon.ico", 302),
-    ] + [("/products/" + slug, 200) for slug, _ in PRODUCTS]
+    ] + [("/products/" + slug, 200) for slug, _ in PRODUCTS] + [("/products/" + slug, 404) for slug in RETIRED_PRODUCT_SLUGS]
     for path, expected in checks:
         try:
             status, headers, body = fetch(opener, base_url, path)
@@ -84,9 +94,6 @@ def main(argv=None):
                 failures.append("sitemap missing " + slug)
         if b"/app" in body:
             failures.append("sitemap exposes a private workspace route")
-    if "/divisions" in responses and responses["/divisions"][0] == 302:
-        if not responses["/divisions"][1].get("Location", "").endswith("/products"):
-            failures.append("public divisions did not redirect to the five-product catalogue")
     if "/" in responses and responses["/"][0] == 200:
         headers = responses["/"][1]
         for name, expected in (("X-Content-Type-Options", "nosniff"), ("X-Frame-Options", "DENY"), ("Referrer-Policy", "strict-origin-when-cross-origin")):
