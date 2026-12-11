@@ -314,27 +314,6 @@ def register(app, helpers):
             except ValueError as exc:
                 flash(str(exc), "error")
                 return redirect(url_for("vanman_suite.product", slug=slug))
-            if inventory_data:
-                with user_db(user) as conn:
-                    inventory_rows = [dict(r) for r in conn.execute(text("""
-                        select record_type, metadata from public.v2_suite_records
-                        where workspace_id=cast(:w as uuid) and product_key='commercepilot'
-                        order by created_at
-                    """), {"w": w["id"]}).mappings()]
-                if record_type == "product" and any(
-                    str((r.get("metadata") or {}).get("sku") or "").strip().upper() == inventory_data["sku"]
-                    for r in inventory_rows
-                ):
-                    flash("That SKU already exists in this workspace. Use a stock movement to change its quantity.", "error")
-                    return redirect(url_for("vanman_suite.product", slug=slug))
-                if record_type == "stock_movement":
-                    balances = inventory_balances(inventory_rows)
-                    if inventory_data["sku"] not in balances:
-                        flash("Create the product SKU before recording a stock movement.", "error")
-                        return redirect(url_for("vanman_suite.product", slug=slug))
-                    if balances[inventory_data["sku"]] + Decimal(inventory_data["quantity_delta"]) < 0:
-                        flash("This movement would make stock negative. Check the available quantity.", "error")
-                        return redirect(url_for("vanman_suite.product", slug=slug))
         commission_estimate = None
         commission_rate = p.get("commission_rate")
         if amount is not None and record_type in p.get("commission_types", []):
@@ -343,8 +322,35 @@ def register(app, helpers):
         metadata_values.update(inventory_data)
         metadata_values.update(workflow_data)
         metadata = json.dumps(metadata_values)
+        rid = str(uuid4())
         with user_db(user) as conn:
-            rid = str(uuid4())
+            # Serialize changes for this workspace/SKU so concurrent orders or
+            # stock movements cannot both spend the same available quantity.
+            sku = inventory_data.get("sku") or workflow_data.get("order_sku")
+            if slug == "commercepilot" and sku:
+                lock_key = "vanman-inventory:" + str(w["id"]) + ":" + sku
+                conn.execute(text("select pg_advisory_xact_lock(hashtextextended(:lock_key, 0))"),
+                             {"lock_key": lock_key})
+                inventory_rows = [dict(r) for r in conn.execute(text("""
+                    select record_type, metadata from public.v2_suite_records
+                    where workspace_id=cast(:w as uuid) and product_key='commercepilot'
+                    order by created_at, id
+                """), {"w": w["id"]}).mappings()]
+                if record_type == "product" and any(
+                    str((r.get("metadata") or {}).get("sku") or "").strip().upper() == sku
+                    for r in inventory_rows
+                ):
+                    flash("That SKU already exists in this workspace. Use a stock movement to change its quantity.", "error")
+                    return redirect(url_for("vanman_suite.product", slug=slug))
+                if record_type in ("stock_movement", "store_order"):
+                    balances = inventory_balances(inventory_rows)
+                    if sku not in balances:
+                        flash("Create the product SKU before recording stock or an order.", "error")
+                        return redirect(url_for("vanman_suite.product", slug=slug))
+                    delta = Decimal(inventory_data["quantity_delta"]) if record_type == "stock_movement" else -Decimal(workflow_data["order_quantity"])
+                    if balances[sku] + delta < 0:
+                        flash("Insufficient available stock for this movement or order.", "error")
+                        return redirect(url_for("vanman_suite.product", slug=slug))
             conn.execute(text("""
                 insert into public.v2_suite_records
                   (id, workspace_id, created_by, product_key, record_type, title,
@@ -355,6 +361,26 @@ def register(app, helpers):
             """), {"id": rid, "w": w["id"], "u": user["id"], "product": slug,
                    "kind": record_type, "title": title, "details": details,
                    "amount": amount, "due": due_date, "metadata": metadata})
+            if slug == "commercepilot" and record_type == "store_order":
+                # Reserve stock atomically with the order; cancellation restores it.
+                movement_id = str(uuid4())
+                movement_meta = json.dumps({
+                    "sku": workflow_data["order_sku"],
+                    "quantity_delta": str(-Decimal(workflow_data["order_quantity"])),
+                    "movement": "order_reservation",
+                    "order_reference": rid,
+                })
+                conn.execute(text("""
+                    insert into public.v2_suite_records
+                      (id, workspace_id, created_by, product_key, record_type, title,
+                       details, metadata)
+                    values (cast(:id as uuid), cast(:w as uuid), cast(:u as uuid),
+                            'commercepilot', 'stock_movement', :title,
+                            'Stock reserved for store order ' || :order_id,
+                            cast(:metadata as jsonb))
+                """), {"id": movement_id, "w": w["id"], "u": user["id"],
+                       "title": "Order reservation: " + title, "order_id": rid,
+                       "metadata": movement_meta})
             conn.execute(text("""
                 insert into public.v2_audit_events
                   (workspace_id, actor_id, action, entity_type, entity_id, metadata)
