@@ -3,7 +3,7 @@ import unittest
 
 from vanman_v2.product_workflows import validate_product_workflow, workflow_form_fields, workflow_form_groups
 from vanman_v2.app import app
-from vanman_v2.suite import inventory_balances, validate_inventory_fields
+from vanman_v2.suite import PRODUCTS, inventory_balances, validate_inventory_fields
 
 
 class PriorityProductWorkflowTests(unittest.TestCase):
@@ -295,6 +295,72 @@ class PropertySolarAcceptanceValidationTests(unittest.TestCase):
                 "solar_energy_need": "Backup power",
                 "solar_consent": "yes",
                 "solar_monthly_bill_kes": "0",
+            })
+
+
+class DigitalTechnologyDivisionWorkflowTests(unittest.TestCase):
+    def test_all_ten_digital_division_products_have_workspace_record_types(self):
+        keys = [
+            "vanman-software", "vanman-saas", "vanman-apps", "vanman-web",
+            "vanman-digital", "vanman-search", "vanman-media",
+            "vanman-advertising", "vanman-commerce", "vanman-market",
+        ]
+        for key in keys:
+            with self.subTest(product=key):
+                self.assertIn(key, PRODUCTS)
+                groups = workflow_form_groups(key)
+                self.assertEqual(len(groups), 3)
+                self.assertTrue(all(group["fields"] for group in groups))
+                self.assertTrue(all(group["record_type"] in PRODUCTS[key]["types"] for group in groups))
+
+    def test_business_listing_requires_owner_publication_consent(self):
+        data = {"search_business_name": "Example Ltd", "search_business_category": "Retail",
+                "search_business_location": "Nakuru"}
+        with self.assertRaisesRegex(ValueError, "Authorisation"):
+            validate_product_workflow("vanman-search", "business_listing", data)
+        data["search_listing_consent"] = "yes"
+        self.assertTrue(validate_product_workflow("vanman-search", "business_listing", data)["search_listing_consent"])
+
+    def test_media_publication_requires_rights_permission(self):
+        data = {"media_publication_title": "Business profile", "media_publication_owner": "OWNER-1"}
+        with self.assertRaisesRegex(ValueError, "rights"):
+            validate_product_workflow("vanman-media", "publication", data)
+        data["media_publication_permission"] = "yes"
+        self.assertTrue(validate_product_workflow("vanman-media", "publication", data)["media_publication_permission"])
+
+    def test_advertising_campaign_requires_positive_approved_budget(self):
+        data = {"advertising_campaign_objective": "Lead generation",
+                "advertising_campaign_channel": "social",
+                "advertising_campaign_budget_kes": "0",
+                "advertising_campaign_approval": "APPROVAL-1"}
+        with self.assertRaisesRegex(ValueError, "budget"):
+            validate_product_workflow("vanman-advertising", "campaign", data)
+        data["advertising_campaign_budget_kes"] = "5000"
+        self.assertEqual(validate_product_workflow("vanman-advertising", "campaign", data)["advertising_campaign_budget_kes"], "5000")
+
+    def test_marketplace_listing_requires_positive_price_and_seller_authority(self):
+        data = {"market_listing_title": "Desk", "market_listing_description": "Office desk",
+                "market_listing_price_kes": "0", "market_listing_authority": "SELLER-1"}
+        with self.assertRaisesRegex(ValueError, "price"):
+            validate_product_workflow("vanman-market", "marketplace_listing", data)
+        data["market_listing_price_kes"] = "12000"
+        self.assertEqual(validate_product_workflow("vanman-market", "marketplace_listing", data)["market_listing_price_kes"], "12000")
+
+    def test_digital_training_attendee_count_must_be_positive_whole_number(self):
+        data = {"digital_training_topic": "CRM training",
+                "digital_training_datetime": "2026-12-20T10:00",
+                "digital_training_attendees": "2.5"}
+        with self.assertRaisesRegex(ValueError, "whole number"):
+            validate_product_workflow("vanman-digital", "training_session", data)
+
+    def test_domain_and_store_setup_require_authorisation(self):
+        with self.assertRaisesRegex(ValueError, "Registrant authorisation"):
+            validate_product_workflow("vanman-web", "domain_request", {
+                "web_domain_name": "example.co.ke", "web_domain_owner_reference": "OWNER-1",
+            })
+        with self.assertRaisesRegex(ValueError, "Store terms"):
+            validate_product_workflow("vanman-commerce", "store_setup", {
+                "commerce_store_name": "Shop", "commerce_store_owner_reference": "OWNER-1",
             })
 
 
