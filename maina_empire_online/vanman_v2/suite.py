@@ -403,16 +403,60 @@ def register(app, helpers):
         user = current_user()
         w = workspace(user)
         with user_db(user) as conn:
-            result = conn.execute(text("""
+            current = conn.execute(text("""
+                select id::text, record_type, status, metadata
+                  from public.v2_suite_records
+                 where id=cast(:id as uuid)
+                   and workspace_id=cast(:w as uuid)
+                   and product_key=:product
+                 for update
+            """), {"id": record_id, "w": w["id"], "product": slug}).mappings().first()
+            if not current:
+                abort(404)
+            if current["status"] in ("completed", "cancelled") and current["status"] != status:
+                flash("Completed or cancelled records cannot be reopened or changed.", "error")
+                return redirect(url_for("vanman_suite.product", slug=slug))
+            metadata = current.get("metadata") or {}
+            if slug == "commercepilot" and current["record_type"] == "store_order" and status == "cancelled" and current["status"] != "cancelled":
+                sku = str(metadata.get("order_sku") or "").strip().upper()
+                quantity = Decimal(str(metadata.get("order_quantity") or "0"))
+                if sku and quantity > 0:
+                    lock_key = "vanman-inventory:" + str(w["id"]) + ":" + sku
+                    conn.execute(text("select pg_advisory_xact_lock(hashtextextended(:lock_key, 0))"),
+                                 {"lock_key": lock_key})
+                    already_reversed = conn.execute(text("""
+                        select 1 from public.v2_suite_records
+                         where workspace_id=cast(:w as uuid)
+                           and product_key='commercepilot'
+                           and record_type='stock_movement'
+                           and metadata->>'reversal_of'=:order_id
+                         limit 1
+                    """), {"w": w["id"], "order_id": record_id}).first()
+                    if not already_reversed:
+                        reversal_id = str(uuid4())
+                        reversal_meta = json.dumps({
+                            "sku": sku, "quantity_delta": str(quantity),
+                            "movement": "order_cancellation_reversal",
+                            "reversal_of": record_id,
+                        })
+                        conn.execute(text("""
+                            insert into public.v2_suite_records
+                              (id, workspace_id, created_by, product_key, record_type,
+                               title, details, metadata)
+                            values (cast(:id as uuid), cast(:w as uuid), cast(:u as uuid),
+                                    'commercepilot', 'stock_movement', :title,
+                                    'Stock restored after cancellation of order ' || :order_id,
+                                    cast(:metadata as jsonb))
+                        """), {"id": reversal_id, "w": w["id"], "u": user["id"],
+                               "title": "Order cancellation: " + str(record_id),
+                               "order_id": record_id, "metadata": reversal_meta})
+            conn.execute(text("""
                 update public.v2_suite_records
                    set status=:status, updated_at=now()
                  where id=cast(:id as uuid)
                    and workspace_id=cast(:w as uuid)
                    and product_key=:product
-                returning id
-            """), {"status": status, "id": record_id, "w": w["id"], "product": slug}).first()
-            if not result:
-                abort(404)
+            """), {"status": status, "id": record_id, "w": w["id"], "product": slug})
             conn.execute(text("""
                 insert into public.v2_audit_events
                   (workspace_id, actor_id, action, entity_type, entity_id, metadata)
