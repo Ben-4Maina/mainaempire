@@ -344,7 +344,6 @@ def register(app, helpers):
     @require_login
     def hub():
         return page("Vanman SaaS Suite", """<div class=heading><div><div class=eyebrow>VANMAN · PRODUCT PORTFOLIO</div><h1>Four focused workspace products</h1><p class=muted>One secure workspace for SupportBot, WorkflowGenius, CommercePilot and ProfitPilot. Vanman CRM is available separately in the main workspace.</p></div></div><div class=cards>
-        <a class=card href="{{ url_for('vanman_autobiz.index') }}"><div class=eyebrow>01 · SME OPERATIONS</div><h3>AutoBiz AI</h3><p>Customers, appointments and follow-ups.</p><strong>Open product →</strong></a>
         {% for slug,p in products.items() if slug in active_product_keys %}<a class=card href="{{ url_for('vanman_suite.product',slug=slug) }}"><div class=eyebrow>{{ loop.index+1 }} · {{ p.category }}</div><h3>{{ p.name }}</h3><p>{{ p.summary }}</p><div class=price>{{ p.pricing or "Contact for pricing" }}</div><strong>Open your {{ p.name }} homepage →</strong></a>{% endfor %}
         </div><section class=panel><strong>Release status:</strong> MVP foundations, not a claim of full production readiness. External publishing, AI customer communication, financial reconciliation and other high-risk integrations remain gated until separately tested.</section>""", products=PRODUCTS, active_product_keys=ACTIVE_PRODUCT_KEYS)
 
