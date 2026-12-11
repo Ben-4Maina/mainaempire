@@ -1,40 +1,30 @@
-"""Regression tests for the published division-guide directory and links."""
+"""Regression tests ensuring retired division portals and guides stay removed."""
 from pathlib import Path
 import unittest
+from unittest.mock import patch
+
+from vanman_v2.app import app
 
 ROOT = Path(__file__).resolve().parents[1]
 GUIDES = ROOT / "vanman_v2" / "static" / "guides"
-EXPECTED = {
-    "maina-ai.html",
-    "vanguard-logistics.html",
-    "business-os.html",
-    "marketing.html",
-    "cybershield-ai.html",
-    "subsidiary-portfolio.html",
-}
 
+class RetiredDivisionTests(unittest.TestCase):
+    def setUp(self):
+        app.config.update(TESTING=True, WTF_CSRF_ENABLED=False, SESSION_COOKIE_SECURE=False)
+        self.user_patch = patch("vanman_v2.app.current_user", return_value=None)
+        self.user_patch.start()
+        self.addCleanup(self.user_patch.stop)
+        self.client = app.test_client()
 
-class DivisionGuideTests(unittest.TestCase):
-    def test_all_six_guides_exist_and_are_nonempty(self):
-        for filename in EXPECTED:
-            with self.subTest(filename=filename):
-                path = GUIDES / filename
-                self.assertTrue(path.is_file(), f"Missing guide: {filename}")
-                self.assertGreater(path.stat().st_size, 300)
+    def test_legacy_division_routes_are_not_available(self):
+        for path in ("/divisions", "/divisions/maina-ai", "/divisions/vanguard-logistics",
+                     "/divisions/marketing", "/divisions/cybershield-ai",
+                     "/divisions/subsidiary-portfolio"):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path).status_code, 404)
 
-    def test_directory_links_to_every_guide(self):
-        directory = (GUIDES / "index.html").read_text(encoding="utf-8")
-        for filename in EXPECTED:
-            with self.subTest(filename=filename):
-                self.assertIn(f'href="{filename}"', directory)
-
-    def test_each_guide_is_html_with_a_title(self):
-        for filename in EXPECTED:
-            with self.subTest(filename=filename):
-                content = (GUIDES / filename).read_text(encoding="utf-8")
-                self.assertIn("<html", content.lower())
-                self.assertIn("<title>", content.lower())
-
+    def test_legacy_division_guide_directory_is_removed(self):
+        self.assertFalse(GUIDES.exists())
 
 if __name__ == "__main__":
     unittest.main()

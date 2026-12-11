@@ -7,7 +7,7 @@ from app import app as _application  # noqa: F401
 from automatic_services import SERVICE_CATALOGUE
 
 
-def test_catalogue_contains_five_named_maina_ai_services():
+def test_catalogue_contains_five_named_introductory_services():
     assert len(SERVICE_CATALOGUE) == 5
     assert {item["name"] for item in SERVICE_CATALOGUE.values()} == {
         "Business Profile",
