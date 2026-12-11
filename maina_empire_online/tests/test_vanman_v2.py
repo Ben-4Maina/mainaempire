@@ -158,6 +158,11 @@ class VanmanV2Tests(unittest.TestCase):
         expected = {"logistics-delivery", "education-technology", "international-trade",
                     "property-technology", "renewable-energy"}
         self.assertTrue(expected.issubset(DIVISIONS))
+        with app.test_client() as client:
+            self.assertEqual(client.get("/products/deliveryflow").status_code, 200)
+            branch_response = client.get("/divisions/logistics-delivery/branches/delivery-marketplace")
+            self.assertEqual(branch_response.status_code, 302)
+            self.assertIn("/products/deliveryflow", branch_response.headers.get("Location", ""))
         for slug in expected:
             with app.test_client() as client:
                 response = client.get("/divisions/" + slug)
