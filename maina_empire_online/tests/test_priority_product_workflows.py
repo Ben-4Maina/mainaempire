@@ -22,6 +22,19 @@ class PriorityProductWorkflowTests(unittest.TestCase):
         })
         self.assertNotIn("operator_verification", result)
 
+    def test_operator_cannot_self_assert_verified_status(self):
+        with self.assertRaisesRegex(ValueError, "verification status"):
+            validate_product_workflow("deliveryflow", "operator", {
+                "operator_name": "Example Logistics", "operator_contact": "0712345678",
+                "operator_service_area": "Nakuru", "operator_verification": "verified",
+            })
+
+    def test_installation_cannot_self_assert_partner_verification(self):
+        with self.assertRaisesRegex(ValueError, "completion verification"):
+            validate_product_workflow("solarconnect", "installation", {
+                "installation_partner": "Example Solar", "installation_verification": "partner_confirmed",
+            })
+
     def test_property_lead_requires_explicit_contact_consent(self):
         data = {"property_location": "Nakuru", "property_consent": ""}
         with self.assertRaisesRegex(ValueError, "consent"):
