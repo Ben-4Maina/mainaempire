@@ -36,8 +36,56 @@ def enqueue_notice(conn, workspace_id, dedupe_key, recipient, subject, heading, 
     return True
 
 
+
+def _normalise_api_key(value):
+    """Trim whitespace and accidental matching quotes without logging the secret."""
+    key = str(value or "").strip()
+    if len(key) >= 2 and key[0] == key[-1] and key[0] in ("'", '"'):
+        key = key[1:-1].strip()
+    return key
+
+
+def _brevo_http_detail(exc, api_key=""):
+    """Return a short, allow-listed provider diagnostic; never include request headers."""
+    try:
+        body = json.loads(exc.read().decode("utf-8", "replace"))
+    except Exception:
+        body = {}
+    code = str(body.get("code") or "")[:80] if isinstance(body, dict) else ""
+    message = str(body.get("message") or "")[:180] if isinstance(body, dict) else ""
+    if api_key:
+        message = message.replace(api_key, "[redacted]")
+    parts = ["Brevo HTTP " + str(exc.code)]
+    if code:
+        parts.append(code)
+    if message:
+        parts.append(message)
+    return ": ".join(parts)[:300]
+
+
+def check_connection():
+    """Check API-key authentication against Brevo without sending an email."""
+    api_key = _normalise_api_key(os.getenv("BREVO_API_KEY", ""))
+    if not api_key:
+        return {"ok": False, "message": "BREVO_API_KEY is missing."}
+    req = urllib.request.Request(
+        "https://api.brevo.com/v3/account",
+        headers={"api-key": api_key, "Accept": "application/json"},
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=12) as response:
+            data = json.loads(response.read().decode("utf-8") or "{}")
+        account = data.get("email") or data.get("companyName") or "Brevo account"
+        return {"ok": True, "message": "Brevo API authentication succeeded for " + str(account)[:120] + "."}
+    except urllib.error.HTTPError as exc:
+        return {"ok": False, "message": _brevo_http_detail(exc, api_key)}
+    except Exception as exc:
+        return {"ok": False, "message": "Brevo connection check failed (" + type(exc).__name__ + ")."}
+
+
 def send_one(engine):
-    api_key = os.getenv("BREVO_API_KEY", "").strip()
+    api_key = _normalise_api_key(os.getenv("BREVO_API_KEY", ""))
     sender = os.getenv("BREVO_SENDER_EMAIL", "").strip()
     if not api_key or not sender:
         return False
@@ -85,6 +133,7 @@ def send_one(engine):
             """), {"m": message_id or None, "id": row["id"]})
         log.info("Brevo email sent for outbox item %s", row["id"])
     except urllib.error.HTTPError as exc:
+        detail = _brevo_http_detail(exc, api_key)
         status = "failed" if exc.code in (400,401,403,404) or attempts >= 5 else "queued"
         delay = min(3600, 60 * (2 ** min(attempts, 5)))
         with engine.begin() as conn:
@@ -93,8 +142,8 @@ def send_one(engine):
                 set status=:s,last_error=:e,available_at=now()+(:d*interval '1 second'),
                     locked_at=null,updated_at=now()
                 where id=cast(:id as uuid)
-            """), {"s": status, "e": "Brevo HTTP " + str(exc.code), "d": delay, "id": row["id"]})
-        log.warning("Brevo email failed with HTTP %s; outbox status=%s", exc.code, status)
+            """), {"s": status, "e": detail, "d": delay, "id": row["id"]})
+        log.warning("Brevo email failed: %s; outbox status=%s", detail, status)
     except Exception as exc:
         status = "failed" if attempts >= 5 else "queued"
         delay = min(3600, 60 * (2 ** min(attempts, 5)))
