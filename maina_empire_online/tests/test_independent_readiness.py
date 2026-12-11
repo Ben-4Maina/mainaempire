@@ -8,11 +8,12 @@ from vanman_v2.suite import PRODUCTS
 
 
 class ProductCatalogueTests(unittest.TestCase):
-    def test_all_nine_suite_products_have_complete_record_workflows(self):
+    def test_all_fourteen_suite_products_have_complete_record_workflows(self):
         expected = {
             "supportbot", "leadgenius", "profitpilot", "hireflow",
             "estateflow", "commercepilot", "marketflow", "eduflow",
-            "workflowgenius",
+            "workflowgenius", "deliveryflow", "learninghub", "tradeconnect",
+            "propertyconnect", "solarconnect",
         }
         self.assertEqual(set(PRODUCTS), expected)
         for key, product in PRODUCTS.items():
