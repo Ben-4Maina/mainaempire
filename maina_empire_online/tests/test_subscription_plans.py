@@ -23,6 +23,9 @@ class FakeResult:
     def mappings(self):
         return self
 
+    def first(self):
+        return self.rows[0] if self.rows else None
+
     def __iter__(self):
         return iter(self.rows)
 
