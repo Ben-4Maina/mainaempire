@@ -4,6 +4,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from html.parser import HTMLParser
 
 PRODUCTS = (
     ("vanman-crm", "Vanman CRM"),
@@ -21,9 +22,37 @@ RETIRED_PRODUCT_SLUGS = (
     "vanman-commerce", "vanman-market",
 )
 
+
 class NoRedirectHandler(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
+
+
+class ProductLinkCounter(HTMLParser):
+    """Count links to the exact approved product detail paths."""
+
+    def __init__(self):
+        super().__init__()
+        self.counts = {slug: 0 for slug, _name in PRODUCTS}
+
+    def handle_starttag(self, tag, attrs):
+        if tag != "a":
+            return
+        href = dict(attrs).get("href", "")
+        parsed = urllib.parse.urlsplit(href)
+        if parsed.netloc:
+            return
+        path = parsed.path.rstrip("/")
+        for slug, _name in PRODUCTS:
+            if path == "/products/" + slug:
+                self.counts[slug] += 1
+
+
+def count_approved_product_links(html):
+    parser = ProductLinkCounter()
+    parser.feed(html.decode("utf-8", errors="replace") if isinstance(html, bytes) else html)
+    return parser.counts
+
 
 def fetch(opener, base_url, path):
     request = urllib.request.Request(base_url + path, headers={"User-Agent": "Vanman-Five-Product-Smoke-Test/1.0"}, method="GET")
@@ -32,6 +61,7 @@ def fetch(opener, base_url, path):
     except urllib.error.HTTPError as exc:
         return exc.code, exc.headers, exc.read(65536)
     return response.status, response.headers, response.read(65536)
+
 
 def main(argv=None):
     argv = argv or sys.argv[1:]
@@ -79,8 +109,13 @@ def main(argv=None):
             for _slug, name in PRODUCTS:
                 if name.encode() not in body:
                     failures.append(path + " missing " + name)
-            if body.count(b'class=pricing-product') != 5:
-                failures.append(path + " did not render exactly five product cards")
+    if "/" in responses and responses["/"][0] == 200:
+        if responses["/"][2].count(b'class=pricing-product') != 5:
+            failures.append("Homepage did not render exactly five product pricing cards")
+    if "/products" in responses and responses["/products"][0] == 200:
+        links = count_approved_product_links(responses["/products"][2])
+        if any(count != 1 for count in links.values()):
+            failures.append("/products must link to each approved product exactly once (found %r)" % links)
     for slug, name in PRODUCTS:
         path = "/products/" + slug
         if path in responses and responses[path][0] == 200 and name.encode() not in responses[path][2]:
@@ -107,6 +142,7 @@ def main(argv=None):
     print("\nSmoke test result: PASS. Five product pages, catalogue, readiness, access gates and discovery metadata passed.")
     print("This GET-only smoke test does not certify authenticated workflows or external provider transactions.")
     return 0
+
 
 if __name__ == "__main__":
     sys.exit(main())
