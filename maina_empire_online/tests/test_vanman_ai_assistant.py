@@ -1,5 +1,6 @@
 import unittest
 import json
+from unittest.mock import Mock
 
 from vanman_v2.ai_assistant import (
     MAX_QUESTION_CHARS,
@@ -98,7 +99,7 @@ class VanmanAIAssistantTests(unittest.TestCase):
             def __exit__(self, *args):
                 return False
 
-        logger = __import__("unittest").mock.Mock()
+        logger = Mock()
         saved = record_assistant_audit(
             lambda user: BrokenDatabase(),
             {"id": "user-uuid"},
