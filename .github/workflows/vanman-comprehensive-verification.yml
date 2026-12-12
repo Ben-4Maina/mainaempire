@@ -75,6 +75,29 @@ jobs:
         run: python -m unittest discover -s tests -p "test_*.py" -v
       - name: Run customer portal and regression suite
         run: pytest -q --junitxml=vanman-verification-junit.xml
+      - name: Install PostgreSQL 16 client tools
+        run: |
+          sudo apt-get install -y wget ca-certificates
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo wget --quiet -O /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo ${VERSION_CODENAME})-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-16
+          echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
+      - name: Verify disposable PostgreSQL backup and restore
+        env:
+          SOURCE_DATABASE_URL: postgresql://vanman_test:vanman_test@localhost:5432/vanman_test
+          RESTORE_DATABASE_URL: postgresql://vanman_test:vanman_test@localhost:5432/vanman_restore_test
+          BACKUP_FILE: ${{ runner.temp }}/vanman-ci-backup.dump
+          PGPASSWORD: vanman_test
+        run: |
+          psql "$SOURCE_DATABASE_URL" -v ON_ERROR_STOP=1 -c "drop table if exists public.backup_restore_probe"
+          psql "$SOURCE_DATABASE_URL" -v ON_ERROR_STOP=1 -c "create table public.backup_restore_probe(id integer primary key, payload text not null)"
+          psql "$SOURCE_DATABASE_URL" -v ON_ERROR_STOP=1 -c "insert into public.backup_restore_probe values (1, 'restore-check-ok')"
+          createdb -h localhost -U vanman_test vanman_restore_test
+          bash scripts/vanman_backup_restore_verify.sh
+          restored="$(psql "$RESTORE_DATABASE_URL" -v ON_ERROR_STOP=1 -tAc "select payload from public.backup_restore_probe where id=1" | xargs)"
+          test "$restored" = "restore-check-ok"
       - name: Publish automated verification summary
         if: always()
         run: |
