@@ -39,7 +39,10 @@ class ProductLinkCounter(HTMLParser):
         if tag != "a":
             return
         href = dict(attrs).get("href", "")
-        path = urllib.parse.urlsplit(href).path.rstrip("/")
+        parsed = urllib.parse.urlsplit(href)
+        if parsed.netloc:
+            return
+        path = parsed.path.rstrip("/")
         for slug, _name in PRODUCTS:
             if path == "/products/" + slug:
                 self.counts[slug] += 1
