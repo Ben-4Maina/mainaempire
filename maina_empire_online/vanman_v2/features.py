@@ -187,6 +187,51 @@ def register(app, h):
         flash("Workspace plan payment is being verified. Your plan changes only after Paystack confirms the payment.", "success")
         return redirect(url_for("vanman_features.plan_center"))
 
+
+    @bp.get("/app/admin/launch-readiness")
+    @require_login
+    def launch_readiness():
+        user = current_user()
+        expected = os.getenv("VANMAN_ADMIN_EMAIL", "").strip().casefold()
+        if not expected or not hmac.compare_digest(expected, user.get("email", "").casefold()):
+            abort(403)
+
+        required_environment = (
+            ("Supabase project URL", "SUPABASE_URL"),
+            ("Supabase anonymous key", "SUPABASE_ANON_KEY"),
+            ("Supabase database connection", "SUPABASE_DB_URL"),
+            ("Gemini API key", "GEMINI_API_KEY"),
+            ("Paystack API secret", "PAYSTACK_SECRET_KEY"),
+            ("Paystack webhook signing secret", "PAYSTACK_WEBHOOK_SECRET"),
+            ("Paystack Starter monthly plan", "PAYSTACK_PLAN_STARTER"),
+            ("Paystack Growth monthly plan", "PAYSTACK_PLAN_GROWTH"),
+            ("Paystack Scale monthly plan", "PAYSTACK_PLAN_SCALE"),
+            ("Brevo API key", "BREVO_API_KEY"),
+            ("Brevo sender email", "BREVO_SENDER_EMAIL"),
+            ("Vanman administrator email", "VANMAN_ADMIN_EMAIL"),
+        )
+        configured = [
+            {"name": label, "present": bool(os.getenv(key, "").strip())}
+            for label, key in required_environment
+        ]
+        operator_checks = (
+            ("Recurring card subscription", "Run a Paystack Test Mode checkout and verify signed subscription and renewal webhooks."),
+            ("M-Pesa one-time payment", "Complete a supported Paystack test transaction and confirm the final order state."),
+            ("Five authenticated product journeys", "Verify create, read, update and persistence in CRM and all four suite products."),
+            ("Workspace member isolation", "Verify a member cannot read or change another workspace's records or private files."),
+            ("Brevo inbox receipt", "Confirm a real test notification arrives in the intended inbox; provider acceptance alone is insufficient."),
+            ("Production backup restore", "Export a fresh backup and restore it into a separate disposable database; never restore over production."),
+            ("Security and performance review", "Record the production security and response-time checks before public launch."),
+        )
+        return page("Owner · Launch readiness", """<div class=heading><div><div class=eyebrow>VANMAN OWNER CONTROLS</div><h1>Launch readiness</h1><p class=muted>Configuration presence and the remaining evidence needed before public launch.</p></div><span class=role>Owner only</span></div>
+        <section class=panel><h2>Required configuration</h2><p class=muted>Only presence is shown. Secret values are never displayed. A configured key is not proof that its provider connection or transaction works.</p>
+        {% for item in configured %}<div class=row><strong>{{ item.name }}</strong><span class=status>{{ "Configured" if item.present else "Missing" }}</span></div>{% endfor %}
+        <p class=brief>{{ configured|selectattr("present")|list|length }} of {{ configured|length }} required settings are present.</p></section>
+        <section class=panel><h2>Operator verification still required</h2><p class=muted>Mark these complete only after observing the actual production or provider evidence.</p>
+        {% for name,instructions in operator_checks %}<div class=row><div><strong>{{ name }}</strong><small>{{ instructions }}</small></div><span class=status>Evidence required</span></div>{% endfor %}</section>
+        <section class='panel warning'><strong>Launch rule:</strong> This dashboard does not run payments, send email, access customer content or create backups. It does not certify launch readiness. Do not launch until required configuration is present and each applicable verification has recorded evidence.</section>
+        """, configured=configured, operator_checks=operator_checks)
+
     @bp.route("/app/admin/plans", methods=["GET", "POST"])
     @require_login
     def owner_plan_management():

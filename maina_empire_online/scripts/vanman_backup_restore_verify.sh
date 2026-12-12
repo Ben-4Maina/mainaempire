@@ -7,6 +7,17 @@ set -euo pipefail
 
 source_db="$(python -c 'import os,urllib.parse; print(urllib.parse.urlparse(os.environ["SOURCE_DATABASE_URL"]).path.rsplit("/",1)[-1].split("?",1)[0].lower())')"
 restore_db="$(python -c 'import os,urllib.parse; print(urllib.parse.urlparse(os.environ["RESTORE_DATABASE_URL"]).path.rsplit("/",1)[-1].split("?",1)[0].lower())')"
+source_host="$(python -c 'import os,urllib.parse; print(urllib.parse.urlparse(os.environ["SOURCE_DATABASE_URL"]).hostname or "")')"
+restore_host="$(python -c 'import os,urllib.parse; print(urllib.parse.urlparse(os.environ["RESTORE_DATABASE_URL"]).hostname or "")')"
+
+case "$source_host" in
+  localhost|127.0.0.1|::1) ;;
+  *) echo "Refusing backup: source host must be loopback for this disposable verification script." >&2; exit 2 ;;
+esac
+case "$restore_host" in
+  localhost|127.0.0.1|::1) ;;
+  *) echo "Refusing restore: target host must be loopback; remote restore targets are never allowed." >&2; exit 2 ;;
+esac
 
 case "$source_db" in
   *test*|*ci*|*integration*) ;;
