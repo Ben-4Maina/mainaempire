@@ -264,5 +264,49 @@ class PostgreSQLCustomerJourneyTests(unittest.TestCase):
             self.assertEqual(workspace_a_rows, 1)
 
 
+    def test_crm_contacts_are_isolated_between_workspaces_and_direct_ids_are_denied(self):
+        with patch("vanman_v2.app.current_user", side_effect=lambda: self.identity["user"]), \
+             patch("vanman_v2.app.configured", return_value=True), \
+             patch("vanman_v2.app.ensure_workspace"), \
+             patch("vanman_v2.app.workspace", side_effect=lambda _user: self.identity["workspace"]), \
+             patch("vanman_v2.app.user_db", side_effect=self.real_user_db):
+            with v2_app.test_client() as client:
+                self.identity["user"] = {"id": OWNER_ID, "email": "owner-a@example.test"}
+                self.identity["workspace"] = {"id": WORKSPACE_A, "name": "Workspace A", "role": "owner"}
+                created = client.post("/app/crm", data={
+                    "name": "Private Workspace A Contact", "company": "A Ltd",
+                    "email": "private-a@example.test", "status": "lead",
+                })
+                self.assertEqual(created.status_code, 302)
+                with self.db.connect() as conn:
+                    contact_id = conn.execute(text("""
+                        select id::text from public.v2_crm_contacts
+                        where workspace_id=cast(:workspace as uuid)
+                          and email='private-a@example.test'
+                    """), {"workspace": WORKSPACE_A}).scalar_one()
+
+                self.identity["user"] = {"id": VIEWER_ID, "email": "member-b@example.test"}
+                self.identity["workspace"] = {"id": WORKSPACE_B, "name": "Workspace B", "role": "member"}
+                listing = client.get("/app/crm")
+                self.assertEqual(listing.status_code, 200)
+                self.assertNotIn(b"Private Workspace A Contact", listing.data)
+                detail = client.get(f"/app/crm/contacts/{contact_id}")
+                self.assertEqual(detail.status_code, 404)
+                update = client.post(f"/app/crm/contacts/{contact_id}", data={
+                    "name": "Attempted cross-workspace edit", "status": "customer",
+                })
+                self.assertEqual(update.status_code, 404)
+
+    def test_suite_write_permissions_include_workspace_managers_but_not_unknown_roles(self):
+        from vanman_v2.suite import workspace_can_write
+
+        for role in ("owner", "admin", "manager", "member"):
+            with self.subTest(role=role):
+                self.assertTrue(workspace_can_write({"role": role}))
+        for role in ("viewer", "guest", None):
+            with self.subTest(role=role):
+                self.assertFalse(workspace_can_write({"role": role}))
+        self.assertFalse(workspace_can_write(None))
+
 if __name__ == "__main__":
     unittest.main()
