@@ -381,23 +381,46 @@ PUBLIC_PRODUCTS = {
 
 @app.get("/")
 def home():
- return page("Vanman | Five focused business products", """<style>
-.public-hero{padding:52px 0 34px}.public-hero h1{font-size:clamp(38px,6vw,66px);line-height:1.05;letter-spacing:-.05em;margin:14px 0}
-.public-hero h1 span{color:#5875d8}.public-hero p{font-size:17px;line-height:1.7;color:#68758d;max-width:760px}
-.product-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:25px 0}
-.product-card{background:#fff;border:1px solid #e5eaf3;border-radius:16px;padding:22px;box-shadow:0 5px 20px #15284a08;display:flex;flex-direction:column}
-.product-card h2{font-size:20px;margin:12px 0 8px}.product-card p{color:#68758d;line-height:1.6;font-size:14px;flex:1}
-.product-card a{color:#315be8;text-decoration:none;font-weight:750}.product-status{font-size:11px;color:#3659bc;background:#edf2ff;border-radius:20px;padding:6px 9px;display:inline-block;width:max-content}
-.product-icon{width:38px;height:38px;border-radius:11px;background:#edf2ff;color:#315be8;display:grid;place-items:center;font-weight:850}
-.public-cta{margin:28px 0;padding:26px;border-radius:18px;background:#edf2ff;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
-.public-cta p{color:#68758d;margin:6px 0}
+ return page("Vanman | Business OS and product plans", """<style>
+.pricing-hero{padding:52px 0 34px}.pricing-hero h1{font-size:clamp(38px,6vw,66px);line-height:1.05;letter-spacing:-.05em;margin:14px 0}.pricing-hero h1 span{color:#5875d8}.pricing-hero p{font-size:17px;line-height:1.7;color:#68758d;max-width:780px}
+.pricing-section{padding:28px 0}.pricing-product{border-top:1px solid #e5eaf3;padding:30px 0}.pricing-product h2{font-size:27px;margin:7px 0}.pricing-product>p{color:#68758d;line-height:1.6}.pricing-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:18px 0}.pricing-card{background:white;border:1px solid #e5eaf3;border-radius:14px;padding:18px;display:flex;flex-direction:column}.pricing-card.popular{border:2px solid #315be8;padding:17px}.pricing-card h3{margin:0;font-size:18px}.pricing-card .price{font-size:25px;font-weight:850;margin:13px 0 3px}.pricing-card .price small{font-size:12px;color:#68758d;font-weight:600}.pricing-card ul{padding-left:18px;color:#53627a;font-size:13px;line-height:1.65;flex:1}.pricing-card li{margin:4px 0}.pricing-label{font-size:11px;font-weight:850;letter-spacing:.13em;color:#5474d8;text-transform:uppercase}.bundle-panel{background:#101c34;color:white;border-radius:16px;padding:23px;margin:25px 0}.bundle-panel p{color:#d5dfed;line-height:1.6}.bundle-panel table{width:100%;border-collapse:collapse}.bundle-panel td{padding:10px 5px;border-bottom:1px solid #ffffff25}.bundle-panel td:last-child{text-align:right;font-weight:800}.pricing-notice{background:#fff8e8;border:1px solid #f0dfb7;border-radius:12px;padding:15px;color:#705522;font-size:13px;line-height:1.65;margin:20px 0}
+@media(max-width:600px){.pricing-hero{padding:35px 0 22px}.pricing-grid{grid-template-columns:1fr}}
 </style>
-<section class=public-hero><div class=eyebrow>VANMAN BUSINESS OS</div><h1>Five focused products.<br><span>One connected workspace.</span></h1>
-<p>Vanman is concentrating on five core business products for customer management, workflow coordination, commerce operations, customer support and financial visibility. Explore each product and its current scope below.</p>
-<div class=home-actions><a class=button href="{{ url_for('public_products') }}">Explore the five products</a>{% if user %}<a class="button secondary" href="{{ url_for('dashboard') }}">Open workspace</a>{% else %}<a class="button secondary" href="{{ url_for('signup') }}">Create account</a><a class="button secondary" href="{{ url_for('login') }}">Sign in</a>{% endif %}</div></section>
-<section><div class=eyebrow>THE FIVE CORE PRODUCTS</div><div class=product-grid>{% for p in products %}<article class="product-card"><div class=product-icon>{{ loop.index }}</div><span class=product-status>{{ p.status }}</span><h2>{{ p.name }}</h2><p>{{ p.summary }}</p><a href="{{ url_for('public_product_detail',slug=p.slug) }}">Explore {{ p.name }} →</a></article>{% endfor %}</div></section>
-<section class=public-cta><div><strong>Need access to a Vanman product?</strong><p>Create one account and request onboarding for the product you need.</p></div><a class=button href="{{ url_for('signup') }}">Get started</a></section>
-<section><p class=brief>Product availability, access and integrations depend on onboarding and verification. Early-access labels indicate that a product is not yet generally available. Existing customer records and other internal divisions are not deleted by this public catalogue change.</p></section>""",products=PUBLIC_PRODUCTS.values())
+<section class=pricing-hero><div class=eyebrow>VANMAN BUSINESS OS</div><h1>Five focused products.<br><span>One connected workspace.</span></h1>
+<p>Explore five practical business products and compare every Starter, Growth, Scale and Enterprise feature before choosing what your team needs.</p>
+<div class=home-actions><a class=button href="{{ url_for('public_products') }}">Explore products</a>{% if user %}<a class="button secondary" href="{{ url_for('dashboard') }}">Open workspace</a>{% else %}<a class="button secondary" href="{{ url_for('signup') }}">Create account</a><a class="button secondary" href="{{ url_for('login') }}">Sign in</a>{% endif %}</div></section>
+<section class=pricing-section><div class=eyebrow>FIVE PRODUCTS · FOUR PLAN LEVELS</div><h2>Compare every product plan</h2><p class=muted>Feature lists are cumulative: each higher tier includes the lower-tier features plus the additions shown.</p>
+{% set catalogue = [
+ {'slug':'vanman-crm','name':'Vanman CRM','summary':'Customer relationships, leads, deals and follow-ups.','tiers':[
+ ('Starter','KSh 1,000',['Customer and company records','Lead and deal pipeline','Follow-up tracking']),
+ ('Growth','KSh 2,500',['Everything in Starter','Appointment scheduling','Deal activity history','Team-owned follow-ups']),
+ ('Scale','KSh 5,000',['Everything in Growth','Advanced pipeline reporting','Workspace-wide sales visibility','API access subject to Connect entitlement']),
+ ('Enterprise','Custom',['Everything in Scale','Custom sales process design','Custom reporting requirements','Implementation scope by agreement'])]},
+ {'slug':'workflowgenius','name':'WorkflowGenius','summary':'Repeatable processes, team ownership, approvals and run tracking.','tiers':[
+ ('Starter','KSh 1,000',['Workflow templates','Manual workflow runs','Approval-step records']),
+ ('Growth','KSh 2,500',['Everything in Starter','Assigned workflow owners','Reviewer hand-offs','Run status tracking']),
+ ('Scale','KSh 5,000',['Everything in Growth','Cross-team workflow governance','Integration-led workflow design']),
+ ('Enterprise','Custom',['Everything in Scale','Custom workflow architecture','Enterprise implementation planning','Scope agreed before delivery'])]},
+ {'slug':'commercepilot','name':'CommercePilot','summary':'Product records, stock movements and internal order workflows.','tiers':[
+ ('Starter','KSh 1,000',['Product and SKU records','Stock-in and stock-out ledger','Order reservations']),
+ ('Growth','KSh 2,500',['Everything in Starter','Stock movement history','Order cancellation and stock restoration','Exception tracking']),
+ ('Scale','KSh 5,000',['Everything in Growth','Multi-team inventory operations','Advanced commerce reporting','Integration-ready records']),
+ ('Enterprise','Custom',['Everything in Scale','Custom commerce workflows','Custom integration planning','Organisation-wide inventory design'])]},
+ {'slug':'supportbot','name':'SupportBot','summary':'Support tickets, knowledge records, priorities and human hand-offs.','tiers':[
+ ('Starter','KSh 1,000',['Support ticket records','Knowledge-source records','Human hand-off tracking']),
+ ('Growth','KSh 2,500',['Everything in Starter','Ticket priorities and categories','Knowledge review workflow','Support activity history']),
+ ('Scale','KSh 5,000',['Everything in Growth','Team support operations','Advanced support reporting','Service analytics']),
+ ('Enterprise','Custom',['Everything in Scale','Custom support workflows','Agreed service-level objectives','Custom onboarding scope'])]},
+ {'slug':'profitpilot','name':'ProfitPilot','summary':'Income, expenses, cash-flow notes and assumption-based forecasts.','tiers':[
+ ('Starter','KSh 1,000',['Income and expense records','Cash-flow notes','Assumption-based forecasts']),
+ ('Growth','KSh 2,500',['Everything in Starter','Receipt and invoice references','Period-based financial reviews','Forecast scenarios']),
+ ('Scale','KSh 5,000',['Everything in Growth','Consolidated performance views','Advanced financial reporting','Management analytics']),
+ ('Enterprise','Custom',['Everything in Scale','Custom financial reports','Finance-process onboarding','Organisation-specific configuration'])]}
+] %}
+{% for product in catalogue %}<article class=pricing-product id="{{ product.slug }}"><div class=pricing-label>{{ '%02d'|format(loop.index) }} · VANMAN PRODUCT</div><h2>{{ product.name }}</h2><p>{{ product.summary }}</p><div class=pricing-grid>{% for tier in product.tiers %}<section class="pricing-card {{ 'popular' if tier[0]=='Scale' else '' }}"><h3>{{ tier[0] }}</h3><div class=price>{{ tier[1] }}{% if tier[1] != 'Custom' %} <small>/ month</small>{% endif %}</div><ul>{% for feature in tier[2] %}<li>{{ feature }}</li>{% endfor %}</ul>{% if tier[0]=='Enterprise' %}<a class="button secondary full" href="mailto:vanmanltd052@gmail.com?subject={{ product.name|urlencode }}%20Enterprise">Contact sales</a>{% elif user %}<a class="button {{ 'full' if tier[0]=='Scale' else 'secondary full' }}" href="{{ url_for('dashboard') }}">View in workspace</a>{% else %}<a class="button {{ 'full' if tier[0]=='Scale' else 'secondary full' }}" href="{{ url_for('signup') }}">Get started</a>{% endif %}</section>{% endfor %}</div><a href="{{ url_for('public_product_detail',slug=product.slug) }}">View {{ product.name }} details →</a></article>{% endfor %}
+</section>
+<section class=bundle-panel><div class=eyebrow style="color:#a8c0ff">VANMAN BUSINESS OS BUNDLES</div><h2>All five products in one package</h2><p>Suggested bundle offers for organisations using the full product family.</p><table><tr><td>Five-product Starter</td><td>KSh 3,500 / month</td></tr><tr><td>Five-product Growth</td><td>KSh 9,000 / month</td></tr><tr><td>Five-product Scale</td><td>KSh 18,000 / month</td></tr><tr><td>Five-product Enterprise</td><td>Custom</td></tr></table></section>
+<div class=pricing-notice><strong>Important plan availability note:</strong> This page presents the proposed package catalogue. Existing product subscriptions remain the live source of access. New tier and bundle checkout, Paystack recurring renewals, automatic plan entitlements and usage-limit enforcement are not yet connected. Some advanced API, analytics and integration capabilities require separate entitlements and provider connections. Enterprise scope is agreed individually; a listed feature is not a promise that it is already enabled in your workspace.</div>""",products=PUBLIC_PRODUCTS.values())
 
 
 
