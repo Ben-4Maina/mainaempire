@@ -116,7 +116,10 @@ class PostgreSQLCustomerJourneyTests(unittest.TestCase):
             "engine": lambda: self.db,
             "workspace": lambda _user: self.identity["workspace"],
             "user_db": self.real_user_db,
-            "page": lambda _title, body, **_ctx: Response(\n                render_template_string(body, csrf_token=lambda: "", **_ctx),\n                mimetype="text/html",\n            ),
+            "page": lambda _title, body, **_ctx: Response(
+                render_template_string(body, csrf_token=lambda: "", **_ctx),
+                mimetype="text/html",
+            ),
         })
         v2_app.config.update(TESTING=True, WTF_CSRF_ENABLED=False,
                              SESSION_COOKIE_SECURE=False)
