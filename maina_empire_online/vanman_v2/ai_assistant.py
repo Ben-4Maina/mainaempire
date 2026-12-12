@@ -95,16 +95,17 @@ def register(app, helpers):
                 try:
                     with user_db(user) as conn:
                         summary = collect_workspace_summary(conn, w["id"], w["role"])
-                        brief = build_assistant_brief(question, summary)
-                        from vanman_v2.worker import generate
-                        result = generate(
-                            "Vanman Intelligence",
-                            brief,
-                            timeout=25,
-                            max_attempts=1,
-                            max_retry_delay=0,
-                            max_output_tokens=1200,
-                        )
+                    brief = build_assistant_brief(question, summary)
+                    from vanman_v2.worker import generate
+                    result = generate(
+                        "Vanman Intelligence",
+                        brief,
+                        timeout=25,
+                        max_attempts=1,
+                        max_retry_delay=0,
+                        max_output_tokens=1200,
+                    )
+                    with user_db(user) as conn:
                         conn.execute(text("""
                             insert into public.v2_audit_events
                               (workspace_id, actor_id, action, entity_type, entity_id, metadata)
