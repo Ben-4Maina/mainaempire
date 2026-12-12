@@ -677,10 +677,24 @@ def paystack_webhook():
    customer_code=str(customer.get("customer_code") or "")[:100]
    if sub_code and email:
     with engine().begin() as c:
-     c.execute(text("""update public.v2_workspace_billing_subscriptions set paystack_subscription_code=:sub,
-      paystack_customer_code=coalesce(nullif(:customer,''),paystack_customer_code),updated_at=now()
-      where lower(customer_email)=:email and status in ('active','past_due')"""),
-      {"sub":sub_code,"customer":customer_code,"email":email})
+     checkout=c.execute(text("""select workspace_id::text,plan_key,amount_kes from public.v2_workspace_billing_checkouts
+      where lower(customer_email)=:email and status in ('initiated','pending','paid')
+      order by created_at desc limit 1"""),{"email":email}).mappings().first()
+     if checkout:
+      c.execute(text("""insert into public.v2_workspace_billing_subscriptions
+       (workspace_id,plan_key,status,amount_kes,currency,customer_email,paystack_customer_code,
+        paystack_subscription_code,updated_at)
+       values(cast(:w as uuid),:plan,'pending',:amount,'KES',:email,:customer,:sub,now())
+       on conflict(workspace_id) do update set paystack_subscription_code=excluded.paystack_subscription_code,
+        paystack_customer_code=coalesce(nullif(excluded.paystack_customer_code,''),v2_workspace_billing_subscriptions.paystack_customer_code),
+        updated_at=now()"""),
+       {"w":checkout["workspace_id"],"plan":checkout["plan_key"],"amount":checkout["amount_kes"],
+        "email":email,"customer":customer_code,"sub":sub_code})
+     else:
+      c.execute(text("""update public.v2_workspace_billing_subscriptions set paystack_subscription_code=:sub,
+       paystack_customer_code=coalesce(nullif(:customer,''),paystack_customer_code),updated_at=now()
+       where lower(customer_email)=:email and status in ('active','past_due','pending')"""),
+       {"sub":sub_code,"customer":customer_code,"email":email})
    return jsonify(ok=True)
   if event_type=="invoice.payment_failed":
    sub=data.get("subscription") or {};sub_code=str(data.get("subscription_code") or sub.get("subscription_code") or "")[:100]
