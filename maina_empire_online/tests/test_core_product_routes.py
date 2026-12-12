@@ -110,7 +110,7 @@ class CoreProductRouteTests(unittest.TestCase):
         expected = ("Vanman CRM", "WorkflowGenius", "CommercePilot", "SupportBot", "ProfitPilot")
         for name in expected:
             self.assertIn(name, body)
-        self.assertEqual(body.count("data-product-card"), 5)
+        self.assertEqual(body.count("<article class=card data-product-card"), 5)
         sql = next(sql for sql, _params in self.connection.calls if "from public.v2_products where active=true" in sql)
         for slug in ("crm", "workflowgenius-ai", "commercepilot-ai", "supportbot-ai", "profitpilot-ai"):
             self.assertIn(slug, sql)
