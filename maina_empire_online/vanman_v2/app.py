@@ -1162,6 +1162,9 @@ register_divisions(app, globals())
 from vanman_v2.approvals import register as register_approvals
 register_approvals(app, globals())
 
+from vanman_v2.ai_assistant import register as register_vanman_ai
+register_vanman_ai(app, globals())
+
 @app.errorhandler(503)
 def unavailable(e):return page("Setup required","<section class=auth><h1>Vanman is being configured</h1><p class=muted>The secure Supabase connection is not ready. Please try again later.</p></section>"),503
 
