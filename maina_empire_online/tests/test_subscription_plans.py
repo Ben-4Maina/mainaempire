@@ -74,5 +74,24 @@ class SubscriptionPlanCatalogueTests(unittest.TestCase):
         self.assertIn("/login", response.headers.get("Location", ""))
 
 
+    def test_public_homepage_displays_every_product_and_full_plan_matrix(self):
+        with v2_app.test_client() as client:
+            response = client.get("/")
+        self.assertEqual(response.status_code, 200)
+        page = response.get_data(as_text=True)
+        for product in ("Vanman CRM", "WorkflowGenius", "CommercePilot", "SupportBot", "ProfitPilot"):
+            self.assertIn(product, page)
+        for tier in ("Starter", "Growth", "Scale", "Enterprise"):
+            self.assertIn(tier, page)
+        for feature in (
+            "Customer and company records", "Team-owned follow-ups",
+            "Cross-team workflow governance", "Stock movement history",
+            "Knowledge review workflow", "Advanced management reporting",
+            "KSh 3,500", "KSh 9,000", "KSh 18,000",
+        ):
+            self.assertIn(feature, page)
+        self.assertIn("not yet connected to Paystack", page)
+
+
 if __name__ == "__main__":
     unittest.main()
