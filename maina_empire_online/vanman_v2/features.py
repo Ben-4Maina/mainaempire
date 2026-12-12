@@ -281,7 +281,7 @@ def register(app, h):
                 conn.execute(text("""
                     insert into public.v2_workspace_invites(workspace_id,email,role,invited_by,token_hash)
                     values(cast(:w as uuid),:email,:role,cast(:u as uuid),:hash)
-                    on conflict do update set role=excluded.role,
+                    on conflict (workspace_id, (lower(email))) do update set role=excluded.role,
                       invited_by=excluded.invited_by,token_hash=excluded.token_hash,
                       expires_at=now()+interval '7 days',accepted_at=null,created_at=now()
                 """), {"w": w["id"], "email": email, "role": role, "u": user["id"],
