@@ -44,6 +44,14 @@ class FakeConnection:
     def execute(self, statement, params=None):
         sql = str(statement)
         self.calls.append((sql, params or {}))
+        if "from public.v2_products where active=true" in sql:
+            return FakeResult(rows=[
+                {"id": "p1", "slug": "crm", "name": "Vanman CRM", "category": "SaaS", "summary": "CRM", "price_kes": 1500},
+                {"id": "p2", "slug": "workflowgenius-ai", "name": "WorkflowGenius", "category": "SaaS", "summary": "Workflows", "price_kes": 3000},
+                {"id": "p3", "slug": "commercepilot-ai", "name": "CommercePilot", "category": "SaaS", "summary": "Commerce", "price_kes": 3000},
+                {"id": "p4", "slug": "supportbot-ai", "name": "SupportBot", "category": "SaaS", "summary": "Support", "price_kes": 2500},
+                {"id": "p5", "slug": "profitpilot-ai", "name": "ProfitPilot", "category": "SaaS", "summary": "Finance", "price_kes": 1800},
+            ])
         if "select record_type, metadata" in sql:
             return FakeResult(rows=[])
         if "select id::text, record_type, status, metadata" in sql:
@@ -93,6 +101,21 @@ class CoreProductRouteTests(unittest.TestCase):
 
     def tearDown(self):
         self.stack.close()
+
+    def test_customer_catalogue_shows_only_the_five_approved_products(self):
+        with v2_app.test_client() as client:
+            response = client.get("/app/products")
+        self.assertEqual(response.status_code, 200)
+        body = response.get_data(as_text=True)
+        expected = ("Vanman CRM", "WorkflowGenius", "CommercePilot", "SupportBot", "ProfitPilot")
+        for name in expected:
+            self.assertIn(name, body)
+        self.assertEqual(body.count("data-product-card"), 5)
+        sql = next(sql for sql, _params in self.connection.calls if "from public.v2_products where active=true" in sql)
+        for slug in ("crm", "workflowgenius-ai", "commercepilot-ai", "supportbot-ai", "profitpilot-ai"):
+            self.assertIn(slug, sql)
+        self.assertNotIn("leadgenius-ai", sql)
+        self.assertNotIn("maina-ai-business-profile", sql)
 
     def _post_suite_record(self, slug, data):
         with self.suite_app.test_client() as client:
