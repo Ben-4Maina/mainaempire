@@ -9,7 +9,7 @@ on:
       - "maina_empire_online/requirements.txt"
       - ".github/workflows/vanman-v2-tests.yml"
   push:
-    branches: [main]
+    branches: [main, 'tests/**']
     paths:
       - "maina_empire_online/vanman_v2/**"
       - "maina_empire_online/tests/test_*.py"
@@ -18,6 +18,22 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: vanman_test
+          POSTGRES_USER: vanman_test
+          POSTGRES_PASSWORD: vanman_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vanman_test -d vanman_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      VANMAN_TEST_DATABASE_URL: postgresql+psycopg://vanman_test:vanman_test@localhost:5432/vanman_test
     defaults:
       run:
         working-directory: maina_empire_online

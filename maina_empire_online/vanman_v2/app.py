@@ -731,7 +731,7 @@ def crm():
  <button class=button>Apply filters</button> <a class="button secondary" href="{{ url_for('crm') }}">Clear</a></form>
  <p class=muted>{{ rows|length }} matching contacts shown (maximum 250).</p></section></div>
  <section class=panel><h2>Contacts</h2>{% for r in rows %}<div class=row><div><strong>{{ r.name }}</strong><small>{{ r.company or 'No company' }}{% if r.email %} · {{ r.email }}{% endif %}{% if r.phone %} · {{ r.phone }}{% endif %}</small>{% if r.notes %}<small>{{ r.notes }}</small>{% endif %}</div><div><span class=status>{{ r.status }}</span><p>{% if r.owner_id==u.id %}<a href="{{ url_for('crm_contact_edit',contact_id=r.id) }}">Edit contact →</a>{% else %}<span class=muted>Managed by another workspace member</span>{% endif %}</p></div></div>{% else %}<p class=muted>No contacts match these filters. Add your first contact or clear the filters.</p>{% endfor %}</section>""",
- rows=rows,w=w,u=u,query=query,selected=selected,statuses=CRM_CONTACT_STATUSES,counts=counts)
+ rows=rows,w=w,u=u,query=query,selected=selected,statuses=list(CRM_CONTACT_STATUSES),counts=counts)
 
 
 @app.route("/app/crm/contacts/<contact_id>",methods=["GET","POST"])
