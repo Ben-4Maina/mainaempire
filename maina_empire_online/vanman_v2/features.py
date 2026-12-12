@@ -180,34 +180,6 @@ def register(app, h):
         return redirect(url_for("vanman_features.owner_plan_management"))
 
 
-        user = current_user()
-        w = workspace(user)
-        with user_db(user) as conn:
-            plan_key = conn.execute(text("select plan_key from public.v2_workspaces where id=cast(:w as uuid)"), {"w": w["id"]}).scalar_one()
-            active = [dict(row) for row in conn.execute(text("""
-                select p.name,p.slug,s.status,s.billing_cycle,s.ends_at
-                from public.v2_subscriptions s join public.v2_products p on p.id=s.product_id
-                where s.workspace_id=cast(:w as uuid) and s.status='active'
-                  and (s.starts_at is null or s.starts_at<=now())
-                  and (s.ends_at is null or s.ends_at>now())
-                order by p.display_order
-            """), {"w": w["id"]}).mappings()]
-            usage = {
-                "Contacts": conn.execute(text("select count(*) from public.v2_crm_contacts where workspace_id=cast(:w as uuid)"), {"w": w["id"]}).scalar_one(),
-                "Deals": conn.execute(text("select count(*) from public.v2_crm_deals where workspace_id=cast(:w as uuid)"), {"w": w["id"]}).scalar_one(),
-                "Support tickets": conn.execute(text("select count(*) from public.v2_desk_tickets where workspace_id=cast(:w as uuid)"), {"w": w["id"]}).scalar_one(),
-                "Product workspace records": conn.execute(text("select count(*) from public.v2_suite_records where workspace_id=cast(:w as uuid)"), {"w": w["id"]}).scalar_one(),
-                "Private files": conn.execute(text("select count(*) from public.v2_files where workspace_id=cast(:w as uuid)"), {"w": w["id"]}).scalar_one(),
-                "Team members": conn.execute(text("select count(*) from public.v2_workspace_members where workspace_id=cast(:w as uuid)"), {"w": w["id"]}).scalar_one(),
-            }
-        plan = get_plan(plan_key)
-        return page("Plan & usage", """<div class=heading><div><div class=eyebrow>WORKSPACE COMMERCIALS</div><h1>Plan & usage</h1><p class=muted>{{ w.name }} · Current workspace package</p></div><span class=role>{{ plan.name }}</span></div>
-        <div class=split><section class=panel><div class=eyebrow>CURRENT PACKAGE</div><h2>{{ plan.name }}</h2><div class=price>{% if plan.price_kes %}KSh {{ '{:,.0f}'.format(plan.price_kes) }} / month{% else %}Custom agreement{% endif %}</div><p class=muted>{{ plan.description }}</p><a class=button href="{{ url_for('vanman_features.public_plan_comparison') }}">Compare plans</a></section>
-        <section class=panel><h2>Workspace usage</h2>{% for label,value in usage.items() %}<div class=row><strong>{{ label }}</strong><span class=status>{{ value }}</span></div>{% endfor %}<p class=brief>Usage figures reflect records currently stored in this workspace; they are not billing quotas.</p></section></div>
-        <section class=panel><h2>Active product access</h2>{% for item in active %}<div class=row><div><strong>{{ item.name }}</strong><small>{{ item.billing_cycle }}{% if item.ends_at %} · renew or expires {{ item.ends_at.strftime('%d %b %Y') }}{% endif %}</small></div><span class=status>Active</span></div>{% else %}<p class=muted>No active product subscriptions are recorded for this workspace.</p>{% endfor %}<a href="{{ url_for('vanman_features.subscriptions') }}">Manage product subscriptions</a></section>
-        <section class=panel><h2>Included workspace capabilities</h2><ul>{% for item in plan.shared %}<li>{{ item }}</li>{% endfor %}</ul><p class=brief>Product access is still controlled by confirmed Paystack product subscriptions. This page does not change billing or upgrade the workspace.</p></section>""", w=w, plan=plan, usage=usage, active=active)
-
-
     def has_entitlement(user, slug):
         ensure_workspace(user)
         w = workspace(user)
