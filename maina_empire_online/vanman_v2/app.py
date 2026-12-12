@@ -636,8 +636,105 @@ def paystack_webhook():
  raw=request.get_data(cache=False,as_text=False)
  if not valid_signature(raw,request.headers):return jsonify(ok=False),401
  try:
-  event=json.loads(raw.decode());data=event.get("data") or {}
-  if event.get("event")!="charge.success":return jsonify(ok=True,ignored=True)
+  event=json.loads(raw.decode());data=event.get("data") or {};event_type=str(event.get("event") or "")
+  # Workspace-tier recurring billing is independent of legacy product orders.
+  if event_type=="charge.success":
+   ref=str(data.get("reference") or "")
+   if ref and data.get("currency")=="KES" and data.get("status")=="success":
+    with engine().begin() as c:
+     intent=c.execute(text("""select workspace_id::text,plan_key,amount_kes,status
+      from public.v2_workspace_billing_checkouts where provider_reference=:r for update"""),{"r":ref}).mappings().first()
+     if intent:
+      if int(data.get("amount") or 0)!=minor(intent["amount_kes"]):return jsonify(ok=False,error="amount_mismatch"),400
+      if intent["status"]=="paid":return jsonify(ok=True,duplicate=True)
+      c.execute(text("""update public.v2_workspace_billing_checkouts set status='paid',paid_at=now(),updated_at=now()
+       where provider_reference=:r and status in ('initiated','pending')"""),{"r":ref})
+      sub=data.get("subscription") or {};customer=data.get("customer") or {}
+      sub_code=str(data.get("subscription_code") or sub.get("subscription_code") or "")[:100]
+      customer_code=str(customer.get("customer_code") or "")[:100]
+      email=str(customer.get("email") or "")[:180].lower()
+      c.execute(text("""insert into public.v2_workspace_billing_subscriptions
+       (workspace_id,plan_key,status,amount_kes,currency,customer_email,paystack_customer_code,
+        paystack_subscription_code,current_period_start,current_period_end,last_payment_reference,updated_at)
+       values(cast(:w as uuid),:plan,'active',:amount,'KES',:email,:customer,:sub,now(),
+        now()+interval '1 month',:ref,now())
+       on conflict(workspace_id) do update set plan_key=excluded.plan_key,status='active',
+        amount_kes=excluded.amount_kes,customer_email=coalesce(nullif(excluded.customer_email,''),v2_workspace_billing_subscriptions.customer_email),
+        paystack_customer_code=coalesce(nullif(excluded.paystack_customer_code,''),v2_workspace_billing_subscriptions.paystack_customer_code),
+        paystack_subscription_code=coalesce(nullif(excluded.paystack_subscription_code,''),v2_workspace_billing_subscriptions.paystack_subscription_code),
+        current_period_start=now(),current_period_end=now()+interval '1 month',grace_ends_at=null,
+        cancel_at_period_end=false,last_payment_reference=excluded.last_payment_reference,updated_at=now()"""),
+       {"w":intent["workspace_id"],"plan":intent["plan_key"],"amount":intent["amount_kes"],"email":email,"customer":customer_code,"sub":sub_code,"ref":ref})
+      c.execute(text("update public.v2_workspaces set plan_key=:plan,updated_at=now() where id=cast(:w as uuid)"),
+       {"plan":intent["plan_key"],"w":intent["workspace_id"]})
+      c.execute(text("""insert into public.v2_webhook_events(provider,event_id,event_type,payload,signature_verified,processed_at)
+       values('paystack',:id,'charge.success',cast(:p as jsonb),true,now()) on conflict(provider,event_id) do nothing"""),
+       {"id":ref+":workspace-tier-charge.success","p":json.dumps(event)})
+      return jsonify(ok=True,workspace_subscription=True)
+  if event_type=="subscription.create":
+   sub_code=str(data.get("subscription_code") or "")[:100];customer=data.get("customer") or {}
+   email=str(customer.get("email") or "")[:180].lower()
+   customer_code=str(customer.get("customer_code") or "")[:100]
+   if sub_code and email:
+    with engine().begin() as c:
+     checkout=c.execute(text("""select workspace_id::text,plan_key,amount_kes from public.v2_workspace_billing_checkouts
+      where lower(customer_email)=:email and status in ('initiated','pending','paid')
+      order by created_at desc limit 1"""),{"email":email}).mappings().first()
+     if checkout:
+      c.execute(text("""insert into public.v2_workspace_billing_subscriptions
+       (workspace_id,plan_key,status,amount_kes,currency,customer_email,paystack_customer_code,
+        paystack_subscription_code,updated_at)
+       values(cast(:w as uuid),:plan,'pending',:amount,'KES',:email,:customer,:sub,now())
+       on conflict(workspace_id) do update set paystack_subscription_code=excluded.paystack_subscription_code,
+        paystack_customer_code=coalesce(nullif(excluded.paystack_customer_code,''),v2_workspace_billing_subscriptions.paystack_customer_code),
+        updated_at=now()"""),
+       {"w":checkout["workspace_id"],"plan":checkout["plan_key"],"amount":checkout["amount_kes"],
+        "email":email,"customer":customer_code,"sub":sub_code})
+     else:
+      c.execute(text("""update public.v2_workspace_billing_subscriptions set paystack_subscription_code=:sub,
+       paystack_customer_code=coalesce(nullif(:customer,''),paystack_customer_code),updated_at=now()
+       where lower(customer_email)=:email and status in ('active','past_due','pending')"""),
+       {"sub":sub_code,"customer":customer_code,"email":email})
+   return jsonify(ok=True)
+  if event_type=="invoice.payment_failed":
+   sub=data.get("subscription") or {};sub_code=str(data.get("subscription_code") or sub.get("subscription_code") or "")[:100]
+   invoice=str(data.get("invoice_code") or data.get("id") or "")[:120]
+   if sub_code:
+    with engine().begin() as c:
+     c.execute(text("""update public.v2_workspace_billing_subscriptions set status='past_due',
+      grace_ends_at=now()+interval '3 days',last_invoice_code=:invoice,updated_at=now()
+      where paystack_subscription_code=:sub and status in ('active','past_due')"""),
+      {"sub":sub_code,"invoice":invoice})
+   return jsonify(ok=True)
+  if event_type=="invoice.update":
+   sub=data.get("subscription") or {};sub_code=str(data.get("subscription_code") or sub.get("subscription_code") or "")[:100]
+   invoice_status=str(data.get("status") or "").lower();invoice=str(data.get("invoice_code") or data.get("id") or "")[:120]
+   if sub_code and invoice_status in ("success","paid"):
+    with engine().begin() as c:
+     c.execute(text("""update public.v2_workspace_billing_subscriptions set status='active',
+      current_period_start=now(),current_period_end=coalesce(nullif(:next_date,'')::timestamptz,now()+interval '1 month'),
+      grace_ends_at=null,last_invoice_code=:invoice,updated_at=now()
+      where paystack_subscription_code=:sub"""),
+      {"sub":sub_code,"invoice":invoice,"next_date":str(data.get("next_payment_date") or "")})
+    return jsonify(ok=True)
+   return jsonify(ok=True,ignored=True)
+  if event_type=="subscription.not_renew":
+   sub=data.get("subscription") or {};sub_code=str(data.get("subscription_code") or sub.get("subscription_code") or "")[:100]
+   if sub_code:
+    with engine().begin() as c:
+     c.execute(text("""update public.v2_workspace_billing_subscriptions set cancel_at_period_end=true,
+      status='non_renewing',updated_at=now() where paystack_subscription_code=:sub"""),{"sub":sub_code})
+   return jsonify(ok=True)
+  if event_type=="subscription.disable":
+   sub=data.get("subscription") or {};sub_code=str(data.get("subscription_code") or sub.get("subscription_code") or "")[:100]
+   if sub_code:
+    with engine().begin() as c:
+     row=c.execute(text("""update public.v2_workspace_billing_subscriptions set status='cancelled',
+      grace_ends_at=null,updated_at=now() where paystack_subscription_code=:sub returning workspace_id::text"""),
+      {"sub":sub_code}).first()
+     if row:c.execute(text("update public.v2_workspaces set plan_key='starter',updated_at=now() where id=cast(:w as uuid)"),{"w":row[0]})
+   return jsonify(ok=True)
+  if event_type!="charge.success":return jsonify(ok=True,ignored=True)
   ref=str(data.get("reference") or "")
   if not ref or data.get("currency")!="KES" or data.get("status")!="success":return jsonify(ok=False),400
   with engine().begin() as c:

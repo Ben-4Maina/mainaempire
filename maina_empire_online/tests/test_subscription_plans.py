@@ -59,6 +59,18 @@ class SubscriptionPlanCatalogueTests(unittest.TestCase):
             self.assertTrue(PLANS[key]["shared"])
             self.assertTrue(PLANS[key]["highlights"])
 
+    def test_workspace_recurring_billing_prices_match_approved_option_a(self):
+        self.assertEqual([PLANS[k]["price_kes"] for k in ("starter", "growth", "scale")],
+                         [1000, 2500, 5000])
+        self.assertTrue(all(PLANS[k]["billing"] == "per workspace / month"
+                            for k in ("starter", "growth", "scale")))
+
+    def test_workspace_plan_checkout_requires_authentication(self):
+        with v2_app.test_client() as client:
+            response = client.post("/app/plan/checkout", data={"plan_key": "starter"})
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/login", response.headers.get("Location", ""))
+
     def test_public_plan_comparison_renders_all_tiers_and_products(self):
         with v2_app.test_client() as client:
             response = client.get("/plans")

@@ -55,6 +55,7 @@ def register(app, h):
     user_db = h["user_db"]
     page = h["page"]
     engine = h["engine"]
+    paystack = h["paystack"]
     auth_configured = h["configured"]
 
     from vanman_v2.subscription_plans import PLANS, PLAN_ORDER, PRODUCTS, get_plan, product_features
@@ -86,6 +87,10 @@ def register(app, h):
         w = workspace(user)
         with user_db(user) as conn:
             plan_key = conn.execute(text("select plan_key from public.v2_workspaces where id=cast(:w as uuid)"), {"w": w["id"]}).scalar_one()
+            billing = conn.execute(text("""select plan_key,status,amount_kes,current_period_start,current_period_end,
+                grace_ends_at,cancel_at_period_end,paystack_subscription_code
+                from public.v2_workspace_billing_subscriptions where workspace_id=cast(:w as uuid)"""),
+                {"w": w["id"]}).mappings().first()
             active = [dict(row) for row in conn.execute(text("""
                 select p.name,p.slug,s.status,s.billing_cycle,s.starts_at,s.ends_at
                 from public.v2_subscriptions s join public.v2_products p on p.id=s.product_id
@@ -110,15 +115,75 @@ def register(app, h):
                 order by product_key,created_at
             """), {"w": w["id"]}).mappings()]
         plan = get_plan(plan_key)
+        billing = dict(billing) if billing else None
         return page("My Plan & Features", """<div class=heading><div><div class=eyebrow>YOUR WORKSPACE SUBSCRIPTION</div><h1>My Plan &amp; Features</h1><p class=muted>{{ w.name }} · Your package, active product access and included capabilities.</p></div><span class=role>{{ plan.name }}</span></div>
         <div class=split><section class=panel><div class=eyebrow>CURRENT WORKSPACE PLAN</div><h2>{{ plan.name }}</h2><div class=price>{% if plan.price_kes %}KSh {{ '{:,.0f}'.format(plan.price_kes) }} / month{% else %}Custom agreement{% endif %}</div><p class=muted>{{ plan.description }}</p><a class=button href="{{ url_for('vanman_features.public_plan_comparison') }}">Compare plans</a></section>
         <section class=panel><h2>Workspace usage</h2>{% for label,value in usage.items() %}<div class=row><strong>{{ label }}</strong><span class=status>{{ value }}</span></div>{% endfor %}<p class=brief>These are live record counts, not enforced billing quotas.</p></section></div>
+        <section class=panel><div class=eyebrow>WORKSPACE RECURRING BILLING</div><h2>Workspace plan payment</h2>
+        {% if billing %}<div class=row><div><strong>{{ billing.plan_key|title }} · KSh {{ '{:,.0f}'.format(billing.amount_kes) }} / month</strong><small>Status: {{ billing.status|replace('_',' ')|title }} · {% if billing.current_period_end %}Current period ends {{ billing.current_period_end.strftime('%d %b %Y') }}{% endif %}</small></div><span class=status>{{ 'Cancellation scheduled' if billing.cancel_at_period_end else billing.status|title }}</span></div>
+        {% if billing.grace_ends_at %}<p class=brief>Payment issue grace period ends {{ billing.grace_ends_at.strftime('%d %b %Y, %H:%M') }}. Update the payment method to retain paid access.</p>{% endif %}
+        {% else %}<p class=muted>No paid workspace plan is active. Choose a monthly tier below.</p>{% endif %}
+        <div class=split>{% for key in ['starter','growth','scale'] %}<form method=post action="{{ url_for('vanman_features.workspace_plan_checkout') }}" class=card><input type=hidden name=csrf_token value="{{ csrf_token() }}"><input type=hidden name=plan_key value="{{ key }}"><strong>{{ key|title }}</strong><div class=price>KSh {{ '{:,.0f}'.format(plans[key].price_kes) }} <small>/ month</small></div><button class='button full'>Subscribe with card</button></form>{% endfor %}</div>
+        <p class=muted>Recurring billing uses a reusable card authorization through Paystack. M-Pesa remains available for one-time payments/manual renewals. Enterprise is quoted separately. Existing individual product subscriptions are not changed by this workspace plan.</p></section>
         <section class=panel><h2>Active product subscriptions</h2>{% for item in active %}<div class=row><div><strong>{{ item.name }}</strong><small>{{ item.billing_cycle }} · {% if item.ends_at %}valid until {{ item.ends_at.strftime('%d %b %Y') }}{% else %}No expiry recorded{% endif %}</small></div><span class=status>Active</span></div>{% else %}<p class=muted>No active product subscriptions are recorded for this workspace.</p>{% endfor %}</section>
         <section class=panel><h2>Features included in {{ plan.name }}</h2><p class=muted>Shared workspace capabilities</p><ul>{% for item in plan.shared %}<li>{{ item }}</li>{% endfor %}</ul></section>
         {% for product_key,product in products.items() %}<section class=panel><h2>{{ product.name }}</h2><div class=split>{% for feature in product_features(product_key,plan.key) %}<div class=row><span>{{ feature }}</span><span class=status>Included</span></div>{% endfor %}</div></section>{% endfor %}
         <section class=panel><h2>Additional features assigned to this workspace</h2>{% for item in custom %}<div class=row><div><strong>{{ item.feature_name }}</strong><small>{{ item.product_key|replace('_',' ')|title }} · Added {{ item.created_at.strftime('%d %b %Y') }}</small></div><span class=status>Owner added</span></div>{% else %}<p class=muted>No custom features have been assigned by the Vanman owner.</p>{% endfor %}</section>
         <section class='panel warning'><p class=muted>Feature descriptions show package inclusions. Product access still depends on confirmed Paystack subscriptions. Changing this display does not charge, renew, or activate a product. Some capabilities require their separate product entitlement or connected provider.</p></section>
-        """, w=w, plan=plan, usage=usage, active=active, products=PRODUCTS, product_features=product_features, custom=custom)
+        """, w=w, plan=plan, usage=usage, active=active, products=PRODUCTS, product_features=product_features, custom=custom, plans=PLANS, billing=billing)
+
+    @bp.post("/app/plan/checkout")
+    @require_login
+    def workspace_plan_checkout():
+        user = current_user()
+        w = workspace(user)
+        if w.get("role") not in ("owner", "admin"):
+            abort(403)
+        plan_key = (request.form.get("plan_key") or "").strip().lower()
+        if plan_key not in ("starter", "growth", "scale"):
+            abort(400)
+        plan = PLANS[plan_key]
+        plan_code = os.getenv("PAYSTACK_PLAN_" + plan_key.upper(), "").strip()
+        if not plan_code:
+            flash("This monthly plan is not ready for checkout yet. Vanman must configure its Paystack plan code first.", "error")
+            return redirect(url_for("vanman_features.plan_center"))
+        reference = "VWS" + secrets.token_hex(12).upper()
+        amount = int(plan["price_kes"])
+        with engine().begin() as conn:
+            conn.execute(text("""insert into public.v2_workspace_billing_checkouts
+                (provider_reference,workspace_id,user_id,plan_key,amount_kes,currency,status,customer_email,paystack_plan_code)
+                values(:ref,cast(:w as uuid),cast(:u as uuid),:plan,:amount,'KES','initiated',:email,:code)"""),
+                {"ref": reference, "w": w["id"], "u": user["id"], "plan": plan_key,
+                 "amount": amount, "email": user.get("email", "").lower(), "code": plan_code})
+        try:
+            callback = url_for("vanman_features.plan_payment_return", _external=True)
+            result = paystack("transaction/initialize", {
+                "email": user["email"], "amount": amount * 100, "currency": "KES",
+                "reference": reference, "plan": plan_code, "callback_url": callback,
+                "metadata": {"billing_type": "workspace_tier", "workspace_id": w["id"],
+                             "plan_key": plan_key, "plan_amount_kes": amount}
+            })
+            auth_url = result.get("authorization_url")
+            if not auth_url:
+                raise RuntimeError("Paystack did not return a secure checkout URL.")
+            with engine().begin() as conn:
+                conn.execute(text("""update public.v2_workspace_billing_checkouts set status='pending',
+                    authorization_url=:url,updated_at=now() where provider_reference=:ref and status='initiated'"""),
+                    {"url": auth_url, "ref": reference})
+            return redirect(auth_url)
+        except Exception as exc:
+            with engine().begin() as conn:
+                conn.execute(text("""update public.v2_workspace_billing_checkouts set status='failed',
+                    updated_at=now() where provider_reference=:ref and status='initiated'"""), {"ref": reference})
+            current_app.logger.warning("Workspace plan checkout failed ref=%s error=%s", reference, type(exc).__name__)
+            flash("Paystack could not start this subscription checkout. No workspace plan was activated.", "error")
+            return redirect(url_for("vanman_features.plan_center"))
+
+    @bp.get("/app/plan/payment-return")
+    @require_login
+    def plan_payment_return():
+        flash("Workspace plan payment is being verified. Your plan changes only after Paystack confirms the payment.", "success")
+        return redirect(url_for("vanman_features.plan_center"))
 
     @bp.route("/app/admin/plans", methods=["GET", "POST"])
     @require_login
@@ -205,6 +270,20 @@ def register(app, h):
         if not auth_configured():
             return None
         try:
+            # Expire workspace-tier access after the renewal grace period or
+            # at the paid-through date for a non-renewing subscription.
+            ensure_workspace(user)
+            w = workspace(user)
+            with engine().begin() as conn:
+                expired = conn.execute(text("""update public.v2_workspace_billing_subscriptions
+                    set status='expired',grace_ends_at=null,updated_at=now()
+                    where workspace_id=cast(:w as uuid)
+                      and ((status='past_due' and coalesce(grace_ends_at,current_period_end)<=now())
+                        or (status in ('active','non_renewing') and current_period_end<=now()))
+                    returning workspace_id::text"""), {"w": w["id"]}).first()
+                if expired:
+                    conn.execute(text("update public.v2_workspaces set plan_key='starter',updated_at=now() where id=cast(:w as uuid)"),
+                                 {"w": expired[0]})
             if not has_entitlement(user, slug):
                 flash("This workspace feature needs an active "+slug.replace("-", " ").title()+" subscription.", "error")
                 return redirect(url_for("vanman_features.subscriptions"))
