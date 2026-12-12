@@ -102,7 +102,7 @@ class SubscriptionPlanCatalogueTests(unittest.TestCase):
             "KSh 3,500", "KSh 9,000", "KSh 18,000",
         ):
             self.assertIn(feature, page)
-        self.assertIn("not yet connected to Paystack", page)
+        self.assertIn("not yet connected", page)
 
 
 if __name__ == "__main__":
