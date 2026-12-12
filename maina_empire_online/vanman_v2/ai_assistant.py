@@ -12,6 +12,32 @@ bp = Blueprint("vanman_ai", __name__)
 MAX_QUESTION_CHARS = 1500
 
 
+
+def record_assistant_audit(user_db, user, workspace_id, result, question_length, logger):
+    """Write audit evidence best-effort; audit storage must not break AI responses."""
+    try:
+        with user_db(user) as conn:
+            conn.execute(text("""
+                insert into public.v2_audit_events
+                  (workspace_id, actor_id, action, entity_type, entity_id, metadata)
+                values (cast(:w as uuid), cast(:u as uuid),
+                  'ai.assistant.queried', 'ai_assistant', null,
+                  cast(:meta as jsonb))
+            """), {
+                "w": workspace_id, "u": user["id"],
+                "meta": json.dumps({
+                    "model": result.get("model", "configured Gemini model"),
+                    "question_length": question_length,
+                    "context": "workspace_aggregate_only",
+                }),
+            })
+        return True
+    except Exception as exc:
+        logger.warning("Vanman Intelligence audit write failed (%s)", type(exc).__name__)
+        return False
+
+
+
 def build_assistant_brief(question, summary):
     """Build a bounded prompt; user text and stored metrics are untrusted data."""
     question = str(question or "").strip()
@@ -100,26 +126,16 @@ def register(app, helpers):
                     result = generate(
                         "Vanman Intelligence",
                         brief,
-                        timeout=25,
+                        timeout=10,
                         max_attempts=1,
                         max_retry_delay=0,
                         max_output_tokens=1200,
                     )
-                    with user_db(user) as conn:
-                        conn.execute(text("""
-                            insert into public.v2_audit_events
-                              (workspace_id, actor_id, action, entity_type, entity_id, metadata)
-                            values (cast(:w as uuid), cast(:u as uuid),
-                              'ai.assistant.queried', 'ai_assistant', null,
-                              cast(:meta as jsonb))
-                        """), {
-                            "w": w["id"], "u": user["id"],
-                            "meta": json.dumps({
-                                "model": result.get("model", "configured Gemini model"),
-                                "question_length": len(question),
-                                "context": "workspace_aggregate_only",
-                            }),
-                        })
+                    # Audit persistence is best-effort: a schema/policy issue in
+                    # the audit table must not discard a valid Gemini response.
+                    record_assistant_audit(
+                        user_db, user, w["id"], result, len(question), app.logger
+                    )
                     answer = result["text"]
                 except Exception as exc:
                     app.logger.warning(
