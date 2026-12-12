@@ -270,6 +270,20 @@ def register(app, h):
         if not auth_configured():
             return None
         try:
+            # Expire workspace-tier access after the renewal grace period or
+            # at the paid-through date for a non-renewing subscription.
+            ensure_workspace(user)
+            w = workspace(user)
+            with engine().begin() as conn:
+                expired = conn.execute(text("""update public.v2_workspace_billing_subscriptions
+                    set status='expired',grace_ends_at=null,updated_at=now()
+                    where workspace_id=cast(:w as uuid)
+                      and ((status='past_due' and coalesce(grace_ends_at,current_period_end)<=now())
+                        or (status in ('active','non_renewing') and current_period_end<=now()))
+                    returning workspace_id::text"""), {"w": w["id"]}).first()
+                if expired:
+                    conn.execute(text("update public.v2_workspaces set plan_key='starter',updated_at=now() where id=cast(:w as uuid)"),
+                                 {"w": expired[0]})
             if not has_entitlement(user, slug):
                 flash("This workspace feature needs an active "+slug.replace("-", " ").title()+" subscription.", "error")
                 return redirect(url_for("vanman_features.subscriptions"))
