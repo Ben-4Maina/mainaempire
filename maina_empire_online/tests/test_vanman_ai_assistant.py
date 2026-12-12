@@ -4,6 +4,7 @@ from unittest.mock import Mock
 
 from vanman_v2.ai_assistant import (
     MAX_QUESTION_CHARS,
+    AGENT_PROFILES,
     build_assistant_brief,
     collect_workspace_summary,
 )
@@ -64,6 +65,17 @@ class VanmanAIAssistantTests(unittest.TestCase):
         self.assertIn('"crm_contacts": 12', brief)
         self.assertNotIn("private@example.com", brief)
         self.assertNotIn("must-not-enter-prompt", brief)
+
+    def test_all_five_specialist_agents_have_distinct_instructions(self):
+        self.assertEqual(set(AGENT_PROFILES), {"business", "sales", "support", "workflow", "analytics"})
+        for key in AGENT_PROFILES:
+            brief = build_assistant_brief("Review my workspace", {"crm_contacts": 2}, key)
+            self.assertIn(AGENT_PROFILES[key]["name"], brief)
+            self.assertIn(AGENT_PROFILES[key]["instructions"], brief)
+
+    def test_brief_rejects_unknown_agent(self):
+        with self.assertRaises(ValueError):
+            build_assistant_brief("Review my workspace", {}, "root")
 
     def test_brief_rejects_invalid_question_lengths(self):
         for question in ("?", "x" * (MAX_QUESTION_CHARS + 1)):
