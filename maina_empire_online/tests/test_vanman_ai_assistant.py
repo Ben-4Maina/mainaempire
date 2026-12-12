@@ -1,4 +1,5 @@
 import unittest
+import json
 
 from vanman_v2.ai_assistant import (
     MAX_QUESTION_CHARS,
@@ -86,6 +87,49 @@ class VanmanAIAssistantTests(unittest.TestCase):
         self.assertEqual(summary["service_orders"], 3)
         self.assertEqual(summary["orders_by_status"]["awaiting_payment"], 2)
         self.assertEqual(summary["product_records"]["profitpilot"], 5)
+
+
+    def test_audit_failure_does_not_break_ai_answer(self):
+        from vanman_v2.ai_assistant import record_assistant_audit
+
+        class BrokenDatabase:
+            def __enter__(self):
+                raise RuntimeError("simulated audit constraint failure")
+            def __exit__(self, *args):
+                return False
+
+        logger = __import__("unittest").mock.Mock()
+        saved = record_assistant_audit(
+            lambda user: BrokenDatabase(),
+            {"id": "user-uuid"},
+            "workspace-uuid",
+            {"model": "gemini-test"},
+            42,
+            logger,
+        )
+        self.assertFalse(saved)
+        logger.warning.assert_called_once()
+
+    def test_audit_write_uses_workspace_and_actor(self):
+        from contextlib import nullcontext
+        from unittest.mock import Mock
+        from vanman_v2.ai_assistant import record_assistant_audit
+
+        conn = Mock()
+        logger = Mock()
+        saved = record_assistant_audit(
+            lambda user: nullcontext(conn),
+            {"id": "user-uuid"},
+            "workspace-uuid",
+            {"model": "gemini-test"},
+            42,
+            logger,
+        )
+        self.assertTrue(saved)
+        params = conn.execute.call_args.args[1]
+        self.assertEqual(params["w"], "workspace-uuid")
+        self.assertEqual(params["u"], "user-uuid")
+        self.assertEqual(json.loads(params["meta"])["context"], "workspace_aggregate_only")
 
 
 if __name__ == "__main__":
