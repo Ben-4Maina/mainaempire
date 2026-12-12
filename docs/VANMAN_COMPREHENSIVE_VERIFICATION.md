@@ -49,3 +49,10 @@ Record each item as PASS only after observing the actual result. Use Paystack Te
 ## Completion rule
 
 Call the verification complete only when all automated jobs are green **and** every applicable operator/provider row above has evidence. Mark unavailable provider or production checks as BLOCKED/NOT RUN, never PASS by assumption.
+
+
+## Disposable backup/restore rehearsal
+
+The comprehensive CI workflow also creates a small marker table in its disposable PostgreSQL source database, exports a custom-format dump, restores it into a separately named disposable target database, and verifies the marker row. The helper script refuses source/target database names that do not identify test, CI, integration, or restore databases, and refuses to use the same database for both sides.
+
+This validates the dump/restore procedure in CI; it does **not** create or verify a backup of the live Supabase production project. Production backup retention and an actual restore into a separate managed test project remain launch-operator tasks. Never point the restore target at production.
