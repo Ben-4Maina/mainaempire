@@ -57,6 +57,59 @@ def register(app, h):
     engine = h["engine"]
     auth_configured = h["configured"]
 
+    from vanman_v2.subscription_plans import PLANS, PLAN_ORDER, PRODUCTS, get_plan, product_features
+
+    @bp.get("/plans")
+    def public_plan_comparison():
+        return page("Vanman Business OS plans", """<style>
+        .plan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin:24px 0}
+        .plan-card{background:#fff;border:1px solid #e3e9f3;border-radius:18px;padding:22px;box-shadow:0 8px 26px #172b4d0a}
+        .plan-card.featured{border:2px solid #5576df}
+        .plan-price{font-size:30px;font-weight:850;letter-spacing:-.04em;margin:12px 0}
+        .plan-card ul{padding-left:19px;color:#52617a;line-height:1.65}
+        .plan-product{border-top:1px solid #edf0f5;padding:16px 0}
+        .plan-product h3{margin:0 0 7px}.plan-product ul{margin:6px 0;color:#59677e;line-height:1.65}
+        </style>
+        <div class=heading><div><div class=eyebrow>VANMAN BUSINESS OS · SUBSCRIPTION PLANS</div><h1>Choose the operating level that fits your business</h1><p class=muted>Four clear tiers, one connected workspace and five focused business products.</p></div></div>
+        <div class=plan-grid>{% for key in plan_order %}{% set plan=plans[key] %}<article class="plan-card {% if key=='growth' %}featured{% endif %}">
+        <div class=eyebrow>{{ plan.position }}</div><h2>{{ plan.name }}</h2><div class=plan-price>{% if plan.price_kes %}KSh {{ '{:,.0f}'.format(plan.price_kes) }}<span class=muted style='font-size:13px;font-weight:500'> / month</span>{% else %}Custom{% endif %}</div><p class=muted>{{ plan.description }}</p><ul>{% for item in plan.shared %}<li>{{ item }}</li>{% endfor %}</ul>
+        <a class="button {% if key!='growth' %}secondary{% endif %} full" href="{{ url_for('signup') }}">Get started</a></article>{% endfor %}</div>
+        <section class=panel><div class=eyebrow>PRODUCT CAPABILITY MATRIX</div><h2>What grows at each level</h2><p class=muted>Capabilities are cumulative: each higher tier includes the previous tier's product capabilities.</p>
+        {% for product_key,product in products.items() %}<div class=plan-product><h3>{{ product.name }}</h3><div class=split>{% for key in plan_order %}<div><strong>{{ plans[key].name }}</strong><ul>{% for feature in product_features(product_key,key) %}<li>{{ feature }}</li>{% endfor %}</ul></div>{% endfor %}</div></div>{% endfor %}</section>
+        <section class='panel warning'><h2>Subscription and access clarity</h2><p class=muted>These are the Vanman package definitions and proposed monthly prices. Existing Paystack product purchases and product-level entitlements remain the live source of access. The new tier checkout, plan-to-product provisioning and automatic recurring renewals are not yet connected; do not treat this page as proof that changing tiers has charged or upgraded an account. Analytics, API and integrations also require their corresponding product entitlement and connected provider.</p></section>
+        """, plans=PLANS, plan_order=PLAN_ORDER, products=PRODUCTS, product_features=product_features)
+
+    @bp.get("/app/plan")
+    @require_login
+    def plan_center():
+        user = current_user()
+        w = workspace(user)
+        with user_db(user) as conn:
+            plan_key = conn.execute(text("select plan_key from public.v2_workspaces where id=cast(:w as uuid)"), {"w": w["id"]}).scalar_one()
+            active = [dict(row) for row in conn.execute(text("""
+                select p.name,p.slug,s.status,s.billing_cycle,s.ends_at
+                from public.v2_subscriptions s join public.v2_products p on p.id=s.product_id
+                where s.workspace_id=cast(:w as uuid) and s.status='active'
+                  and (s.starts_at is null or s.starts_at<=now())
+                  and (s.ends_at is null or s.ends_at>now())
+                order by p.display_order
+            """), {"w": w["id"]}).mappings()]
+            usage = {
+                "Contacts": conn.execute(text("select count(*) from public.v2_crm_contacts where workspace_id=cast(:w as uuid)"), {"w": w["id"]}).scalar_one(),
+                "Deals": conn.execute(text("select count(*) from public.v2_crm_deals where workspace_id=cast(:w as uuid)"), {"w": w["id"]}).scalar_one(),
+                "Support tickets": conn.execute(text("select count(*) from public.v2_desk_tickets where workspace_id=cast(:w as uuid)"), {"w": w["id"]}).scalar_one(),
+                "Product workspace records": conn.execute(text("select count(*) from public.v2_suite_records where workspace_id=cast(:w as uuid)"), {"w": w["id"]}).scalar_one(),
+                "Private files": conn.execute(text("select count(*) from public.v2_files where workspace_id=cast(:w as uuid)"), {"w": w["id"]}).scalar_one(),
+                "Team members": conn.execute(text("select count(*) from public.v2_workspace_members where workspace_id=cast(:w as uuid)"), {"w": w["id"]}).scalar_one(),
+            }
+        plan = get_plan(plan_key)
+        return page("Plan & usage", """<div class=heading><div><div class=eyebrow>WORKSPACE COMMERCIALS</div><h1>Plan & usage</h1><p class=muted>{{ w.name }} · Current workspace package</p></div><span class=role>{{ plan.name }}</span></div>
+        <div class=split><section class=panel><div class=eyebrow>CURRENT PACKAGE</div><h2>{{ plan.name }}</h2><div class=price>{% if plan.price_kes %}KSh {{ '{:,.0f}'.format(plan.price_kes) }} / month{% else %}Custom agreement{% endif %}</div><p class=muted>{{ plan.description }}</p><a class=button href="{{ url_for('vanman_features.public_plan_comparison') }}">Compare plans</a></section>
+        <section class=panel><h2>Workspace usage</h2>{% for label,value in usage.items() %}<div class=row><strong>{{ label }}</strong><span class=status>{{ value }}</span></div>{% endfor %}<p class=brief>Usage figures reflect records currently stored in this workspace; they are not billing quotas.</p></section></div>
+        <section class=panel><h2>Active product access</h2>{% for item in active %}<div class=row><div><strong>{{ item.name }}</strong><small>{{ item.billing_cycle }}{% if item.ends_at %} · renew or expires {{ item.ends_at.strftime('%d %b %Y') }}{% endif %}</small></div><span class=status>Active</span></div>{% else %}<p class=muted>No active product subscriptions are recorded for this workspace.</p>{% endfor %}<a href="{{ url_for('vanman_features.subscriptions') }}">Manage product subscriptions</a></section>
+        <section class=panel><h2>Included workspace capabilities</h2><ul>{% for item in plan.shared %}<li>{{ item }}</li>{% endfor %}</ul><p class=brief>Product access is still controlled by confirmed Paystack product subscriptions. This page does not change billing or upgrade the workspace.</p></section>""", w=w, plan=plan, usage=usage, active=active)
+
+
     def has_entitlement(user, slug):
         ensure_workspace(user)
         w = workspace(user)
@@ -131,7 +184,7 @@ def register(app, h):
                 from public.v2_products where active=true and delivery_mode='workspace'
                 order by display_order
             """)).mappings()]
-        return page("Subscriptions", """<div class=heading><div><div class=eyebrow>WORKSPACE BILLING</div><h1>Subscriptions & access</h1><p class=muted>Paid SaaS access is enabled only after Paystack confirms a successful payment. Automatic Paystack subscription renewals are not yet connected; monthly and annual access currently requires a new confirmed payment at renewal.</p></div></div><section class=panel><h2>Your subscriptions</h2>{% for s in active %}<div class=row><div><strong>{{ s.name }}</strong><small>{{ s.billing_cycle }} · {% if s.ends_at %}ends {{ s.ends_at.strftime('%d %b %Y') }}{% else %}no expiry recorded{% endif %}</small></div><span class=status>{{ s.status }}</span></div>{% else %}<p class=muted>No active subscriptions yet.</p>{% endfor %}</section><section class=panel><h2>Available Vanman products</h2><p class=muted>Prices are confirmed by Vanman before payment. Request a product from the catalogue to receive a quote.</p>{% for p in products %}<div class=row><div><strong>{{ p.name }}</strong><small>{% if p.price_kes %}KSh {{ '{:,.2f}'.format(p.price_kes) }}{% else %}Contact for pricing{% endif %} · {{ p.billing_model }}</small></div><a href="{{ url_for('catalogue') }}">View catalogue</a></div>{% endfor %}</section>""", active=active, products=products)
+        return page("Subscriptions", """<div class=heading><div><div class=eyebrow>WORKSPACE BILLING</div><h1>Subscriptions & access</h1><p class=muted><a href="{{ url_for('vanman_features.plan_center') }}">View workspace plan and usage</a> · <a href="{{ url_for('vanman_features.public_plan_comparison') }}">Compare all plans</a></p><p class=muted>Paid SaaS access is enabled only after Paystack confirms a successful payment. Automatic Paystack subscription renewals are not yet connected; monthly and annual access currently requires a new confirmed payment at renewal.</p></div></div><section class=panel><h2>Your subscriptions</h2>{% for s in active %}<div class=row><div><strong>{{ s.name }}</strong><small>{{ s.billing_cycle }} · {% if s.ends_at %}ends {{ s.ends_at.strftime('%d %b %Y') }}{% else %}no expiry recorded{% endif %}</small></div><span class=status>{{ s.status }}</span></div>{% else %}<p class=muted>No active subscriptions yet.</p>{% endfor %}</section><section class=panel><h2>Available Vanman products</h2><p class=muted>Prices are confirmed by Vanman before payment. Request a product from the catalogue to receive a quote.</p>{% for p in products %}<div class=row><div><strong>{{ p.name }}</strong><small>{% if p.price_kes %}KSh {{ '{:,.2f}'.format(p.price_kes) }}{% else %}Contact for pricing{% endif %} · {{ p.billing_model }}</small></div><a href="{{ url_for('catalogue') }}">View catalogue</a></div>{% endfor %}</section>""", active=active, products=products)
 
     @bp.route("/app/team", methods=["GET", "POST"])
     @require_login
