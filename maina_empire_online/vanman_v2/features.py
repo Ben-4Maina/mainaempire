@@ -87,6 +87,103 @@ def register(app, h):
         with user_db(user) as conn:
             plan_key = conn.execute(text("select plan_key from public.v2_workspaces where id=cast(:w as uuid)"), {"w": w["id"]}).scalar_one()
             active = [dict(row) for row in conn.execute(text("""
+                select p.name,p.slug,s.status,s.billing_cycle,s.starts_at,s.ends_at
+                from public.v2_subscriptions s join public.v2_products p on p.id=s.product_id
+                where s.workspace_id=cast(:w as uuid) and s.status='active'
+                  and (s.starts_at is null or s.starts_at<=now())
+                  and (s.ends_at is null or s.ends_at>now())
+                order by p.display_order
+            """), {"w": w["id"]}).mappings()]
+            usage = {
+                "Contacts": conn.execute(text("select count(*) from public.v2_crm_contacts where workspace_id=cast(:w as uuid)"), {"w": w["id"]}).scalar_one(),
+                "Deals": conn.execute(text("select count(*) from public.v2_crm_deals where workspace_id=cast(:w as uuid)"), {"w": w["id"]}).scalar_one(),
+                "Support tickets": conn.execute(text("select count(*) from public.v2_desk_tickets where workspace_id=cast(:w as uuid)"), {"w": w["id"]}).scalar_one(),
+                "Product workspace records": conn.execute(text("select count(*) from public.v2_suite_records where workspace_id=cast(:w as uuid)"), {"w": w["id"]}).scalar_one(),
+                "Private files": conn.execute(text("select count(*) from public.v2_files where workspace_id=cast(:w as uuid)"), {"w": w["id"]}).scalar_one(),
+                "Team members": conn.execute(text("select count(*) from public.v2_workspace_members where workspace_id=cast(:w as uuid)"), {"w": w["id"]}).scalar_one(),
+            }
+            custom = [dict(x) for x in conn.execute(text("""
+                select product_key,feature_name,created_at
+                from public.v2_workspace_plan_features
+                where workspace_id=cast(:w as uuid) and revoked_at is null
+                order by product_key,created_at
+            """), {"w": w["id"]}).mappings()]
+        plan = get_plan(plan_key)
+        return page("My Plan & Features", """<div class=heading><div><div class=eyebrow>YOUR WORKSPACE SUBSCRIPTION</div><h1>My Plan &amp; Features</h1><p class=muted>{{ w.name }} · Your package, active product access and included capabilities.</p></div><span class=role>{{ plan.name }}</span></div>
+        <div class=split><section class=panel><div class=eyebrow>CURRENT WORKSPACE PLAN</div><h2>{{ plan.name }}</h2><div class=price>{% if plan.price_kes %}KSh {{ '{:,.0f}'.format(plan.price_kes) }} / month{% else %}Custom agreement{% endif %}</div><p class=muted>{{ plan.description }}</p><a class=button href="{{ url_for('vanman_features.public_plan_comparison') }}">Compare plans</a></section>
+        <section class=panel><h2>Workspace usage</h2>{% for label,value in usage.items() %}<div class=row><strong>{{ label }}</strong><span class=status>{{ value }}</span></div>{% endfor %}<p class=brief>These are live record counts, not enforced billing quotas.</p></section></div>
+        <section class=panel><h2>Active product subscriptions</h2>{% for item in active %}<div class=row><div><strong>{{ item.name }}</strong><small>{{ item.billing_cycle }} · {% if item.ends_at %}valid until {{ item.ends_at.strftime('%d %b %Y') }}{% else %}No expiry recorded{% endif %}</small></div><span class=status>Active</span></div>{% else %}<p class=muted>No active product subscriptions are recorded for this workspace.</p>{% endfor %}</section>
+        <section class=panel><h2>Features included in {{ plan.name }}</h2><p class=muted>Shared workspace capabilities</p><ul>{% for item in plan.shared %}<li>{{ item }}</li>{% endfor %}</ul></section>
+        {% for product_key,product in products.items() %}<section class=panel><h2>{{ product.name }}</h2><div class=split>{% for feature in product_features(product_key,plan.key) %}<div class=row><span>{{ feature }}</span><span class=status>Included</span></div>{% endfor %}</div></section>{% endfor %}
+        <section class=panel><h2>Additional features assigned to this workspace</h2>{% for item in custom %}<div class=row><div><strong>{{ item.feature_name }}</strong><small>{{ item.product_key|replace('_',' ')|title }} · Added {{ item.created_at.strftime('%d %b %Y') }}</small></div><span class=status>Owner added</span></div>{% else %}<p class=muted>No custom features have been assigned by the Vanman owner.</p>{% endfor %}</section>
+        <section class='panel warning'><p class=muted>Feature descriptions show package inclusions. Product access still depends on confirmed Paystack subscriptions. Changing this display does not charge, renew, or activate a product. Some capabilities require their separate product entitlement or connected provider.</p></section>
+        """, w=w, plan=plan, usage=usage, active=active, products=PRODUCTS, product_features=product_features, custom=custom)
+
+    @bp.route("/app/admin/plans", methods=["GET", "POST"])
+    @require_login
+    def owner_plan_management():
+        user = current_user()
+        expected = os.getenv("VANMAN_ADMIN_EMAIL", "").strip().casefold()
+        if not expected or not hmac.compare_digest(expected, user.get("email", "").casefold()):
+            abort(403)
+        if request.method == "POST":
+            workspace_id = request.form.get("workspace_id", "").strip()
+            product_key = request.form.get("product_key", "").strip()
+            feature_name = request.form.get("feature_name", "").strip()
+            if product_key not in PRODUCTS or len(feature_name) < 3 or len(feature_name) > 180:
+                flash("Choose a valid product and enter a feature name (3–180 characters).", "error")
+                return redirect(url_for("vanman_features.owner_plan_management"))
+            with engine().begin() as conn:
+                exists = conn.execute(text("select 1 from public.v2_workspaces where id=cast(:w as uuid)"), {"w": workspace_id}).first()
+                if not exists:
+                    abort(404)
+                conn.execute(text("""
+                    insert into public.v2_workspace_plan_features(workspace_id,product_key,feature_name,granted_by)
+                    values(cast(:w as uuid),:product,:feature,cast(:u as uuid))
+                    on conflict (workspace_id,product_key,feature_name) where revoked_at is null do nothing
+                """), {"w": workspace_id, "product": product_key, "feature": feature_name, "u": user["id"]})
+            flash("Custom feature assigned to the workspace.", "success")
+            return redirect(url_for("vanman_features.owner_plan_management"))
+        with engine().connect() as conn:
+            workspaces = [dict(x) for x in conn.execute(text("""
+                select w.id::text,w.name,w.plan_key,coalesce(u.email,'') owner_email
+                from public.v2_workspaces w left join auth.users u on u.id=w.owner_id
+                order by w.created_at desc limit 250
+            """)).mappings()]
+            grants = [dict(x) for x in conn.execute(text("""
+                select f.id::text,f.workspace_id::text,w.name workspace_name,
+                       f.product_key,f.feature_name,f.created_at
+                from public.v2_workspace_plan_features f
+                join public.v2_workspaces w on w.id=f.workspace_id
+                where f.revoked_at is null order by f.created_at desc limit 500
+            """)).mappings()]
+        return page("Owner · Plan management", """<div class=heading><div><div class=eyebrow>VANMAN OWNER CONTROLS</div><h1>Plan Management</h1><p class=muted>Assign workspace-specific features without changing customer payments or their purchased product entitlements.</p></div></div>
+        <section class=panel><h2>Add a feature to a customer workspace</h2><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Customer workspace<select name=workspace_id required>{% for w in workspaces %}<option value="{{ w.id }}">{{ w.name }} · {{ w.owner_email }} · {{ w.plan_key }}</option>{% endfor %}</select></label><label class=field>Product<select name=product_key required>{% for key,p in products.items() %}<option value="{{ key }}">{{ p.name }}</option>{% endfor %}</select></label><label class=field>Additional feature<input name=feature_name minlength=3 maxlength=180 required placeholder="e.g. Dedicated onboarding session"></label><button class=button>Assign feature</button></form></section>
+        <section class=panel><h2>Current custom feature assignments</h2>{% for item in grants %}<div class=row><div><strong>{{ item.feature_name }}</strong><small>{{ item.workspace_name }} · {{ products[item.product_key].name }} · {{ item.created_at.strftime('%d %b %Y') }}</small></div><form method=post action="{{ url_for('vanman_features.revoke_plan_feature',feature_id=item.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button class='button small secondary'>Remove</button></form></div>{% else %}<p class=muted>No custom features assigned yet.</p>{% endfor %}</section>""", workspaces=workspaces, grants=grants, products=PRODUCTS)
+
+    @bp.post("/app/admin/plans/features/<feature_id>/revoke")
+    @require_login
+    def revoke_plan_feature(feature_id):
+        user = current_user()
+        expected = os.getenv("VANMAN_ADMIN_EMAIL", "").strip().casefold()
+        if not expected or not hmac.compare_digest(expected, user.get("email", "").casefold()):
+            abort(403)
+        with engine().begin() as conn:
+            result = conn.execute(text("""
+                update public.v2_workspace_plan_features set revoked_at=now()
+                where id=cast(:id as uuid) and revoked_at is null
+            """), {"id": feature_id})
+        if result.rowcount != 1:
+            abort(404)
+        flash("Custom feature removed from the workspace.", "success")
+        return redirect(url_for("vanman_features.owner_plan_management"))
+
+
+        user = current_user()
+        w = workspace(user)
+        with user_db(user) as conn:
+            plan_key = conn.execute(text("select plan_key from public.v2_workspaces where id=cast(:w as uuid)"), {"w": w["id"]}).scalar_one()
+            active = [dict(row) for row in conn.execute(text("""
                 select p.name,p.slug,s.status,s.billing_cycle,s.ends_at
                 from public.v2_subscriptions s join public.v2_products p on p.id=s.product_id
                 where s.workspace_id=cast(:w as uuid) and s.status='active'
