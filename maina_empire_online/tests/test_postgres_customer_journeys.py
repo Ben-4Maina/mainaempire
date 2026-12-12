@@ -152,6 +152,7 @@ class PostgreSQLCustomerJourneyTests(unittest.TestCase):
                     self.assertEqual(created.status_code, 302)
                     page = client.get(f"/app/suite/{product}")
                     self.assertEqual(page.status_code, 200)
+                    self.assertIn(payload["title"].encode(), page.data)
 
                 with self.db.connect() as conn:
                     record = conn.execute(text("""
@@ -204,8 +205,12 @@ class PostgreSQLCustomerJourneyTests(unittest.TestCase):
                     """), {"workspace": WORKSPACE_A,
                            "name": "PostgreSQL Test Contact"}).mappings().one()
                 contact_id = contact["id"]
-                self.assertEqual(client.get("/app/crm").status_code, 200)
-                self.assertEqual(client.get(f"/app/crm/contacts/{contact_id}").status_code, 200)
+                crm_page = client.get("/app/crm")
+                self.assertEqual(crm_page.status_code, 200)
+                self.assertIn(b"PostgreSQL Test Contact", crm_page.data)
+                detail_page = client.get(f"/app/crm/contacts/{contact_id}")
+                self.assertEqual(detail_page.status_code, 200)
+                self.assertIn(b"PostgreSQL Test Contact", detail_page.data)
                 updated = client.post(f"/app/crm/contacts/{contact_id}", data={
                     "name": "Updated PostgreSQL Contact", "company": "Updated Ltd",
                     "email": "updated@example.test", "phone": "0711111111",
