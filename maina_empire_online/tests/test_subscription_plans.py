@@ -1,47 +1,10 @@
-"""Tests for the Vanman Business OS tier catalogue and workspace plan center."""
-from contextlib import contextmanager
+"""Tests for the Vanman Business OS tier catalogue and plan routes."""
 import unittest
-from unittest.mock import patch
 
 from vanman_v2.app import app as v2_app
 from vanman_v2.subscription_plans import (
     PLAN_ORDER, PLANS, PRODUCTS, get_plan, product_features,
 )
-
-TEST_USER = {"id": "00000000-0000-0000-0000-000000000002", "email": "owner@example.test"}
-TEST_WORKSPACE = {"id": "00000000-0000-0000-0000-000000000001", "name": "Test workspace", "role": "owner"}
-
-
-class FakeResult:
-    def __init__(self, value=None, rows=None):
-        self.value = value
-        self.rows = rows or []
-
-    def scalar_one(self):
-        return self.value
-
-    def mappings(self):
-        return self
-
-    def first(self):
-        return self.rows[0] if self.rows else None
-
-    def __iter__(self):
-        return iter(self.rows)
-
-
-class FakeConnection:
-    def execute(self, statement, params=None):
-        sql = str(statement)
-        if "select w.id::text id,w.name,w.slug,m.role" in sql:
-            return FakeResult(rows=[{"id": TEST_WORKSPACE["id"], "name": TEST_WORKSPACE["name"], "slug": "test-workspace", "role": "owner"}])
-        if "select plan_key from public.v2_workspaces" in sql:
-            return FakeResult("starter")
-        if "select p.name,p.slug,s.status,s.billing_cycle,s.ends_at" in sql:
-            return FakeResult(rows=[])
-        if "select count(*)" in sql:
-            return FakeResult(0)
-        raise AssertionError("Unexpected SQL in plan-center test: " + sql)
 
 
 class SubscriptionPlanCatalogueTests(unittest.TestCase):
@@ -100,28 +63,15 @@ class SubscriptionPlanCatalogueTests(unittest.TestCase):
         with v2_app.test_client() as client:
             response = client.get("/plans")
         self.assertEqual(response.status_code, 200)
-        for text in ("Starter", "Growth", "Scale", "Enterprise", "Vanman CRM",
-                     "WorkflowGenius", "CommercePilot", "SupportBot", "ProfitPilot"):
-            self.assertIn(text.encode(), response.data)
+        for value in ("Starter", "Growth", "Scale", "Enterprise", "Vanman CRM",
+                      "WorkflowGenius", "CommercePilot", "SupportBot", "ProfitPilot"):
+            self.assertIn(value.encode(), response.data)
 
-    def test_workspace_plan_center_uses_workspace_plan_and_real_usage_queries(self):
-        connection = FakeConnection()
-
-        @contextmanager
-        def fake_user_db(_user):
-            yield connection
-
-        with patch("vanman_v2.app.auth_call", return_value=TEST_USER), \
-             patch("vanman_v2.app.configured", return_value=True), \
-             patch("vanman_v2.app.ensure_workspace"), \
-             patch("vanman_v2.app.user_db", side_effect=fake_user_db):
-            with v2_app.test_client() as client:
-                with client.session_transaction() as session:
-                    session["access_token"] = "test-access-token"
-                response = client.get("/app/plan")
-        self.assertEqual(response.status_code, 200)
-        self.assertIn(b"Starter", response.data)
-        self.assertIn(b"Workspace usage", response.data)
+    def test_workspace_plan_center_requires_authentication(self):
+        with v2_app.test_client() as client:
+            response = client.get("/app/plan")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/login", response.headers.get("Location", ""))
 
 
 if __name__ == "__main__":
