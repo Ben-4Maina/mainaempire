@@ -18,12 +18,14 @@ from markupsafe import escape
 from werkzeug.utils import secure_filename
 from sqlalchemy import text
 
+from vanman_v2.entitlements import product_key_for_suite_path, workspace_billing_grants_access
+
 bp = Blueprint("vanman_features", __name__)
 
 def product_gate_for_path(path):
+    """Map authenticated product workspace routes to their purchase entitlement."""
     gates = {
         "/app/crm": "crm",
-        "/app/crm/deals": "crm",
         "/app/desk": "desk-cloud",
         "/app/analytics": "analytics",
         "/app/developer": "connect-developer",
@@ -36,7 +38,7 @@ def product_gate_for_path(path):
         return gates[path]
     if path.startswith("/app/crm/"):
         return "crm"
-    return None
+    return product_key_for_suite_path(path)
 
 BUCKET = "vanman-workspace-files"
 MAX_FILE_BYTES = 10 * 1024 * 1024
@@ -77,7 +79,7 @@ def register(app, h):
         <a class="button {% if key!='growth' %}secondary{% endif %} full" href="{{ url_for('signup') }}">Get started</a></article>{% endfor %}</div>
         <section class=panel><div class=eyebrow>PRODUCT CAPABILITY MATRIX</div><h2>What grows at each level</h2><p class=muted>Capabilities are cumulative: each higher tier includes the previous tier's product capabilities.</p>
         {% for product_key,product in products.items() %}<div class=plan-product><h3>{{ product.name }}</h3><div class=split>{% for key in plan_order %}<div><strong>{{ plans[key].name }}</strong><ul>{% for feature in product_features(product_key,key) %}<li>{{ feature }}</li>{% endfor %}</ul></div>{% endfor %}</div></div>{% endfor %}</section>
-        <section class='panel warning'><h2>Subscription and access clarity</h2><p class=muted>These are the Vanman package definitions and proposed monthly prices. Existing Paystack product purchases and product-level entitlements remain the live source of access. The new tier checkout, plan-to-product provisioning and automatic recurring renewals are not yet connected; do not treat this page as proof that changing tiers has charged or upgraded an account. Analytics, API and integrations also require their corresponding product entitlement and connected provider.</p></section>
+        <section class='panel warning'><h2>Subscription and access clarity</h2><p class=muted>Workspace tiers grant access to the five approved product workspaces only after Paystack's signed webhook confirms payment. Individual product subscriptions remain valid access grants. Analytics, API and external integrations remain subject to their own entitlement and provider requirements.</p></section>
         """, plans=PLANS, plan_order=PLAN_ORDER, products=PRODUCTS, product_features=product_features)
 
     @bp.get("/app/plan")
@@ -129,7 +131,7 @@ def register(app, h):
         <section class=panel><h2>Features included in {{ plan.name }}</h2><p class=muted>Shared workspace capabilities</p><ul>{% for item in plan.shared %}<li>{{ item }}</li>{% endfor %}</ul></section>
         {% for product_key,product in products.items() %}<section class=panel><h2>{{ product.name }}</h2><div class=split>{% for feature in product_features(product_key,plan.key) %}<div class=row><span>{{ feature }}</span><span class=status>Included</span></div>{% endfor %}</div></section>{% endfor %}
         <section class=panel><h2>Additional features assigned to this workspace</h2>{% for item in custom %}<div class=row><div><strong>{{ item.feature_name }}</strong><small>{{ item.product_key|replace('_',' ')|title }} · Added {{ item.created_at.strftime('%d %b %Y') }}</small></div><span class=status>Owner added</span></div>{% else %}<p class=muted>No custom features have been assigned by the Vanman owner.</p>{% endfor %}</section>
-        <section class='panel warning'><p class=muted>Feature descriptions show package inclusions. Product access still depends on confirmed Paystack subscriptions. Changing this display does not charge, renew, or activate a product. Some capabilities require their separate product entitlement or connected provider.</p></section>
+        <section class='panel warning'><p class=muted>Workspace-tier product access is enabled only after Paystack's signed confirmation activates the workspace billing record. Individual product subscriptions also continue to grant access. Some advanced capabilities still require their own connected provider.</p></section>
         """, w=w, plan=plan, usage=usage, active=active, products=PRODUCTS, product_features=product_features, custom=custom, plans=PLANS, billing=billing)
 
     @bp.post("/app/plan/checkout")
@@ -246,10 +248,11 @@ def register(app, h):
 
 
     def has_entitlement(user, slug):
+        """Accept either an active individual product purchase or paid workspace tier."""
         ensure_workspace(user)
         w = workspace(user)
         with user_db(user) as conn:
-            return bool(conn.execute(text("""
+            individual = conn.execute(text("""
                 select 1 from public.v2_subscriptions s
                 join public.v2_products p on p.id=s.product_id
                 where s.workspace_id=cast(:w as uuid) and p.slug=:slug
@@ -257,7 +260,18 @@ def register(app, h):
                   and (s.starts_at is null or s.starts_at<=now())
                   and (s.ends_at is null or s.ends_at>now())
                 limit 1
-            """), {"w": w["id"], "slug": slug}).first())
+            """), {"w": w["id"], "slug": slug}).first()
+            billing = conn.execute(text("""
+                select status,
+                       (current_period_end is not null and current_period_end>now()) as period_valid,
+                       (grace_ends_at is not null and grace_ends_at>now()) as grace_valid
+                from public.v2_workspace_billing_subscriptions
+                where workspace_id=cast(:w as uuid)
+            """), {"w": w["id"]}).mappings().first()
+            tier_access = bool(billing and workspace_billing_grants_access(
+                billing["status"], billing["period_valid"], billing["grace_valid"]
+            ))
+            return bool(individual or tier_access)
 
     @bp.before_app_request
     def enforce_product_entitlements():
