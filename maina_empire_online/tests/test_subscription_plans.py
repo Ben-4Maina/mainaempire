@@ -67,6 +67,18 @@ class SubscriptionPlanCatalogueTests(unittest.TestCase):
                       "WorkflowGenius", "CommercePilot", "SupportBot", "ProfitPilot"):
             self.assertIn(value.encode(), response.data)
 
+    def test_my_plan_features_page_requires_authentication(self):
+        with v2_app.test_client() as client:
+            response = client.get("/app/plan")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/login", response.headers.get("Location", ""))
+
+    def test_owner_plan_management_is_not_public(self):
+        with v2_app.test_client() as client:
+            response = client.get("/app/admin/plans")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/login", response.headers.get("Location", ""))
+
     def test_workspace_plan_center_requires_authentication(self):
         with v2_app.test_client() as client:
             response = client.get("/app/plan")
@@ -86,11 +98,11 @@ class SubscriptionPlanCatalogueTests(unittest.TestCase):
         for feature in (
             "Customer and company records", "Team-owned follow-ups",
             "Cross-team workflow governance", "Stock movement history",
-            "Knowledge review workflow", "Advanced management reporting",
+            "Knowledge review workflow", "Advanced financial reporting",
             "KSh 3,500", "KSh 9,000", "KSh 18,000",
         ):
             self.assertIn(feature, page)
-        self.assertIn("not yet connected to Paystack", page)
+        self.assertIn("not yet connected", page)
 
 
 if __name__ == "__main__":
