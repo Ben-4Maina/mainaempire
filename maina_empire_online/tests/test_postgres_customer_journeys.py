@@ -189,6 +189,7 @@ class PostgreSQLCustomerJourneyTests(unittest.TestCase):
 
     def test_crm_create_retrieve_update_and_commit_persistently(self):
         with patch("vanman_v2.app.current_user", return_value=self.identity["user"]), \
+             patch("vanman_v2.app.configured", return_value=True), \
              patch("vanman_v2.app.workspace", return_value=self.identity["workspace"]), \
              patch("vanman_v2.app.user_db", side_effect=self.real_user_db):
             with v2_app.test_client() as client:
