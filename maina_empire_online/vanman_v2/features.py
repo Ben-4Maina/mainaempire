@@ -102,6 +102,7 @@ def register(app, h):
                 "Private files": conn.execute(text("select count(*) from public.v2_files where workspace_id=cast(:w as uuid)"), {"w": w["id"]}).scalar_one(),
                 "Team members": conn.execute(text("select count(*) from public.v2_workspace_members where workspace_id=cast(:w as uuid)"), {"w": w["id"]}).scalar_one(),
             }
+        with engine().connect() as conn:
             custom = [dict(x) for x in conn.execute(text("""
                 select product_key,feature_name,created_at
                 from public.v2_workspace_plan_features
