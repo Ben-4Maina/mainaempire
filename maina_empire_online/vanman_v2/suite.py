@@ -20,8 +20,8 @@ INVENTORY_SKU_RE = re.compile(r"^[A-Z0-9][A-Z0-9._/-]{0,39}$")
 
 
 def workspace_can_write(workspace_context):
-    """Only owners, admins and members may change product workspace records."""
-    return bool(workspace_context and workspace_context.get("role") in ("owner", "admin", "member"))
+    """Owners, admins, managers and members may change product workspace records."""
+    return bool(workspace_context and workspace_context.get("role") in ("owner", "admin", "manager", "member"))
 
 
 def validate_inventory_fields(product_key, record_type, sku_value, quantity_value, direction_value):
