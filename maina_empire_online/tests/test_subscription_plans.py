@@ -98,7 +98,7 @@ class SubscriptionPlanCatalogueTests(unittest.TestCase):
         for feature in (
             "Customer and company records", "Team-owned follow-ups",
             "Cross-team workflow governance", "Stock movement history",
-            "Knowledge review workflow", "Advanced management reporting",
+            "Knowledge review workflow", "Advanced financial reporting",
             "KSh 3,500", "KSh 9,000", "KSh 18,000",
         ):
             self.assertIn(feature, page)
