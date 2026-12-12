@@ -263,7 +263,7 @@ def register(app, h):
             """), {"w": w["id"], "slug": slug}).first()
             billing = conn.execute(text("""
                 select status,
-                       (current_period_end is null or current_period_end>now()) as period_valid,
+                       (current_period_end is not null and current_period_end>now()) as period_valid,
                        (grace_ends_at is not null and grace_ends_at>now()) as grace_valid
                 from public.v2_workspace_billing_subscriptions
                 where workspace_id=cast(:w as uuid)
