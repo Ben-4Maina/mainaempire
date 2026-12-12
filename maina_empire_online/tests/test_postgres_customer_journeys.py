@@ -12,7 +12,7 @@ from urllib.parse import urlparse
 import unittest
 from unittest.mock import patch
 
-from flask import Flask, Response
+from flask import Flask, Response, render_template_string
 from sqlalchemy import create_engine, text
 
 from vanman_v2.app import app as v2_app
@@ -116,7 +116,7 @@ class PostgreSQLCustomerJourneyTests(unittest.TestCase):
             "engine": lambda: self.db,
             "workspace": lambda _user: self.identity["workspace"],
             "user_db": self.real_user_db,
-            "page": lambda _title, body, **_ctx: Response(body, mimetype="text/html"),
+            "page": lambda _title, body, **_ctx: Response(\n                render_template_string(body, csrf_token=lambda: "", **_ctx),\n                mimetype="text/html",\n            ),
         })
         v2_app.config.update(TESTING=True, WTF_CSRF_ENABLED=False,
                              SESSION_COOKIE_SECURE=False)
