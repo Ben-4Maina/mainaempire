@@ -30,6 +30,8 @@ class FakeResult:
 class FakeConnection:
     def execute(self, statement, params=None):
         sql = str(statement)
+        if "select w.id::text id,w.name,w.slug,m.role" in sql:
+            return FakeResult(rows=[{"id": TEST_WORKSPACE["id"], "name": TEST_WORKSPACE["name"], "slug": "test-workspace", "role": "owner"}])
         if "select plan_key from public.v2_workspaces" in sql:
             return FakeResult("starter")
         if "select p.name,p.slug,s.status,s.billing_cycle,s.ends_at" in sql:
@@ -106,12 +108,13 @@ class SubscriptionPlanCatalogueTests(unittest.TestCase):
         def fake_user_db(_user):
             yield connection
 
-        with patch("vanman_v2.app.current_user", return_value=TEST_USER), \
+        with patch("vanman_v2.app.auth_call", return_value=TEST_USER), \
              patch("vanman_v2.app.configured", return_value=True), \
              patch("vanman_v2.app.ensure_workspace"), \
-             patch("vanman_v2.app.workspace", return_value=TEST_WORKSPACE), \
              patch("vanman_v2.app.user_db", side_effect=fake_user_db):
             with v2_app.test_client() as client:
+                with client.session_transaction() as session:
+                    session["access_token"] = "test-access-token"
                 response = client.get("/app/plan")
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"Starter", response.data)
