@@ -9,7 +9,7 @@ on:
       - "maina_empire_online/requirements.txt"
       - ".github/workflows/vanman-v2-tests.yml"
   push:
-    branches: [main]
+    branches: [main, 'tests/**']
     paths:
       - "maina_empire_online/vanman_v2/**"
       - "maina_empire_online/tests/test_*.py"
