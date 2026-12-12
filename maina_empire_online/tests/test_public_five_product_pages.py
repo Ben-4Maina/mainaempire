@@ -28,7 +28,7 @@ class PublicFiveProductPageTests(unittest.TestCase):
         body = response.get_data(as_text=True)
         for name in EXPECTED:
             self.assertIn(name, body)
-        self.assertEqual(body.count('class="product-card"'), 5)
+        self.assertEqual(body.count('class=pricing-product'), 5)
         for retired in ("Vanguard Logistics", "Subsidiary Portfolio", "Maina-AI"):
             self.assertNotIn(retired, body)
 
