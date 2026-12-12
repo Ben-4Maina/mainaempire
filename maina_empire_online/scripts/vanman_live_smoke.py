@@ -79,7 +79,7 @@ def main(argv=None):
             for _slug, name in PRODUCTS:
                 if name.encode() not in body:
                     failures.append(path + " missing " + name)
-            if body.count(b'class="product-card"') != 5:
+            if body.count(b'class=pricing-product') != 5:
                 failures.append(path + " did not render exactly five product cards")
     for slug, name in PRODUCTS:
         path = "/products/" + slug
