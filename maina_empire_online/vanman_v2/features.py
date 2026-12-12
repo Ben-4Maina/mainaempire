@@ -18,6 +18,8 @@ from markupsafe import escape
 from werkzeug.utils import secure_filename
 from sqlalchemy import text
 
+from vanman_v2.entitlements import product_key_for_suite_path, workspace_billing_grants_access
+
 bp = Blueprint("vanman_features", __name__)
 
 def product_gate_for_path(path):
@@ -36,18 +38,7 @@ def product_gate_for_path(path):
         return gates[path]
     if path.startswith("/app/crm/"):
         return "crm"
-    suite_products = {
-        "workflowgenius": "workflowgenius-ai",
-        "commercepilot": "commercepilot-ai",
-        "supportbot": "supportbot-ai",
-        "profitpilot": "profitpilot-ai",
-    }
-    parts = path.strip("/").split("/")
-    if len(parts) >= 3 and parts[:2] == ["app", "suite"]:
-        product_key = parts[2]
-        if product_key in suite_products:
-            return suite_products[product_key]
-    return None
+    return product_key_for_suite_path(path)
 
 BUCKET = "vanman-workspace-files"
 MAX_FILE_BYTES = 10 * 1024 * 1024
@@ -261,26 +252,26 @@ def register(app, h):
         ensure_workspace(user)
         w = workspace(user)
         with user_db(user) as conn:
-            return bool(conn.execute(text("""
-                select
-                  exists (
-                    select 1 from public.v2_subscriptions s
-                    join public.v2_products p on p.id=s.product_id
-                    where s.workspace_id=cast(:w as uuid) and p.slug=:slug
-                      and s.status='active'
-                      and (s.starts_at is null or s.starts_at<=now())
-                      and (s.ends_at is null or s.ends_at>now())
-                  )
-                  or exists (
-                    select 1 from public.v2_workspace_billing_subscriptions b
-                    where b.workspace_id=cast(:w as uuid)
-                      and (
-                        (b.status='active' and (b.current_period_end is null or b.current_period_end>now()))
-                        or (b.status='past_due' and b.grace_ends_at is not null and b.grace_ends_at>now())
-                        or (b.status='non_renewing' and b.current_period_end is not null and b.current_period_end>now())
-                      )
-                  )
-            """), {"w": w["id"], "slug": slug}).scalar_one())
+            individual = conn.execute(text("""
+                select 1 from public.v2_subscriptions s
+                join public.v2_products p on p.id=s.product_id
+                where s.workspace_id=cast(:w as uuid) and p.slug=:slug
+                  and s.status='active'
+                  and (s.starts_at is null or s.starts_at<=now())
+                  and (s.ends_at is null or s.ends_at>now())
+                limit 1
+            """), {"w": w["id"], "slug": slug}).first()
+            billing = conn.execute(text("""
+                select status,
+                       (current_period_end is null or current_period_end>now()) as period_valid,
+                       (grace_ends_at is not null and grace_ends_at>now()) as grace_valid
+                from public.v2_workspace_billing_subscriptions
+                where workspace_id=cast(:w as uuid)
+            """), {"w": w["id"]}).mappings().first()
+            tier_access = bool(billing and workspace_billing_grants_access(
+                billing["status"], billing["period_valid"], billing["grace_valid"]
+            ))
+            return bool(individual or tier_access)
 
     @bp.before_app_request
     def enforce_product_entitlements():
