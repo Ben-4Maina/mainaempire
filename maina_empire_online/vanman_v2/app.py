@@ -85,6 +85,7 @@ a{color:#91b2ff}
 <a class="nav-link" href="{{ url_for('vanman_suite.product',slug='profitpilot') }}">ProfitPilot</a>
 <a class="nav-link" href="{{ url_for('vanman_ai.assistant') }}">AI Agents</a>
 <a class="nav-link" href="{{ url_for('analytics') }}">Analytics</a>
+<a class="nav-link" href="{{ url_for('vanman_features.business_insights') }}">Business insights</a>
 <a class="nav-link" href="{{ url_for('my_orders') }}">Orders</a>
 <a class="nav-link" href="{{ url_for('vanman_features.plan_center') }}">Plans</a>
 <a class="nav-link" href="{{ url_for('vanman_features.team') }}">Team</a>
