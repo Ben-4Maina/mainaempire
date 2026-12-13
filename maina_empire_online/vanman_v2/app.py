@@ -60,6 +60,22 @@ BASE="""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewpo
 <link rel=icon type=image/svg+xml href="{{ url_for('static', filename='favicon.svg') }}">
 <title>{{ title }} · Vanman</title><style>
 :root{font-family:Inter,ui-sans-serif,system-ui;color:#172033;background:#f5f7fb}*{box-sizing:border-box}body{margin:0}.top{background:#101c34;color:white;padding:15px max(22px,calc((100% - 1160px)/2));display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}.brand{font-weight:850;letter-spacing:.12em;color:white;text-decoration:none}.brand span{display:inline-grid;place-items:center;background:#6b8cff;color:#fff;width:34px;height:34px;border-radius:10px;margin-right:9px}.brand small{display:block;font-size:9px;letter-spacing:.16em;color:#9daecb;margin-left:44px;margin-top:-7px}.nav{display:flex;gap:17px;align-items:center;flex-wrap:wrap}.nav a,.nav button{color:#dbe4f7;text-decoration:none;font-size:13px;background:none;border:0;cursor:pointer}.nav-menu{position:relative;color:#dbe4f7;font-size:13px}.nav-menu summary{cursor:pointer;list-style:none}.nav-menu summary::-webkit-details-marker{display:none}.nav-dropdown{position:absolute;right:0;top:28px;z-index:20;min-width:205px;max-height:70vh;overflow:auto;padding:9px;background:#fff;border:1px solid #e5eaf3;border-radius:12px;box-shadow:0 12px 30px #07152a30}.nav-dropdown a{display:block;color:#20304b;padding:9px 11px;border-radius:7px}.nav-dropdown a:hover{background:#edf2ff}.wrap{max-width:1160px;margin:36px auto;padding:0 22px;min-height:72vh}.hero{padding:65px 0 55px}.eyebrow{font-size:11px;font-weight:800;letter-spacing:.16em;color:#5474d8;text-transform:uppercase}.hero h1{font-size:clamp(42px,7vw,72px);line-height:1.04;letter-spacing:-.055em;margin:17px 0}.hero h1 span{color:#5979df}.hero p{font-size:18px;color:#65718a;max-width:650px;line-height:1.7}.button{display:inline-block;background:#315be8;color:white;border:0;border-radius:10px;padding:12px 18px;font-weight:700;text-decoration:none;cursor:pointer}.secondary{background:white;color:#28416d;border:1px solid #dce3f0}.button.full{width:100%;text-align:center}.button.small{padding:8px 12px;font-size:12px}.cards,.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:22px 0 34px}.card,.panel,.metric,.auth{background:white;border:1px solid #e5eaf3;border-radius:16px;padding:22px;box-shadow:0 5px 20px #15284a08}.card h3,.panel h2{margin:10px 0}.card p,.muted{color:#68758d;line-height:1.6}.card a{color:#315be8;text-decoration:none;font-weight:700}.metric span,.metric small{display:block;color:#738098;font-size:13px}.metric strong{display:block;font-size:29px;margin:8px 0}.heading{display:flex;justify-content:space-between;align-items:end;gap:18px;flex-wrap:wrap;margin-bottom:24px}.heading h1{font-size:36px;letter-spacing:-.04em;margin:8px 0}.role,.status{font-size:11px;background:#edf2ff;color:#3659bc;padding:6px 9px;border-radius:20px}.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}.auth{max-width:460px;margin:45px auto;padding:32px}.auth h1{font-size:32px;margin:8px 0}.auth p{color:#68758d}.field{display:block;margin:15px 0;font-size:13px;font-weight:700}.field input,.field textarea,.field select{display:block;width:100%;padding:12px;margin-top:7px;border:1px solid #dbe2ee;border-radius:9px;font:inherit;background:#fff}.notice{padding:12px 15px;border-radius:10px;margin:10px 0;background:#eaf1ff;color:#23458e}.notice.error{background:#fff0ef;color:#9e2d26}.notice.success{background:#eaf8f0;color:#17623b}.table{width:100%;border-collapse:collapse}.table th,.table td{text-align:left;padding:12px;border-bottom:1px solid #edf0f5;font-size:13px}.table th{color:#77839a}.row{display:flex;justify-content:space-between;gap:14px;align-items:center;padding:13px 0;border-bottom:1px solid #edf0f5}.row small{display:block;color:#77839a;margin-top:5px}.inline{display:inline}.price{font-size:21px;font-weight:800;margin:12px 0}.footer{text-align:center;color:#8a94a8;font-size:12px;padding:25px}.brief{font-size:12px;color:#718099}.keybox{overflow-wrap:anywhere;background:#101c34;color:#fff;padding:15px;border-radius:9px}.warning{border-color:#f3d49b;background:#fffaf0}
+/* Vanman dark workspace and public home theme */
+:root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui;color:#e8edf7;background:#070b14}
+html,body{background:#070b14!important;color:#e8edf7!important}
+.wrap{color:#e8edf7}
+.card,.panel,.metric,.auth,.pricing-card,.dash-kpi,.dash-panel,.dash-product-card,.suite-kpi{background:#101827!important;color:#e8edf7!important;border-color:#263449!important;box-shadow:0 10px 30px #0005}
+.card p,.panel p,.muted,.metric span,.metric small,.pricing-card ul,.pricing-hero p,.pricing-product>p,.pricing-card .price small,.dash-kpi span,.dash-kpi small,.dash-sub,.suite-kpi span,.suite-kpi small{color:#a8b5c9!important}
+h1,h2,h3,h4,strong,.metric strong,.dash-kpi strong,.suite-kpi strong{color:#f3f6fc}
+.field input,.field textarea,.field select,input,textarea,select{background:#0b1220!important;color:#e8edf7!important;border-color:#33445d!important}
+.table th,.table td,.row{border-color:#263449!important}
+.nav-dropdown{background:#101827!important;border-color:#263449!important}.nav-dropdown a{color:#e8edf7!important}
+.pricing-card.popular{border-color:#6588ff!important}
+.pricing-notice,.notice{background:#18263b!important;color:#dbe7ff!important;border-color:#344967!important}
+.notice.error{background:#3a1c24!important;color:#ffd8dc!important}
+.notice.success{background:#123326!important;color:#c8f7df!important}
+.bundle-panel,.dash-hero{background:linear-gradient(120deg,#101a2c,#1c3158)!important}
+a{color:#91b2ff}
 </style></head><body><header class=top><a class=brand href="{{ url_for('home') }}"><span>V</span>VANMAN<small>BUSINESS OPERATING SYSTEM</small></a><nav class=nav>{% if user %}<a href="{{ url_for('dashboard') }}">Workspace</a><a href="{{ url_for('vanman_features.plan_center') }}">My Plan &amp; Features</a><a href="{{ url_for('catalogue') }}">Services &amp; Order</a><a href="{{ url_for('my_orders') }}">My orders</a><details class=nav-menu><summary>More tools</summary><div class=nav-dropdown><a href="{{ url_for('vanman_ai.assistant') }}">AI Assistant</a><a href="{{ url_for('crm') }}">CRM</a><a href="{{ url_for('vanman_suite.hub') }}">Product workspaces</a><a href="{{ url_for('desk') }}">Desk &amp; Support</a><a href="{{ url_for('analytics') }}">Analytics</a><a href="{{ url_for('developer') }}">Developer</a><a href="{{ url_for('vanman_features.subscriptions') }}">Billing</a><a href="{{ url_for('vanman_features.team') }}">Team &amp; access</a><a href="{{ url_for('vanman_features.files') }}">Files</a>{% if admin %}<a href="{{ url_for('vanman_features.owner_plan_management') }}">Plan Management</a><a href="{{ url_for('admin') }}">Admin console</a><a href="{{ url_for('vanman_features.launch_readiness') }}">Launch readiness</a><a href="{{ url_for('vanman_integrations.index') }}">Integrations</a>{% endif %}</div></details><form class=inline method=post action="{{ url_for('logout') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button>Sign out</button></form>{% else %}<a href="{{ url_for('public_products') }}">Products</a><a href="{{ url_for('vanman_features.public_plan_comparison') }}">Plans</a><a href="{{ url_for('login') }}">Sign in</a><a href="{{ url_for('admin_login') }}">Administrator</a><a class=button href="{{ url_for('signup') }}">Create account</a>{% endif %}</nav></header><main class=wrap>{% for category,msg in messages %}<div class="notice {{ category }}">{{ msg }}</div>{% endfor %}{{ body }}</main><footer class=footer>© {{ year }} Vanman Technologies · Secure business tools</footer></body></html>"""
 
 def page(title,body,**ctx):
@@ -499,6 +515,34 @@ def admin_login():
 @app.post("/logout")
 def logout():session.clear();return redirect(url_for("home"))
 
+@app.before_request
+def require_verified_workspace_payment():
+ # Keep public pages, billing, and owner controls available before payment.
+ if not request.path.startswith("/app") or request.path.startswith("/app/plan"):
+  return None
+ user=current_user()
+ if not user or not configured():
+  return None
+ expected=os.getenv("VANMAN_ADMIN_EMAIL","").strip().casefold()
+ if expected and hmac.compare_digest(expected,user.get("email","").casefold()):
+  return None
+ try:
+  w=workspace(user)
+  with user_db(user) as c:
+   paid=c.execute(text("""select 1 from public.v2_workspace_billing_subscriptions
+    where workspace_id=cast(:w as uuid)
+      and ((status in ('active','non_renewing') and current_period_end>now())
+        or (status='past_due' and grace_ends_at>now()))
+    limit 1"""),{"w":w["id"]}).first()
+  if paid:
+   return None
+  flash("Your workspace is waiting for confirmed payment. Choose a plan or complete renewal to unlock the five products.","error")
+  return redirect(url_for("vanman_features.plan_center"))
+ except Exception:
+  app.logger.exception("Verified-payment access gate could not verify workspace billing")
+  return ("We could not verify your payment status. Product access remains locked until billing can be checked. Please try again shortly.",503)
+
+
 @app.get("/app")
 @require_login
 def dashboard():
@@ -555,7 +599,7 @@ def dashboard():
  .dash-link{color:#315be8;font-size:12px;font-weight:750;text-decoration:none}
  @media(max-width:760px){.dash-panels{grid-template-columns:1fr}.dash-hero h1{font-size:25px}}
  </style>
- <section class=dash-hero><div><div class=eyebrow style='color:#a9c5ff'>VANMAN BUSINESS OS · WORKSPACE OVERVIEW</div><h1>Good to see you, {{ u.email.split('@')[0] }}.</h1><p>{{ w.name }} · {{ w.role|title }} access · Your business activity at a glance.</p></div><a class='button' href="{{ url_for('vanman_features.plan_center') }}">Plan &amp; usage</a></section>
+ <section class=dash-hero><div><div class=eyebrow style='color:#a9c5ff'>VANMAN BUSINESS OS · WORKSPACE OVERVIEW</div><h1>Good to see you, {{ u.email.split('@')[0] }}.</h1><p>{{ w.name }} · {{ w.role|title }} access · Your business activity at a glance.</p></div><a class='button' href="{{ url_for('vanman_features.plan_center') }}">Plan &amp; usage</a><a class='button secondary' href="{{ url_for('revenue_forecast') }}">Forecast</a></section>
  <div class=dash-grid>
  <article class=dash-kpi><span>Verified revenue</span><strong>KSh {{ '{:,.2f}'.format(stats.revenue_kes) }}</strong><small>Paid and fulfilled orders only</small></article>
  <article class=dash-kpi><span>Paid orders</span><strong>{{ stats.paid_orders }}</strong><small>Of {{ stats.orders }} total orders</small></article>
@@ -578,6 +622,36 @@ def dashboard():
  </div>
  <section class=dash-panel><div class=heading><div><h2>Recent orders</h2><p class=dash-sub>Latest workspace order activity</p></div><a class=dash-link href="{{ url_for('my_orders') }}">View all →</a></div>{% for o in orders %}<div class=row><div><strong>{{ o.order_number }}</strong><small>{{ o.created_at.strftime('%d %b %Y') }} · KSh {{ '{:,.2f}'.format(o.amount_kes) }}</small></div><span class=status>{{ o.status|replace('_',' ')|title }}</span></div>{% else %}<p class=muted>No orders yet. Explore the five products to get started.</p>{% endfor %}</section>
  """,u=u,w=w,stats=stats,orders=orders,trend=trend,mix=mix)
+
+@app.route("/app/forecast",methods=["GET"])
+@require_login
+def revenue_forecast():
+ u=current_user();w=workspace(u)
+ try:
+  growth=float(request.args.get("growth","0"))
+ except (TypeError,ValueError):
+  growth=0
+ growth=max(-50,min(100,growth))
+ with user_db(u) as c:
+  history=[dict(x) for x in c.execute(text("""select to_char(month_start,'Mon YYYY') label,
+    coalesce(sum(o.amount_kes),0)::numeric revenue
+    from generate_series(date_trunc('month',now())-interval '5 months',date_trunc('month',now()),interval '1 month') month_start
+    left join public.v2_service_orders o on o.workspace_id=cast(:w as uuid)
+      and date_trunc('month',o.created_at)=month_start
+      and o.status in ('paid','queued','processing','delivered')
+    group by month_start order by month_start"""),{"w":w["id"]}).mappings()]
+ from vanman_v2.forecasting import build_revenue_forecast
+ forecast=build_revenue_forecast([float(x["revenue"] or 0) for x in history],growth,6)
+ peak=max([float(x["revenue"]) for x in history]+[float(x["revenue"]) for x in forecast] or [0]) or 1
+ for x in history+forecast:x["bar"]=max(2,round(float(x["revenue"])/peak*100))
+ average=sum(float(x["revenue"] or 0) for x in history)/len(history) if history else 0
+ projected=sum(float(x["revenue"]) for x in forecast)
+ return page("Revenue forecast","""<div class=heading><div><div class=eyebrow>PROFITPILOT · PLANNING</div><h1>Revenue forecasting</h1><p class=muted>Six-month projection using verified historical paid orders and an editable growth assumption.</p></div><a class='button secondary' href="{{ url_for('dashboard') }}">Workspace</a></div>
+ <section class=panel><form method=get action="{{ url_for('revenue_forecast') }}" class=split><label class=field>Monthly growth assumption (%)<input type=number name=growth min=-50 max=100 step=0.5 value="{{ growth }}"></label><div style='align-self:end;padding-bottom:15px'><button class=button>Recalculate forecast</button></div></form><p class=brief>Assumption range: -50% to +100% monthly. This is a scenario, not a guaranteed result.</p></section>
+ <div class=metrics><article class=metric><span>Historical average monthly revenue</span><strong>KSh {{ '{:,.2f}'.format(average) }}</strong><small>Last six calendar months</small></article><article class=metric><span>Projected next six-month revenue</span><strong>KSh {{ '{:,.2f}'.format(projected) }}</strong><small>Based on the selected growth assumption</small></article><article class=metric><span>Growth assumption</span><strong>{{ growth }}%</strong><small>Compounded monthly</small></article></div>
+ <section class=panel><h2>Historical vs projected revenue</h2><p class=brief>Historical bars include only confirmed paid, queued, processing or delivered orders. Forecast bars are estimates.</p><div style='display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px;align-items:end;height:230px;padding:16px 0;border-bottom:1px solid #263449'>{% for x in history %}<div style='height:100%;display:flex;flex-direction:column;justify-content:end;align-items:center;gap:7px;min-width:0'><div title="KSh {{ '{:,.2f}'.format(x.revenue) }}" style='height:{{ x.bar }}%;width:70%;background:#4b83f0;border-radius:6px 6px 2px 2px'></div><small style='font-size:10px;color:#a8b5c9'>{{ x.label }}</small></div>{% endfor %}{% for x in forecast %}<div style='height:100%;display:flex;flex-direction:column;justify-content:end;align-items:center;gap:7px;min-width:0'><div title="Estimated KSh {{ '{:,.2f}'.format(x.revenue) }}" style='height:{{ x.bar }}%;width:70%;background:#29a88a;border-radius:6px 6px 2px 2px'></div><small style='font-size:10px;color:#a8b5c9'>{{ x.label }}</small></div>{% endfor %}</div><p class=brief>Blue = historical verified revenue. Teal = forecast. If no paid history exists, the forecast starts at zero rather than inventing a baseline.</p></section>
+ """,history=history,forecast=forecast,growth=growth,average=average,projected=projected)
+
 
 @app.get("/app/products")
 @require_login
