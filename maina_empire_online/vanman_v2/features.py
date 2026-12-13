@@ -19,7 +19,7 @@ from werkzeug.utils import secure_filename
 from sqlalchemy import text
 
 from vanman_v2.entitlements import product_key_for_suite_path, workspace_billing_grants_access
-from vanman_v2.feature_catalog import features_for_tier
+from vanman_v2.feature_catalog import FEATURE_BY_KEY, features_for_tier, tier_includes
 
 bp = Blueprint("vanman_features", __name__)
 
@@ -55,6 +55,24 @@ def product_gate_for_path(path):
     if path.startswith("/app/files/"):
         return "desk-cloud"
     return product_key_for_suite_path(path)
+
+TIERED_ROUTE_FEATURES = {
+    "/app/analytics": "financial_dashboards",
+    "/app/forecast": "cashflow_scenarios",
+    "/app/developer": "headless_api",
+    "/app/developer/apps": "headless_api",
+    "/app/developer/docs": "headless_api",
+}
+
+
+def tiered_feature_for_path(path):
+    """Resolve only the advanced routes with a paid workspace-tier minimum."""
+    value = str(path or "").rstrip("/")
+    for prefix, feature_key in TIERED_ROUTE_FEATURES.items():
+        if value == prefix or value.startswith(prefix + "/"):
+            return feature_key
+    return None
+
 
 BUCKET = "vanman-workspace-files"
 MAX_FILE_BYTES = 10 * 1024 * 1024
@@ -324,6 +342,24 @@ def register(app, h):
         return redirect(url_for("vanman_features.owner_plan_management"))
 
 
+    def paid_workspace_plan(user):
+        """Return the active paid workspace tier; individual legacy purchases remain separate."""
+        ensure_workspace(user)
+        w = workspace(user)
+        with engine().connect() as conn:
+            billing = conn.execute(text("""
+                select plan_key,status,
+                       (current_period_end is not null and current_period_end>now()) as period_valid,
+                       (grace_ends_at is not null and grace_ends_at>now()) as grace_valid
+                from public.v2_workspace_billing_subscriptions
+                where workspace_id=cast(:w as uuid)
+            """), {"w": w["id"]}).mappings().first()
+        if billing and workspace_billing_grants_access(
+            billing["status"], billing["period_valid"], billing["grace_valid"]
+        ):
+            return str(billing["plan_key"] or "starter").lower()
+        return None
+
     def has_entitlement(user, slug):
         """Accept either an active individual product purchase or paid workspace tier."""
         ensure_workspace(user)
@@ -392,8 +428,16 @@ def register(app, h):
                 if expired:
                     conn.execute(text("update public.v2_workspaces set plan_key='starter',updated_at=now() where id=cast(:w as uuid)"),
                                  {"w": expired[0]})
+            tier_feature = tiered_feature_for_path(request.path)
+            if tier_feature:
+                active_tier = paid_workspace_plan(user)
+                if active_tier and not tier_includes(active_tier, tier_feature):
+                    required = FEATURE_BY_KEY[tier_feature]["min_tier"].title()
+                    label = FEATURE_BY_KEY[tier_feature]["name"]
+                    flash(label + " is included from the " + required + " tier. Upgrade to unlock it.", "error")
+                    return redirect(url_for("vanman_features.plan_center"))
             if not has_entitlement(user, slug):
-                flash("This workspace feature needs an active "+slug.replace("-", " ").title()+" subscription.", "error")
+                flash("This workspace feature needs an active Vanman One subscription.", "error")
                 return redirect(url_for("vanman_features.subscriptions"))
         except Exception:
             current_app.logger.exception("Entitlement check failed")
