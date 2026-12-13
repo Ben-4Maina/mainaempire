@@ -17,7 +17,8 @@ def build_revenue_forecast(history, monthly_growth_pct=0.0, periods=6):
             amount = float(value or 0)
         except (TypeError, ValueError):
             amount = 0.0
-        if isfinite(amount) and amount >= 0:\n            values.append(amount)
+        if isfinite(amount) and amount >= 0:
+            values.append(amount)
     baseline = sum(values[-6:]) / len(values[-6:]) if values else 0.0
     count = max(0, min(12, int(periods)))
     factor = 1.0 + growth / 100.0
