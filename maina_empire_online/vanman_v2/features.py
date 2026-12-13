@@ -107,7 +107,7 @@ def register(app, h):
         with user_db(user) as conn:
             plan_key = conn.execute(text("select plan_key from public.v2_workspaces where id=cast(:w as uuid)"), {"w": w["id"]}).scalar_one()
             active = [dict(row) for row in conn.execute(text("""
-                select p.name,p.slug,s.status,s.billing_cycle,s.starts_at,s.ends_at
+                select s.status,s.billing_cycle,s.starts_at,s.ends_at
                 from public.v2_subscriptions s join public.v2_products p on p.id=s.product_id
                 where s.workspace_id=cast(:w as uuid) and s.status='active'
                   and (s.starts_at is null or s.starts_at<=now())
@@ -158,13 +158,13 @@ def register(app, h):
         {% else %}<p class=muted>No paid workspace plan is active. Choose a monthly tier below.</p>{% endif %}
         <div class=split>{% for key in ['starter','growth','scale'] %}<form method=post action="{{ url_for('vanman_features.workspace_plan_checkout') }}" class=card><input type=hidden name=csrf_token value="{{ csrf_token() }}"><input type=hidden name=plan_key value="{{ key }}"><strong>{{ key|title }}</strong><div class=price>KSh {{ '{:,.0f}'.format(plans[key].price_kes) }} <small>/ month</small></div><button class='button full'>Subscribe with card</button></form>{% endfor %}</div>
         <p class=muted>Recurring billing uses a reusable card authorization through Paystack. M-Pesa remains available for one-time payments/manual renewals. Enterprise is quoted separately. Existing individual product subscriptions are not changed by this workspace plan.</p></section>
-        <section class=panel><h2>Active product subscriptions</h2>{% for item in active %}<div class=row><div><strong>{{ item.name }}</strong><small>{{ item.billing_cycle }} · {% if item.ends_at %}valid until {{ item.ends_at.strftime('%d %b %Y') }}{% else %}No expiry recorded{% endif %}</small></div><span class=status>Active</span></div>{% else %}<p class=muted>No active product subscriptions are recorded for this workspace.</p>{% endfor %}</section>
+        <section class=panel><h2>Active product subscriptions</h2>{% for item in active %}<div class=row><div><strong>Existing module access</strong><small>{{ item.billing_cycle }} · {% if item.ends_at %}valid until {{ item.ends_at.strftime('%d %b %Y') }}{% else %}No expiry recorded{% endif %}</small></div><span class=status>Active</span></div>{% else %}<p class=muted>No active product subscriptions are recorded for this workspace.</p>{% endfor %}</section>
         <section class=panel><h2>Features included in {{ plan.name }}</h2><p class=muted>Shared workspace capabilities</p><ul>{% for item in plan.shared %}<li>{{ item }}</li>{% endfor %}</ul></section>
         <section class=panel><h2>Vanman One feature access</h2><p class=muted>Access is determined by your paid tier. Planned items are not yet enabled even if listed in your tier.</p>{% for item in feature_catalog %}<div class=row><div><strong>{{ item.name }}</strong><small>{{ item.category }} · {{ item.min_tier|title }} tier · {{ item.status|title }}</small></div><span class=status>{% if not item.included %}Upgrade required{% elif item.status != 'available' %}Planned{% else %}Included{% endif %}</span></div>{% endfor %}</section>
         {% for product_key,product in products.items() %}<section class=panel><h2>{{ product.name }}</h2><div class=split>{% for feature in product_features(product_key,plan.key) %}<div class=row><span>{{ feature }}</span><span class=status>Included</span></div>{% endfor %}</div></section>{% endfor %}
         <section class=panel><h2>Additional features assigned to this workspace</h2>{% for item in custom %}<div class=row><div><strong>{{ item.feature_name }}</strong><small>{{ item.product_key|replace('_',' ')|title }} · Added {{ item.created_at.strftime('%d %b %Y') }}</small></div><span class=status>Owner added</span></div>{% else %}<p class=muted>No custom features have been assigned by the Vanman owner.</p>{% endfor %}</section>
         <section class='panel warning'><p class=muted>Workspace-tier product access is enabled only after Paystack's signed confirmation activates the workspace billing record. Individual product subscriptions also continue to grant access. Some advanced capabilities still require their own connected provider.</p></section>
-        """, w=w, plan=plan, usage=usage, active=active, products=PRODUCTS, product_features=product_features, custom=custom, plans=PLANS, billing=billing)
+        """, w=w, plan=plan, usage=usage, active=active, products=PRODUCTS, product_features=product_features, custom=custom, plans=PLANS, billing=billing, payment_history=payment_history, feature_catalog=feature_catalog)
 
     @bp.post("/app/plan/checkout")
     @require_login
