@@ -531,12 +531,12 @@ def require_verified_workspace_payment():
   with user_db(user) as c:
    paid=c.execute(text("""select 1 from public.v2_workspace_billing_subscriptions
     where workspace_id=cast(:w as uuid)
-      and ((status in ('active','non_renewing') and current_period_end>now())
-        or (status='past_due' and grace_ends_at>now()))
+      and status in ('active','past_due','non_renewing')
+      and current_period_end>now()
     limit 1"""),{"w":w["id"]}).first()
   if paid:
    return None
-  flash("Your workspace is waiting for confirmed payment. Choose a plan or complete renewal to unlock the five products.","error")
+  flash("Payment is not confirmed or your monthly access has expired. Renew your plan to reopen the five product workspaces.","error")
   return redirect(url_for("vanman_features.plan_center"))
  except Exception:
   app.logger.exception("Verified-payment access gate could not verify workspace billing")
