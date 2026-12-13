@@ -834,7 +834,7 @@ def register(app, h):
             ("team_utilization_pct", "Team capacity utilization", "%"),
             ("inventory_turnover", "Inventory turnover", "x"),
         ]
-        return page("Business Insights & Calculators", """<div class=heading><div><div class=eyebrow>PROFITPILOT · BUSINESS MANAGEMENT</div><h1>Business Insights &amp; Calculators</h1><p class=muted>Use your company's own figures to calculate profitability, customer economics, sales performance, cash runway, stock levels and service quality.</p></div><span class=role>Workspace private</span></div>
+        return page("Business Insights & Calculators", """<div class=heading><div><div class=eyebrow>VANMAN ONE · FINANCE & ANALYTICS</div><h1>Business Insights &amp; Calculators</h1><p class=muted>Use your company's own figures to calculate profitability, customer economics, sales performance, cash runway, stock levels and service quality.</p></div><span class=role>Workspace private</span></div>
         <section class=panel><h2>Enter your business figures</h2><p class=brief>Figures are calculated when you submit this form and are not saved to your workspace. Use the same reporting period and currency for comparable inputs. Missing values are treated as zero.</p>
         <form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}">
         {% for group in ['Finance','Break-even','Sales & customers','Cash & operations','Inventory & service'] %}
