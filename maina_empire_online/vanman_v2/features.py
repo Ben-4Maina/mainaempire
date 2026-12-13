@@ -26,8 +26,10 @@ def product_gate_for_path(path):
     """Map authenticated product workspace routes to their purchase entitlement."""
     gates = {
         "/app/crm": "crm",
-        "/app/desk": "desk-cloud",
-        "/app/analytics": "analytics",
+        "/app/desk": "supportbot-ai",
+        "/app/analytics": "profitpilot-ai",
+        # Shared workspace utilities are available to customers with any one
+        # of the five approved product subscriptions or a paid workspace tier.
         "/app/developer": "connect-developer",
         "/app/developer/apps": "connect-developer",
         "/app/developer/keys": "connect-developer",
@@ -299,15 +301,29 @@ def register(app, h):
         ensure_workspace(user)
         w = workspace(user)
         with user_db(user) as conn:
-            individual = conn.execute(text("""
-                select 1 from public.v2_subscriptions s
-                join public.v2_products p on p.id=s.product_id
-                where s.workspace_id=cast(:w as uuid) and p.slug=:slug
-                  and s.status='active'
-                  and (s.starts_at is null or s.starts_at<=now())
-                  and (s.ends_at is null or s.ends_at>now())
-                limit 1
-            """), {"w": w["id"], "slug": slug}).first()
+            if slug in ("connect-developer", "desk-cloud"):
+                # These are shared workspace utilities rather than separate
+                # products in the approved five-product catalogue.
+                individual = conn.execute(text("""
+                    select 1 from public.v2_subscriptions s
+                    join public.v2_products p on p.id=s.product_id
+                    where s.workspace_id=cast(:w as uuid)
+                      and p.slug in ('crm','workflowgenius-ai','commercepilot-ai','supportbot-ai','profitpilot-ai')
+                      and s.status='active'
+                      and (s.starts_at is null or s.starts_at<=now())
+                      and (s.ends_at is null or s.ends_at>now())
+                    limit 1
+                """), {"w": w["id"]}).first()
+            else:
+                individual = conn.execute(text("""
+                    select 1 from public.v2_subscriptions s
+                    join public.v2_products p on p.id=s.product_id
+                    where s.workspace_id=cast(:w as uuid) and p.slug=:slug
+                      and s.status='active'
+                      and (s.starts_at is null or s.starts_at<=now())
+                      and (s.ends_at is null or s.ends_at>now())
+                    limit 1
+                """), {"w": w["id"], "slug": slug}).first()
         # Workspace billing is intentionally not readable by authenticated
         # database sessions. The workspace ID above is membership-verified.
         with engine().connect() as conn:
@@ -572,9 +588,9 @@ def register(app, h):
     def business_settings():
         user = current_user()
         w = workspace(user)
-        if w.get("role") not in ("owner", "admin"):
-            abort(403)
         if request.method == "POST":
+            if w.get("role") not in ("owner", "admin"):
+                abort(403)
             business_name = str(request.form.get("business_name") or "").strip()
             if len(business_name) < 2 or len(business_name) > 100:
                 flash("Business name must be between 2 and 100 characters.", "error")
@@ -660,16 +676,25 @@ def register(app, h):
                 if not key:
                     return jsonify(error="Invalid or revoked API key."), 401
                 entitled = conn.execute(text("""
-                    select 1 from public.v2_subscriptions s
-                    join public.v2_products p on p.id=s.product_id
-                    where s.workspace_id=cast(:w as uuid) and p.slug='connect-developer'
-                      and s.status='active'
-                      and (s.starts_at is null or s.starts_at<=now())
-                      and (s.ends_at is null or s.ends_at>now())
-                    limit 1
-                """), {"w": key["workspace_id"]}).first()
+                    select
+                      exists(
+                        select 1 from public.v2_subscriptions s
+                        join public.v2_products p on p.id=s.product_id
+                        where s.workspace_id=cast(:w as uuid)
+                          and p.slug in ('crm','workflowgenius-ai','commercepilot-ai','supportbot-ai','profitpilot-ai')
+                          and s.status='active'
+                          and (s.starts_at is null or s.starts_at<=now())
+                          and (s.ends_at is null or s.ends_at>now())
+                      )
+                      or exists(
+                        select 1 from public.v2_workspace_billing_subscriptions b
+                        where b.workspace_id=cast(:w as uuid)
+                          and ((b.status in ('active','non_renewing') and b.current_period_end>now())
+                            or (b.status='past_due' and b.grace_ends_at>now()))
+                      )
+                """), {"w": key["workspace_id"]}).scalar_one()
                 if not entitled:
-                    return jsonify(error="An active Vanman Connect & Developer subscription is required."), 403
+                    return jsonify(error="An active subscription to one of the five Vanman products or a paid workspace plan is required."), 403
                 count = conn.execute(text("""
                     select count(*) from public.v2_api_request_events
                     where api_key_id=cast(:id as uuid) and occurred_at>now()-interval '1 minute'
