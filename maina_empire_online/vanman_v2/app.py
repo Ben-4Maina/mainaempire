@@ -560,6 +560,117 @@ def home():
  .public-shell .vo-footer-note{font-size:11px;color:#999!important;text-align:center;padding:20px 0 0}
  @media(max-width:900px){.public-shell .vo-hero{grid-template-columns:1fr;gap:30px}.public-shell .vo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.public-shell .vo-steps{grid-template-columns:repeat(2,1fr)}.public-shell .vo-step:nth-child(2){border-right:0}.public-shell .vo-step:nth-child(-n+2){border-bottom:1px solid #333}}
  @media(max-width:560px){.public-shell .wrap{width:calc(100% - 32px)!important}.public-shell .vo-hero{padding:32px 0 38px}.public-shell .vo-hero h1{font-size:43px}.public-shell .vo-preview{padding:10px}.public-shell .vo-preview-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.public-shell .vo-preview-stat{padding:8px}.public-shell .vo-preview-stat strong{font-size:17px}.public-shell .vo-preview-lower{grid-template-columns:1fr}.public-shell .vo-grid{grid-template-columns:1fr}.public-shell .vo-steps{grid-template-columns:1fr}.public-shell .vo-step{border-right:0;border-bottom:1px solid #333}.public-shell .vo-step:nth-child(2){border-bottom:1px solid #333}.public-shell .vo-step:last-child{border-bottom:0}.public-shell .vo-section{padding:44px 0}.public-shell .vo-cta{margin-top:36px}}
+
+ /* Phone layout normalization: keep every landing section inside the viewport. */
+ @media(max-width:560px){
+  .public-shell .top{padding:12px 16px!important;min-height:0}
+  .public-shell .brand{font-size:12px;letter-spacing:.1em}
+  .public-shell .brand span{width:30px;height:30px;margin-right:7px}
+  .public-shell .brand small{font-size:8px;margin-left:37px;letter-spacing:.1em}
+  .public-shell .wrap{width:calc(100% - 32px)!important;max-width:none!important;margin:14px auto 26px!important;padding:0!important;overflow-x:clip}
+  .public-shell .vo,.public-shell .vo *{min-width:0}
+  .public-shell .vo-hero{display:flex;flex-direction:column;align-items:stretch;gap:22px;padding:28px 0 32px;margin:0}
+  .public-shell .vo-hero h1{font-size:clamp(36px,10vw,46px);line-height:1.04;letter-spacing:-.055em;margin:13px 0}
+  .public-shell .vo-hero p{font-size:14px;line-height:1.65;margin:0}
+  .public-shell .vo-actions{display:grid;grid-template-columns:1fr;gap:9px;margin:20px 0 12px}
+  .public-shell .vo-actions .button{width:100%;min-height:46px;padding:11px 14px;text-align:center;white-space:normal}
+  .public-shell .vo-proof{display:grid;grid-template-columns:1fr;gap:8px;margin-top:16px;font-size:11px}
+  .public-shell .vo-preview{width:100%;padding:10px;border-radius:9px}
+  .public-shell .vo-preview-top{gap:8px;align-items:flex-start;font-size:10px}
+  .public-shell .vo-preview-top small{font-size:8px}
+  .public-shell .vo-preview-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:10px 0}
+  .public-shell .vo-preview-stat{padding:8px 6px;overflow-wrap:anywhere}
+  .public-shell .vo-preview-stat small{font-size:8px;line-height:1.25;min-height:20px}
+  .public-shell .vo-preview-stat strong{font-size:18px}
+  .public-shell .vo-preview-stat em{font-size:8px;line-height:1.3}
+  .public-shell .vo-preview-lower{grid-template-columns:1fr;gap:8px}
+  .public-shell .vo-preview-panel{padding:11px}
+  .public-shell .vo-section{padding:38px 0}
+  .public-shell .vo h2{font-size:clamp(27px,8vw,34px);line-height:1.12;letter-spacing:-.04em}
+  .public-shell .vo-muted{font-size:13px;line-height:1.65}
+  .public-shell .vo-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:20px}
+  .public-shell .vo-card{width:100%;min-height:0;padding:18px;border-radius:8px}
+  .public-shell .vo-card h3{font-size:16px;line-height:1.25}
+  .public-shell .vo-card p{font-size:12px;line-height:1.65}
+  .public-shell .vo-steps{display:grid;grid-template-columns:minmax(0,1fr);margin-top:20px}
+  .public-shell .vo-step,.public-shell .vo-step:nth-child(2){padding:18px;border-right:0;border-bottom:1px solid #333}
+  .public-shell .vo-step:last-child{border-bottom:0}
+  .public-shell .vo-step b{margin-bottom:10px}
+  .public-shell .vo-plan .price{font-size:28px}
+  .public-shell .vo-plan ul{padding-left:18px;font-size:12px;line-height:1.75}
+  .public-shell .vo-plan .button{width:100%;min-height:46px}
+  .public-shell .vo-note{font-size:10px;line-height:1.65;overflow-wrap:anywhere}
+  .public-shell .vo-cta{display:flex;flex-direction:column;align-items:stretch;gap:16px;margin:34px 0 8px;padding:20px;border-radius:8px}
+  .public-shell .vo-cta h2{font-size:clamp(26px,7.5vw,32px)}
+  .public-shell .vo-cta p{font-size:13px;line-height:1.65}
+  .public-shell .vo-cta .button{width:100%;min-height:46px;text-align:center;white-space:normal}
+  .public-shell .vo-footer-note{font-size:10px;line-height:1.5;padding:16px 0 0}
+ }
+ @media(max-width:380px){
+  .public-shell .wrap{width:calc(100% - 24px)!important}
+  .public-shell .vo-hero h1{font-size:35px}
+  .public-shell .vo-preview-grid{gap:4px}
+  .public-shell .vo-preview-stat{padding:7px 5px}
+  .public-shell .vo-preview-stat strong{font-size:16px}
+  .public-shell .vo .button{font-size:12px}
+ }
+
+ /* Cross-device layout: fluid grids, readable widths and no clipped workspace content. */
+ @media(min-width:1440px){
+  .public-shell .wrap{max-width:1320px!important}
+  .public-shell .vo-hero{gap:clamp(42px,5vw,76px)}
+  .public-shell .vo-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+ }
+ @media(min-width:761px) and (max-width:1199px){
+  .public-shell .wrap{width:calc(100% - 56px)!important}
+  .public-shell .vo-hero{grid-template-columns:minmax(0,1fr) minmax(0,.9fr);gap:24px}
+  .public-shell .vo-hero h1{font-size:clamp(40px,5.4vw,62px)}
+  .public-shell .vo-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .public-shell .vo-steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .public-shell .vo-step:nth-child(2){border-right:0}
+  .public-shell .vo-step:nth-child(-n+2){border-bottom:1px solid #333}
+ }
+ @media(max-width:760px){
+  .workspace-shell .top{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 14px;min-height:0}
+  .workspace-shell .nav{position:relative;inset:auto;width:100%;max-width:100%;height:auto;max-height:44px;min-height:42px;padding:3px 0 7px;display:flex;flex-direction:row;align-items:center;gap:7px;overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap;border:0;border-top:1px solid #263750;background:transparent;box-shadow:none;scrollbar-width:thin}
+  .workspace-shell .nav>.nav-link{flex:0 0 auto;width:auto;min-height:34px;padding:7px 10px;font-size:11px;white-space:nowrap}
+  .workspace-shell .nav-menu{position:relative;flex:0 0 auto;width:auto;min-width:132px;padding:0;border:0;background:transparent}
+  .workspace-shell .nav-menu summary{padding:8px 10px;min-height:34px;white-space:nowrap;border:1px solid #30445f;border-radius:8px;background:#172943;color:#e4ecf8;font-size:10px}
+  .workspace-shell .nav-menu[open] .nav-dropdown{position:absolute;top:38px;left:0;z-index:80;display:block;min-width:210px;max-height:65vh;overflow:auto;padding:8px;background:#111d30!important;border:1px solid #30445f!important;border-radius:10px;box-shadow:0 15px 40px #0009}
+  .workspace-shell .nav-menu:not([open]) .nav-dropdown{display:none}
+  .workspace-shell .nav form{flex:0 0 auto;margin:0;padding:0;border:0}
+  .workspace-shell .nav form button{width:auto;min-height:34px;padding:7px 10px;font-size:11px;white-space:nowrap}
+  .workspace-shell .wrap{width:auto;max-width:none;margin:20px 16px 32px;padding:0;min-height:65vh}
+  .workspace-shell .footer{margin-left:0}
+  .workspace-shell .cards,.workspace-shell .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .workspace-shell .split{grid-template-columns:minmax(0,1fr)}
+  .workspace-shell .heading{align-items:flex-start}
+  .workspace-shell .table{display:block;max-width:100%;overflow-x:auto}
+ }
+ @media(max-width:560px){
+  .public-shell .vo-hero{display:flex;flex-direction:column;align-items:stretch}
+  .public-shell .vo-grid{grid-template-columns:minmax(0,1fr)}
+  .public-shell .vo-steps{grid-template-columns:minmax(0,1fr)}
+  .public-shell .vo-cta{align-items:stretch}
+  .workspace-shell .wrap{margin:16px 12px 26px}
+  .workspace-shell .cards,.workspace-shell .metrics{grid-template-columns:minmax(0,1fr)}
+  .workspace-shell .heading h1{font-size:clamp(23px,7vw,30px);overflow-wrap:anywhere}
+  .workspace-shell .row{align-items:flex-start;flex-wrap:wrap}
+  .workspace-shell .auth{width:100%;max-width:100%;margin:20px auto;padding:20px}
+  .workspace-shell .table th,.workspace-shell .table td{padding:9px;font-size:11px}
+ }
+ @media(max-width:360px){
+  .workspace-shell .top{padding:8px 10px}
+  .workspace-shell .brand{font-size:11px;letter-spacing:.08em}
+  .workspace-shell .nav{gap:5px}
+  .workspace-shell .nav>.nav-link{padding:6px 8px;font-size:10px}
+  .workspace-shell .wrap{margin:14px 9px 22px}
+  .public-shell .vo-hero h1{font-size:clamp(32px,10vw,38px)}
+ }
+ @media(prefers-reduced-motion:reduce){
+  html:focus-within{scroll-behavior:auto}
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+ }
  </style>
  <main class=vo>
  <section class=vo-hero>
@@ -580,12 +691,13 @@ def home():
   <div class=vo-grid>
    <article class=vo-card><div class=vo-icon>01</div><h3>CRM &amp; Sales</h3><p>Organise contacts, follow leads, manage opportunities and keep customer conversations connected.</p></article>
    <article class=vo-card><div class=vo-icon>02</div><h3>Finance &amp; Accounting</h3><p>Track income and expenses, manage invoices and understand the financial picture of your business.</p></article>
-   <article class=vo-card><div class=vo-icon>03</div><h3>Inventory &amp; Orders</h3><p>Keep products, stock movements, purchases and customer orders in one operational view.</p></article>
+   <article class=vo-card><div class=vo-icon>03</div><h3>Inventory &amp; Fulfilment</h3><p>Keep products, stock movements, purchases, fulfilment and customer orders in one operational view.</p></article>
    <article class=vo-card><div class=vo-icon>04</div><h3>Projects &amp; Workflows</h3><p>Coordinate tasks, delivery steps, approvals and repeatable processes across your team.</p></article>
    <article class=vo-card><div class=vo-icon>05</div><h3>People &amp; Teams</h3><p>Invite colleagues, assign responsibilities and manage access with workspace roles.</p></article>
-   <article class=vo-card><div class=vo-icon>06</div><h3>Customer Support</h3><p>Keep requests, service history and team hand-offs organised around the customer.</p></article>
+   <article class=vo-card><div class=vo-icon>06</div><h3>Support &amp; Communications</h3><p>Manage customer requests, service history, conversations and team hand-offs in one place.</p></article>
    <article class=vo-card><div class=vo-icon>07</div><h3>Analytics &amp; Growth</h3><p>Review business indicators, trends and reports based on information recorded in your workspace.</p></article>
    <article class=vo-card><div class=vo-icon>08</div><h3>Vanman Intelligence</h3><p>Get AI-supported business analysis and workflow assistance with controls and permissions.</p></article>
+   <article class=vo-card><div class=vo-icon>09</div><h3>Connect &amp; Developer</h3><p>Connect approved applications, manage workspace integrations and build around controlled access.</p></article>
   </div>
  </section>
  <section class=vo-section><div class=eyebrow>HOW IT WORKS</div><h2>Start with your company. Build from there.</h2><p class=vo-muted>Set up your workspace around the business you actually run. Add the people and tools you need as your operations grow.</p>
