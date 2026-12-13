@@ -148,6 +148,20 @@ img{max-width:100%;height:auto}
  .workspace-shell .nav>.nav-link{grid-column:auto}
 }
 
+@media(max-width:760px){
+.public-shell .top{display:block;padding:14px 16px}
+.public-shell .nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;max-width:none;overflow:visible;flex-wrap:wrap;gap:7px;margin-top:12px}
+.public-shell .nav>a{display:flex;align-items:center;justify-content:center;min-height:40px;padding:9px 10px;border:1px solid #2d4565;border-radius:9px;background:#14243a}
+.public-shell .nav>a.button{background:linear-gradient(135deg,#477cf0,#3262d4);border-color:#477cf0}
+.public-shell .hero{padding:36px 0 30px}
+.public-shell .hero h1{font-size:clamp(34px,10vw,52px)}
+.public-shell .wrap{margin:20px auto 28px;padding:0 16px}
+.public-shell .vo-grid,.public-shell .cards,.public-shell .metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+}
+@media(max-width:420px){
+.public-shell .nav{grid-template-columns:1fr}
+.public-shell .nav>a{justify-content:flex-start}
+}
 </style></head><body class="{% if user %}workspace-shell{% else %}public-shell{% endif %}"><header class=top><a class=brand href="{{ url_for('home') }}"><span>V</span>VANMAN ONE<small>UNIFIED BUSINESS OPERATING SYSTEM</small></a><nav class=nav>{% if user %}
 <a class="nav-link" href="{{ url_for('dashboard') }}">Overview</a>
 <a class="nav-link" href="{{ url_for('crm') }}">CRM &amp; Sales</a>
@@ -166,7 +180,7 @@ img{max-width:100%;height:auto}
 <a class="nav-link" href="{{ url_for('vanman_features.plan_center') }}">Plan &amp; Access</a>
 {% if admin %}<a class="nav-link" href="{{ url_for('vanman_features.owner_plan_management') }}">Admin plans</a><a class="nav-link" href="{{ url_for('vanman_features.launch_readiness') }}">Launch status</a>{% endif %}
 <form class=inline method=post action="{{ url_for('logout') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button>Sign out</button></form>
-{% else %}<a href="{{ url_for('public_products') }}">Products</a><a href="{{ url_for('vanman_features.public_plan_comparison') }}">Plans</a><a href="{{ url_for('login') }}">Sign in</a><a class=button href="{{ url_for('signup') }}">Create account</a>{% endif %}</nav></header><main class=wrap>{% for category,msg in messages %}<div class="notice {{ category }}">{{ msg }}</div>{% endfor %}{{ body }}</main><footer class=footer>© {{ year }} Vanman Technologies · Secure business tools</footer></body></html>"""
+{% else %}<a href="{{ url_for('home') }}">Platform</a><a href="{{ url_for('vanman_features.public_plan_comparison') }}">Plans</a><a href="{{ url_for('login') }}">Sign in</a><a class=button href="{{ url_for('signup') }}">Create account</a>{% endif %}</nav></header><main class=wrap>{% for category,msg in messages %}<div class="notice {{ category }}">{{ msg }}</div>{% endfor %}{{ body }}</main><footer class=footer>© {{ year }} Vanman Technologies · Secure business tools</footer></body></html>"""
 
 def page(title,body,**ctx):
  user=current_user()
