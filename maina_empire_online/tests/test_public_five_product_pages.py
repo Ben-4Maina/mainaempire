@@ -30,7 +30,7 @@ class PublicFiveProductPageTests(unittest.TestCase):
             "VANMAN ONE", "CRM &amp; Sales", "Finance &amp; Accounting",
             "Inventory &amp; Fulfilment", "Projects &amp; Workflows",
             "Support &amp; Communications", "Analytics &amp; Growth",
-            "Maina AI", "Connect &amp; Developer",
+            "Vanman Intelligence", "Connect &amp; Developer",
         ):
             self.assertIn(capability, body)
         for former_product in EXPECTED:
@@ -41,24 +41,17 @@ class PublicFiveProductPageTests(unittest.TestCase):
         for retired in ("Vanguard Logistics", "Subsidiary Portfolio", "Maina-AI"):
             self.assertNotIn(retired, body)
 
-    def test_public_catalogue_contains_exactly_five_products(self):
+    def test_legacy_product_catalogue_redirects_to_unified_platform(self):
         response = self.client.get("/products")
-        self.assertEqual(response.status_code, 200)
-        body = response.get_data(as_text=True)
-        for name in EXPECTED:
-            self.assertIn(name, body)
-        self.assertEqual(body.count('class="product-card"'), 5)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers["Location"], "/")
 
-    def test_all_five_public_product_detail_pages_load(self):
-        for slug, name in zip(
-            ("vanman-crm", "workflowgenius", "commercepilot", "supportbot", "profitpilot"),
-            EXPECTED,
-        ):
-            with self.subTest(product=name):
+    def test_legacy_product_detail_pages_redirect_to_unified_platform(self):
+        for slug in ("vanman-crm", "workflowgenius", "commercepilot", "supportbot", "profitpilot"):
+            with self.subTest(slug=slug):
                 response = self.client.get(f"/products/{slug}")
-                self.assertEqual(response.status_code, 200)
-                self.assertIn(name.encode(), response.data)
-                self.assertIn(b"Availability and scope", response.data)
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(response.headers["Location"], "/")
 
     def test_public_discovery_metadata_excludes_private_workspace_routes(self):
         robots = self.client.get("/robots.txt")
@@ -67,8 +60,8 @@ class PublicFiveProductPageTests(unittest.TestCase):
         sitemap = self.client.get("/sitemap.xml")
         self.assertEqual(sitemap.status_code, 200)
         body = sitemap.get_data(as_text=True)
-        for slug in ("vanman-crm", "workflowgenius", "commercepilot", "supportbot", "profitpilot"):
-            self.assertIn(f"/products/{slug}", body)
+        self.assertIn("/plans", body)
+        self.assertNotIn("/products/", body)
         self.assertNotIn("/app", body)
 
     def test_unknown_or_retired_product_slug_returns_404(self):
