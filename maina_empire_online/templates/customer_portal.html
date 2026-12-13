@@ -121,7 +121,58 @@ body.customer-dark .customer-side-bottom{border-color:#29384d}
 body.customer-dark .customer-menu-button{background:#172638;border-color:#40536a;color:#e7eef8}
 @media(max-width:900px){.customer-shell{grid-template-columns:1fr;padding:.7rem}.customer-mobile-bar{display:flex}.customer-sidebar{position:fixed;left:0;top:0;bottom:0;width:min(290px,84vw);min-height:0;height:100dvh;box-sizing:border-box;border-radius:0 18px 18px 0;transform:translateX(-110%);transition:transform .2s ease;overflow-y:auto}.customer-shell.menu-open .customer-sidebar{transform:translateX(0)}.customer-shell.menu-open:after{content:"";position:fixed;inset:0;background:#08142680;z-index:15}.customer-main{width:100%}}
 @media(prefers-reduced-motion:reduce){.customer-sidebar{transition:none}}
-\n</style></head>
+\n
+/* Vanman unified after-login command centre */
+.customer-shell{max-width:1760px;grid-template-columns:258px minmax(0,1fr);gap:0;padding:0;background:#f4f7fb;min-height:100vh}
+.customer-sidebar{top:0;height:100vh;min-height:100vh;border:0;border-right:1px solid #e2e8f0;border-radius:0;box-shadow:none;padding:25px 18px;background:#fff}
+.customer-brand{font-size:1rem;letter-spacing:.1em;padding:0 .55rem 1.2rem}
+.customer-brand-mark{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#17395b,#1c8190);box-shadow:0 7px 18px #17496b22}
+.customer-side-label{margin:1.25rem .65rem .35rem;color:#8290a3}
+.customer-side-nav{gap:.32rem}
+.customer-side-nav a,.customer-side-bottom a{padding:.78rem .8rem;border-radius:10px;color:#526176;font-size:.9rem}
+.customer-side-nav a.active{background:#eaf2ff;color:#174c91;font-weight:750}
+.customer-side-nav a:hover,.customer-side-bottom a:hover{background:#f1f5fa;color:#174c91}
+.customer-side-nav .side-icon{width:24px;font-size:1.08rem}
+.customer-main{background:#f5f7fb;min-height:100vh}
+.customer-home{max-width:1480px;padding:1.7rem 2rem 3rem;color:#15243b}
+.customer-top{border-radius:18px;padding:1.8rem 2rem;background:linear-gradient(115deg,#10294b,#174c70 65%,#176b76);box-shadow:0 12px 32px #123b5b20}
+.customer-top .eyebrow{font-size:.7rem;letter-spacing:.15em;color:#b9d7ee}
+.customer-top h1{font-size:clamp(1.7rem,3vw,2.35rem);letter-spacing:-.045em}
+.customer-top p{color:#d4e3ef;font-size:.91rem}
+.customer-actions{max-width:520px;justify-content:flex-end}
+.customer-actions .btn{padding:.7rem .9rem;font-size:.8rem}
+.customer-actions form button{font-weight:700}
+.customer-home .customer-section,.customer-home>section{border:1px solid #e4eaf2;border-radius:15px;background:#fff;box-shadow:0 3px 12px #10243b07;padding:1.25rem;margin:1rem 0}
+.customer-home .section-heading h2{font-size:1.15rem;color:#15243b}
+.customer-home .section-heading p,.customer-home .customer-section>p{color:#64748b}
+.customer-home .section-kicker{color:#2866a0}
+.customer-home .subtle-link{color:#1d5e9c}
+.customer-home .launch-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem}
+.customer-home .launch-card{padding:1rem;border-color:#e4eaf2;border-radius:12px;background:#fff}
+.customer-home .launch-card:hover{border-color:#8fb3d3;background:#f9fbff;transform:translateY(-2px)}
+.customer-home .launch-icon{width:42px;height:42px;flex-basis:42px;border-radius:12px;background:#edf4fb;color:#225b8d}
+.customer-home .launch-card strong{color:#172b45;font-size:.9rem}
+.customer-home .launch-card small{color:#718096}
+.customer-home .customer-stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:.8rem}
+.customer-home .customer-stat{border:1px solid #e4eaf2;border-radius:13px;padding:1rem;background:#fff;box-shadow:0 2px 8px #10243b06}
+.customer-home .customer-stat span{color:#64748b;font-size:.78rem}
+.customer-home .customer-stat strong{color:#172b45;font-size:clamp(1.2rem,2vw,1.65rem)}
+.customer-home table th{color:#718096}
+.customer-home table td{color:#27364b}
+.customer-home input,.customer-home select,.customer-home textarea{border:1px solid #d8e1ec;border-radius:9px;background:#fff;color:#172b45}
+.customer-home button[type=submit]{background:#174f83;color:#fff;border:0;border-radius:9px;padding:.7rem 1rem;font-weight:700;cursor:pointer}
+.customer-home button[type=submit]:hover{background:#103d68}
+.customer-home footer{color:#7b8798}
+body.customer-dark .customer-shell,body.customer-dark .customer-main{background:#0b1422}
+body.customer-dark .customer-sidebar{background:#101c2c;border-color:#29384d}
+body.customer-dark .customer-home .section-heading h2,body.customer-dark .customer-home .launch-card strong{color:#e7eef8}
+body.customer-dark .customer-home .launch-card{background:#101b2a}
+body.customer-dark .customer-home .launch-card:hover{background:#172638}
+body.customer-dark .customer-home .customer-section,body.customer-dark .customer-home>section{background:#121d2d;border-color:#29384d}
+@media(max-width:900px){.customer-shell{grid-template-columns:1fr}.customer-sidebar{height:100dvh;min-height:0;border-radius:0 18px 18px 0}.customer-home{padding:1rem .8rem 2rem}.customer-home .launch-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.customer-home .launch-grid,.customer-home .customer-stats{grid-template-columns:1fr 1fr}.customer-top{padding:1.25rem}.customer-actions{justify-content:flex-start}.customer-home .customer-stat{padding:.8rem}}
+
+</style></head>
 <body>
 <div class="customer-shell" id="customer-shell">
 <aside class="customer-sidebar" id="customer-sidebar" aria-label="Customer navigation">
