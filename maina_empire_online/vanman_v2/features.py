@@ -615,7 +615,7 @@ def register(app, h):
         <a class=card href="{{ url_for('vanman_features.team') }}"><h3>People & permissions</h3><p>Invite team members and manage workspace access.</p></a>
         <a class=card href="{{ url_for('vanman_features.files') }}"><h3>Business documents</h3><p>Workspace files and shared records.</p></a>
         <a class=card href="{{ url_for('vanman_features.plan_center') }}"><h3>Plans & billing</h3><p>Subscription status, payment history and usage.</p></a>
-        </div>""", business_name=w.get("name") or "My business")
+        </div>""", business_name=w.get("name") or "My business", can_manage=w.get("role") in ("owner", "admin"))
 
     @bp.route("/app/developer/keys", methods=["GET"])
     @require_login
@@ -632,7 +632,7 @@ def register(app, h):
                 where workspace_id=cast(:w as uuid)
                 order by created_at desc
             """), {"w": w["id"]}).mappings()]
-        return page("API keys", """<div class=heading><div><div class=eyebrow>CONNECT & DEVELOPER</div><h1>API keys</h1><p class=muted>Keys are displayed only once. Revoke a key immediately if it is exposed.</p></div></div><section class=panel>{% for k in keys %}<div class=row><div><strong>{{ k.label }} · {{ k.prefix }}</strong><small>Created {{ k.created_at.strftime('%d %b %Y') }} · {% if k.last_used_at %}Last used {{ k.last_used_at.strftime('%d %b %Y') }}{% else %}Never used{% endif %}</small></div>{% if k.revoked_at %}<span class=status>Revoked</span>{% else %}<form method=post action="{{ url_for('vanman_features.revoke_key',key_id=k.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button class='button small secondary'>Revoke</button></form>{% endif %}</div>{% else %}<p class=muted>No API keys created yet.</p>{% endfor %}</section><p><a href="{{ url_for('developer') }}">Generate another key</a> · <a href="{{ url_for('vanman_features.api_docs') }}">API documentation</a></p>""", keys=keys)
+        return page("API keys", """<div class=heading><div><div class=eyebrow>CONNECT & DEVELOPER</div><h1>API keys</h1><p class=muted>Keys are displayed only once. Revoke a key immediately if it is exposed.</p></div></div><section class=panel>{% for k in keys %}<div class=row><div><strong>{{ k.label }} · {{ k.prefix }}</strong><small>Created {{ k.created_at.strftime('%d %b %Y') }} · {% if k.last_used_at %}Last used {{ k.last_used_at.strftime('%d %b %Y') }}{% else %}Never used{% endif %}</small></div>{% if k.revoked_at %}<span class=status>Revoked</span>{% elif can_manage %}<form method=post action="{{ url_for('vanman_features.revoke_key',key_id=k.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button class='button small secondary'>Revoke</button></form>{% else %}<span class=brief>Owner/admin only</span>{% endif %}</div>{% else %}<p class=muted>No API keys created yet.</p>{% endfor %}</section><p><a href="{{ url_for('developer') }}">Generate another key</a> · <a href="{{ url_for('vanman_features.api_docs') }}">API documentation</a></p>""", keys=keys, can_manage=w.get("role") in ("owner", "admin"))
 
     @bp.post("/app/developer/keys/<key_id>/revoke")
     @require_login
