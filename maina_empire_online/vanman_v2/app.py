@@ -622,7 +622,7 @@ def require_verified_workspace_payment():
       )"""),{"w":w["id"]}).scalar_one()
   if paid:
    return None
-  flash("Payment is not confirmed or your monthly access has expired. Renew your plan to reopen the Vanman One paid features.","error")
+  flash("Your monthly paid period has ended or payment is not confirmed. Your business records remain saved. Renew your Vanman One plan to restore paid access.","error")
   return redirect(url_for("vanman_features.plan_center"))
  except Exception:
   app.logger.exception("Verified-payment access gate could not verify workspace billing")
