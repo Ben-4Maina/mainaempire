@@ -1134,7 +1134,7 @@ def crm():
    {"w":w["id"],"status":selected,"q":query,"pattern":"%"+query+"%"}).mappings()]
   counts={r["status"]:r["total"] for r in c.execute(text("""select status,count(*)::int as total
    from public.v2_crm_contacts where workspace_id=cast(:w as uuid) group by status"""),{"w":w["id"]}).mappings()}
- return page("CRM","""<div class=heading><div><div class=eyebrow>VANMAN SOFTWARE · CUSTOMER RELATIONSHIPS</div><h1>Customer CRM</h1><p class=muted>Keep customer records, qualify leads and manage your sales pipeline in one workspace.</p><a href="{{ url_for('crm_deals') }}">Open sales pipeline →</a></div></div>
+ return page("CRM","""<div class=heading><div><div class=eyebrow>VANMAN SOFTWARE · CUSTOMER RELATIONSHIPS</div><h1>Customer CRM</h1><p class=muted>Keep customer records, qualify leads and manage your sales pipeline in one workspace.</p><a href="{{ url_for('crm_deals') }}">Open sales pipeline →</a> · <a href="{{ url_for('vanman_sales_copilot.sales_copilot') }}">Open negotiation copilot →</a></div></div>
  <div class=metrics>{% for s in statuses %}<div class=metric><span>{{ s|title }}</span><strong>{{ counts.get(s,0) }}</strong><small>Workspace contacts</small></div>{% endfor %}</div>
  <div class=split><section class=panel><h2>Add a customer or lead</h2><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}">
  <label class=field>Name<input name=name required minlength=2 maxlength=180></label>
@@ -1780,6 +1780,9 @@ register_approvals(app, globals())
 
 from vanman_v2.ai_assistant import register as register_vanman_ai
 register_vanman_ai(app, globals())
+
+from vanman_v2.sales_copilot import register as register_sales_copilot
+register_sales_copilot(app, globals())
 
 @app.errorhandler(503)
 def unavailable(e):return page("Setup required","<section class=auth><h1>Vanman is being configured</h1><p class=muted>The secure Supabase connection is not ready. Please try again later.</p></section>"),503
