@@ -28,6 +28,7 @@ def product_gate_for_path(path):
         "/app/crm": "crm",
         "/app/desk": "supportbot-ai",
         "/app/analytics": "profitpilot-ai",
+        "/app/forecast": "profitpilot-ai",
         # Shared workspace utilities are available to customers with any one
         # of the five approved product subscriptions or a paid workspace tier.
         "/app/developer": "connect-developer",
