@@ -506,17 +506,78 @@ def dashboard():
  with user_db(u) as c:
   stats={k:c.execute(text(q),{"w":w["id"]}).scalar_one() for k,q in {
    "orders":"select count(*) from public.v2_service_orders where workspace_id=cast(:w as uuid)",
+   "paid_orders":"select count(*) from public.v2_service_orders where workspace_id=cast(:w as uuid) and status in ('paid','queued','processing','delivered')",
+   "revenue_kes":"select coalesce(sum(amount_kes),0) from public.v2_service_orders where workspace_id=cast(:w as uuid) and status in ('paid','queued','processing','delivered')",
    "contacts":"select count(*) from public.v2_crm_contacts where workspace_id=cast(:w as uuid)",
    "deals":"select count(*) from public.v2_crm_deals where workspace_id=cast(:w as uuid)",
-   "tickets":"select count(*) from public.v2_desk_tickets where workspace_id=cast(:w as uuid)"}.items()}
-  orders=[dict(x) for x in c.execute(text("select order_number,status,amount_kes,created_at from public.v2_service_orders where workspace_id=cast(:w as uuid) order by created_at desc limit 8"),{"w":w["id"]}).mappings()]
- return page("Workspace","""<div class=heading><div><div class=eyebrow>VANMAN GROUP WORKSPACE</div><h1>{{ w.name }}</h1><p class=muted>Welcome, {{ u.email }} · {{ w.role }}</p></div><span class=role>{{ w.role }}</span></div><div class=cards>
-<a class=card href="{{ url_for('crm') }}"><div class=eyebrow>01 · CUSTOMER MANAGEMENT</div><h3>Vanman CRM</h3><p>Manage customer contacts, leads and sales pipeline.</p></a>
-<a class=card href="{{ url_for('vanman_suite.product',slug='workflowgenius') }}"><div class=eyebrow>02 · WORKFLOW AUTOMATION</div><h3>WorkflowGenius</h3><p>Document workflows, runs and approvals.</p></a>
-<a class=card href="{{ url_for('vanman_suite.product',slug='commercepilot') }}"><div class=eyebrow>03 · COMMERCE OPERATIONS</div><h3>CommercePilot</h3><p>Manage product records, stock movements and orders.</p></a>
-<a class=card href="{{ url_for('vanman_suite.product',slug='supportbot') }}"><div class=eyebrow>04 · CUSTOMER SUPPORT</div><h3>SupportBot</h3><p>Manage support knowledge, tickets and handoffs.</p></a>
-<a class=card href="{{ url_for('vanman_suite.product',slug='profitpilot') }}"><div class=eyebrow>05 · FINANCIAL VISIBILITY</div><h3>ProfitPilot</h3><p>Track income, expenses and cash-flow assumptions.</p></a>
-</div><section class=panel><h2>Recent orders</h2>{% for o in orders %}<div class=row><div><strong>{{ o.order_number }}</strong><small>{{ o.created_at.strftime('%d %b %Y') }}</small></div><span class=status>{{ o.status }}</span></div>{% else %}<p class=muted>No orders yet. Explore the catalogue to get started.</p>{% endfor %}</section>""",u=u,w=w,stats=stats,orders=orders)
+   "tickets":"select count(*) from public.v2_desk_tickets where workspace_id=cast(:w as uuid)",
+   "suite_records":"select count(*) from public.v2_suite_records where workspace_id=cast(:w as uuid)"}.items()}
+  stats["conversion_rate"] = round((stats["paid_orders"] / stats["orders"] * 100),1) if stats["orders"] else 0
+  stats["average_order_value"] = round(float(stats["revenue_kes"])/stats["paid_orders"],2) if stats["paid_orders"] else 0
+  trend=[dict(x) for x in c.execute(text("""select to_char(month_start,'Mon') label,
+    coalesce(sum(amount_kes),0)::numeric revenue
+    from generate_series(date_trunc('month',now())-interval '5 months',date_trunc('month',now()),interval '1 month') month_start
+    left join public.v2_service_orders o on o.workspace_id=cast(:w as uuid)
+      and date_trunc('month',o.created_at)=month_start
+      and o.status in ('paid','queued','processing','delivered')
+    group by month_start order by month_start"""),{"w":w["id"]}).mappings()]
+  peak=max([float(x["revenue"]) for x in trend] or [0]) or 1
+  for x in trend:x["bar"]=max(3,round(float(x["revenue"])/peak*100))
+  mix=[dict(x) for x in c.execute(text("""select p.name,coalesce(sum(o.amount_kes),0)::numeric revenue
+    from public.v2_products p left join public.v2_service_orders o on o.product_id=p.id
+      and o.workspace_id=cast(:w as uuid) and o.status in ('paid','queued','processing','delivered')
+    where p.slug in ('crm','workflowgenius-ai','commercepilot-ai','supportbot-ai','profitpilot-ai')
+    group by p.name order by revenue desc,p.name"""),{"w":w["id"]}).mappings()]
+  total_mix=sum(float(x["revenue"]) for x in mix)
+  for x in mix:x["share"]=round(float(x["revenue"])/total_mix*100,1) if total_mix else 0
+  orders=[dict(x) for x in c.execute(text("""select order_number,status,amount_kes,created_at
+    from public.v2_service_orders where workspace_id=cast(:w as uuid)
+    order by created_at desc limit 8"""),{"w":w["id"]}).mappings()]
+ return page("Workspace","""<style>
+ .dash-hero{background:linear-gradient(120deg,#101d3a,#183d78);color:#fff;border-radius:20px;padding:26px 28px;margin-bottom:20px;display:flex;justify-content:space-between;gap:18px;align-items:center;flex-wrap:wrap}
+ .dash-hero p{color:#d6e2f7;margin:8px 0 0}.dash-hero h1{font-size:30px;margin:5px 0;letter-spacing:-.04em}
+ .dash-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:18px 0}
+ .dash-kpi{background:#fff;border:1px solid #e4eaf4;border-radius:16px;padding:18px;box-shadow:0 8px 24px #10264a0a}
+ .dash-kpi span{font-size:12px;color:#71809a}.dash-kpi strong{display:block;font-size:25px;letter-spacing:-.04em;margin:8px 0 4px;color:#172a4b}.dash-kpi small{font-size:11px;color:#74829a}
+ .dash-panels{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(260px,1fr);gap:16px}
+ .dash-panel{background:#fff;border:1px solid #e4eaf4;border-radius:17px;padding:20px;min-width:0}
+ .dash-panel h2{font-size:17px;margin:0 0 5px}.dash-sub{font-size:12px;color:#7a879b;margin:0 0 18px}
+ .dash-bars{height:190px;display:flex;align-items:end;gap:12px;border-bottom:1px solid #e8edf5;padding:10px 2px 0}
+ .dash-bar-wrap{height:100%;flex:1;display:flex;flex-direction:column;justify-content:end;align-items:center;gap:7px;min-width:0}
+ .dash-bar{width:min(34px,72%);background:linear-gradient(180deg,#4d8cff,#2856d8);border-radius:7px 7px 2px 2px;min-height:4px}
+ .dash-bar-wrap small{font-size:10px;color:#74829a}
+ .dash-product{display:grid;grid-template-columns:1fr auto;gap:8px;padding:10px 0;border-bottom:1px solid #edf1f6;font-size:12px}
+ .dash-track{height:7px;background:#edf1f7;border-radius:9px;overflow:hidden;margin-top:6px}.dash-fill{height:100%;background:#4b77e8;border-radius:9px}
+ .dash-products{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:18px 0}
+ .dash-product-card{background:#fff;border:1px solid #e4eaf4;border-radius:15px;padding:17px;text-decoration:none;color:#1a2a45;display:block;transition:transform .15s,box-shadow .15s}
+ .dash-product-card:hover{transform:translateY(-2px);box-shadow:0 10px 24px #142a4a12}
+ .dash-product-card h3{margin:8px 0 5px;font-size:16px}.dash-product-card p{margin:0;color:#758199;font-size:12px;line-height:1.5}
+ .dash-link{color:#315be8;font-size:12px;font-weight:750;text-decoration:none}
+ @media(max-width:760px){.dash-panels{grid-template-columns:1fr}.dash-hero h1{font-size:25px}}
+ </style>
+ <section class=dash-hero><div><div class=eyebrow style='color:#a9c5ff'>VANMAN BUSINESS OS · WORKSPACE OVERVIEW</div><h1>Good to see you, {{ u.email.split('@')[0] }}.</h1><p>{{ w.name }} · {{ w.role|title }} access · Your business activity at a glance.</p></div><a class='button' href="{{ url_for('vanman_features.plan_center') }}">Plan &amp; usage</a></section>
+ <div class=dash-grid>
+ <article class=dash-kpi><span>Verified revenue</span><strong>KSh {{ '{:,.2f}'.format(stats.revenue_kes) }}</strong><small>Paid and fulfilled orders only</small></article>
+ <article class=dash-kpi><span>Paid orders</span><strong>{{ stats.paid_orders }}</strong><small>Of {{ stats.orders }} total orders</small></article>
+ <article class=dash-kpi><span>Customers &amp; leads</span><strong>{{ stats.contacts }}</strong><small>CRM workspace records</small></article>
+ <article class=dash-kpi><span>Order conversion</span><strong>{{ stats.conversion_rate }}%</strong><small>Paid orders ÷ all orders</small></article>
+ <article class=dash-kpi><span>Average paid order</span><strong>KSh {{ '{:,.2f}'.format(stats.average_order_value) }}</strong><small>Verified revenue ÷ paid orders</small></article>
+ <article class=dash-kpi><span>Open support</span><strong>{{ stats.tickets }}</strong><small>Workspace support tickets</small></article>
+ </div>
+ <div class=dash-panels>
+ <section class=dash-panel><h2>Revenue performance</h2><p class=dash-sub>Monthly verified revenue · last six months</p><div class=dash-bars>{% for m in trend %}<div class=dash-bar-wrap><div class=dash-bar title="KSh {{ '{:,.2f}'.format(m.revenue) }}" style="height:{{ m.bar }}%"></div><small>{{ m.label }}</small></div>{% endfor %}</div><p class=dash-sub style='margin-top:12px'>Only orders with confirmed successful payment are counted. This is not a forecast.</p></section>
+ <section class=dash-panel><h2>Revenue by product</h2><p class=dash-sub>Verified order revenue across the five approved products</p>{% for p in mix %}<div class=dash-product><div><strong>{{ p.name }}</strong><div class=dash-track><div class=dash-fill style="width:{{ p.share }}%"></div></div></div><strong>{{ p.share }}%</strong></div>{% endfor %}{% if not stats.paid_orders %}<p class=dash-sub>No verified product revenue recorded yet.</p>{% endif %}</section>
+ </div>
+ <div class=heading style='margin-top:26px'><div><div class=eyebrow>YOUR PRODUCT SUITE</div><h2 style='margin:7px 0'>Five products. One workspace.</h2><p class=muted>Open a product to manage its records, workflows and performance.</p></div><a class=dash-link href="{{ url_for('vanman_suite.hub') }}">Product centre →</a></div>
+ <div class=dash-products>
+ <a class=dash-product-card href="{{ url_for('crm') }}"><div class=eyebrow>01 · CUSTOMER RELATIONSHIPS</div><h3>Vanman CRM</h3><p>Contacts, companies, deals, follow-ups and sales activity.</p></a>
+ <a class=dash-product-card href="{{ url_for('vanman_suite.product',slug='workflowgenius') }}"><div class=eyebrow>02 · WORKFLOW MANAGEMENT</div><h3>WorkflowGenius</h3><p>Workflow templates, runs, assignments and approvals.</p></a>
+ <a class=dash-product-card href="{{ url_for('vanman_suite.product',slug='commercepilot') }}"><div class=eyebrow>03 · COMMERCE OPERATIONS</div><h3>CommercePilot</h3><p>Products, stock movements, reservations and order records.</p></a>
+ <a class=dash-product-card href="{{ url_for('vanman_suite.product',slug='supportbot') }}"><div class=eyebrow>04 · CUSTOMER SUPPORT</div><h3>SupportBot</h3><p>Support tickets, reviewed knowledge and human handoffs.</p></a>
+ <a class=dash-product-card href="{{ url_for('vanman_suite.product',slug='profitpilot') }}"><div class=eyebrow>05 · FINANCIAL VISIBILITY</div><h3>ProfitPilot</h3><p>Income, expenses, cash flow and assumption-based forecasts.</p></a>
+ </div>
+ <section class=dash-panel><div class=heading><div><h2>Recent orders</h2><p class=dash-sub>Latest workspace order activity</p></div><a class=dash-link href="{{ url_for('my_orders') }}">View all →</a></div>{% for o in orders %}<div class=row><div><strong>{{ o.order_number }}</strong><small>{{ o.created_at.strftime('%d %b %Y') }} · KSh {{ '{:,.2f}'.format(o.amount_kes) }}</small></div><span class=status>{{ o.status|replace('_',' ')|title }}</span></div>{% else %}<p class=muted>No orders yet. Explore the five products to get started.</p>{% endfor %}</section>
+ """,u=u,w=w,stats=stats,orders=orders,trend=trend,mix=mix)
 
 @app.get("/app/products")
 @require_login
@@ -1020,8 +1081,49 @@ def analytics():
    "paid_orders":"select count(*) from public.v2_service_orders where workspace_id=cast(:w as uuid) and status in ('paid','queued','processing','delivered')",
    "revenue_kes":"select coalesce(sum(amount_kes),0) from public.v2_service_orders where workspace_id=cast(:w as uuid) and status in ('paid','queued','processing','delivered')",
    "contacts":"select count(*) from public.v2_crm_contacts where workspace_id=cast(:w as uuid)",
-   "open_tickets":"select count(*) from public.v2_desk_tickets where workspace_id=cast(:w as uuid) and status not in ('resolved','closed')"}.items()}
- return page("Analytics","""<div class=heading><div><div class=eyebrow>VANMAN ANALYTICS</div><h1>Business overview</h1></div></div><div class=metrics>{% for k,v in stats.items() %}<div class=metric><span>{{ k|replace('_',' ')|title }}</span><strong>{% if k=='revenue_kes' %}KSh {{ '{:,.2f}'.format(v) }}{% else %}{{ v }}{% endif %}</strong></div>{% endfor %}</div><section class=panel><p class=muted>Revenue includes only orders with a verified successful payment. Pending and failed transactions are excluded.</p></section>""",stats=stats)
+   "deals":"select count(*) from public.v2_crm_deals where workspace_id=cast(:w as uuid)",
+   "open_tickets":"select count(*) from public.v2_desk_tickets where workspace_id=cast(:w as uuid) and status not in ('resolved','closed')",
+   "suite_records":"select count(*) from public.v2_suite_records where workspace_id=cast(:w as uuid)"}.items()}
+  stats["conversion_rate"]=round(stats["paid_orders"]/stats["orders"]*100,1) if stats["orders"] else 0
+  stats["average_order_value"]=round(float(stats["revenue_kes"])/stats["paid_orders"],2) if stats["paid_orders"] else 0
+  product_rows=[dict(x) for x in c.execute(text("""select p.name,count(o.id)::int orders,
+    coalesce(sum(o.amount_kes) filter(where o.status in ('paid','queued','processing','delivered')),0)::numeric revenue
+    from public.v2_products p left join public.v2_service_orders o on o.product_id=p.id and o.workspace_id=cast(:w as uuid)
+    where p.slug in ('crm','workflowgenius-ai','commercepilot-ai','supportbot-ai','profitpilot-ai')
+    group by p.name order by revenue desc,p.name"""),{"w":w["id"]}).mappings()]
+  max_revenue=max([float(x["revenue"]) for x in product_rows] or [0]) or 1
+  for x in product_rows:x["bar"]=max(2,round(float(x["revenue"])/max_revenue*100))
+  trend=[dict(x) for x in c.execute(text("""select to_char(month_start,'Mon YYYY') label,
+    coalesce(sum(o.amount_kes),0)::numeric revenue,count(o.id)::int paid_orders
+    from generate_series(date_trunc('month',now())-interval '5 months',date_trunc('month',now()),interval '1 month') month_start
+    left join public.v2_service_orders o on o.workspace_id=cast(:w as uuid)
+      and date_trunc('month',o.created_at)=month_start and o.status in ('paid','queued','processing','delivered')
+    group by month_start order by month_start"""),{"w":w["id"]}).mappings()]
+  peak=max([float(x["revenue"]) for x in trend] or [0]) or 1
+  for x in trend:x["bar"]=max(2,round(float(x["revenue"])/peak*100))
+ return page("Analytics","""<style>
+ .an-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:13px;margin:20px 0}
+ .an-kpi,.an-panel{background:#fff;border:1px solid #e4eaf4;border-radius:16px;padding:19px;box-shadow:0 7px 22px #142a4a08}
+ .an-kpi span{font-size:12px;color:#738099}.an-kpi strong{display:block;font-size:24px;margin:8px 0;color:#1b2e50}
+ .an-grid{display:grid;grid-template-columns:1.3fr 1fr;gap:15px}.an-panel h2{font-size:17px;margin:0 0 5px}.an-muted{font-size:12px;color:#7a879b;margin:0 0 16px}
+ .an-bars{height:190px;display:flex;align-items:end;gap:12px;border-bottom:1px solid #e9eef5}.an-bar-col{height:100%;flex:1;display:flex;flex-direction:column;justify-content:end;align-items:center;gap:7px}.an-bar{width:55%;min-height:3px;background:linear-gradient(180deg,#5a98ff,#315be8);border-radius:6px 6px 0 0}.an-bar-col small{font-size:10px;color:#77849a}
+ .an-product{padding:11px 0;border-bottom:1px solid #edf1f6}.an-product-head{display:flex;justify-content:space-between;gap:12px;font-size:12px}.an-track{height:8px;background:#edf1f7;border-radius:8px;margin-top:8px;overflow:hidden}.an-fill{height:100%;background:#4777e8;border-radius:8px}
+ @media(max-width:720px){.an-grid{grid-template-columns:1fr}}
+ </style><div class=heading><div><div class=eyebrow>VANMAN BUSINESS INTELLIGENCE</div><h1>Analytics &amp; performance</h1><p class=muted>Live workspace indicators calculated from your own records and confirmed payments.</p></div><span class=role>Workspace: {{ w.name }}</span></div>
+ <div class=an-kpis>
+ <article class=an-kpi><span>Verified revenue</span><strong>KSh {{ '{:,.2f}'.format(stats.revenue_kes) }}</strong></article>
+ <article class=an-kpi><span>Paid orders</span><strong>{{ stats.paid_orders }} / {{ stats.orders }}</strong></article>
+ <article class=an-kpi><span>Conversion rate</span><strong>{{ stats.conversion_rate }}%</strong></article>
+ <article class=an-kpi><span>Average order value</span><strong>KSh {{ '{:,.2f}'.format(stats.average_order_value) }}</strong></article>
+ <article class=an-kpi><span>CRM contacts</span><strong>{{ stats.contacts }}</strong></article>
+ <article class=an-kpi><span>Sales pipeline deals</span><strong>{{ stats.deals }}</strong></article>
+ <article class=an-kpi><span>Open support tickets</span><strong>{{ stats.open_tickets }}</strong></article>
+ <article class=an-kpi><span>Suite records</span><strong>{{ stats.suite_records }}</strong></article>
+ </div>
+ <div class=an-grid><section class=an-panel><h2>Revenue trend</h2><p class=an-muted>Monthly confirmed revenue · six-month view</p><div class=an-bars>{% for m in trend %}<div class=an-bar-col><div class=an-bar title="KSh {{ '{:,.2f}'.format(m.revenue) }}" style="height:{{ m.bar }}%"></div><small>{{ m.label }}</small></div>{% endfor %}</div></section>
+ <section class=an-panel><h2>Product revenue mix</h2><p class=an-muted>Verified order revenue by approved product</p>{% for p in product_rows %}<div class=an-product><div class=an-product-head><strong>{{ p.name }}</strong><span>KSh {{ '{:,.2f}'.format(p.revenue) }}</span></div><div class=an-track><div class=an-fill style="width:{{ p.bar }}%"></div></div><p class=an-muted style='margin:5px 0 0'>{{ p.orders }} orders</p></div>{% endfor %}</section></div>
+ <section class='an-panel' style='margin-top:15px'><h2>How these metrics are calculated</h2><p class=an-muted>Verified revenue = sum of orders in paid, queued, processing or delivered states. Conversion rate = paid orders ÷ all orders × 100. Average order value = verified revenue ÷ paid orders. Pending and failed payments are excluded. These are historical indicators, not forecasts.</p></section>
+ """,stats=stats,product_rows=product_rows,trend=trend,w=w)
 
 @app.route("/app/developer",methods=["GET","POST"])
 @require_login
