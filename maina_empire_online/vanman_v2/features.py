@@ -774,4 +774,68 @@ def register(app, h):
             """), {"w": g.api_key["workspace_id"]}).mappings()]
         return jsonify(data=rows, count=len(rows))
 
+
+    @bp.route("/app/analytics/business-insights", methods=["GET", "POST"])
+    @require_login
+    def business_insights():
+        from vanman_v2.business_metrics import calculate_business_metrics
+        fields = [
+            ("revenue", "Revenue", "Finance"), ("cost_of_goods", "Cost of goods sold", "Finance"),
+            ("operating_expenses", "Operating expenses", "Finance"), ("taxes", "Taxes", "Finance"),
+            ("interest", "Interest / finance costs", "Finance"), ("fixed_costs", "Fixed costs", "Break-even"),
+            ("selling_price", "Average selling price per unit", "Break-even"),
+            ("variable_cost_per_unit", "Variable cost per unit", "Break-even"),
+            ("marketing_spend", "Marketing spend", "Sales & customers"),
+            ("new_customers", "New customers acquired", "Sales & customers"),
+            ("average_order_value", "Average order value", "Sales & customers"),
+            ("purchases_per_year", "Purchases per customer / year", "Sales & customers"),
+            ("retention_years", "Customer retention (years)", "Sales & customers"),
+            ("leads", "Total leads", "Sales & customers"), ("deals_won", "Deals won", "Sales & customers"),
+            ("marketing_attributed_revenue", "Revenue attributed to marketing", "Sales & customers"),
+            ("cash_balance", "Available cash balance", "Cash & operations"),
+            ("monthly_cash_burn", "Monthly net cash burn", "Cash & operations"),
+            ("average_daily_units", "Average units sold per day", "Inventory & service"),
+            ("supplier_lead_days", "Supplier lead time (days)", "Inventory & service"),
+            ("safety_stock_units", "Safety stock units", "Inventory & service"),
+            ("tickets_total", "Support tickets received", "Inventory & service"),
+            ("tickets_on_time", "Tickets resolved within SLA", "Inventory & service"),
+            ("billable_hours", "Billable team hours", "Inventory & service"),
+            ("available_hours", "Available team hours", "Inventory & service"),
+            ("average_inventory_value", "Average inventory value", "Inventory & service"),
+        ]
+        values = {key: (request.form.get(key, "") if request.method == "POST" else "") for key, _, _ in fields}
+        results = calculate_business_metrics(values) if request.method == "POST" else None
+        labels = [
+            ("gross_profit", "Gross profit", "KSh"), ("operating_profit", "Operating profit", "KSh"),
+            ("net_profit", "Net profit", "KSh"), ("gross_margin_pct", "Gross margin", "%"),
+            ("net_margin_pct", "Net profit margin", "%"), ("break_even_units", "Break-even sales volume", "units"),
+            ("customer_acquisition_cost", "Customer acquisition cost (CAC)", "KSh"),
+            ("customer_lifetime_value", "Customer lifetime value (CLV)", "KSh"),
+            ("clv_to_cac_ratio", "CLV : CAC ratio", "x"), ("lead_conversion_pct", "Lead conversion rate", "%"),
+            ("return_on_ad_spend", "Return on ad spend (ROAS)", "x"),
+            ("cash_runway_months", "Cash runway", "months"),
+            ("inventory_reorder_point_units", "Inventory reorder point", "units"),
+            ("support_sla_pct", "Support SLA attainment", "%"),
+            ("team_utilization_pct", "Team capacity utilization", "%"),
+            ("inventory_turnover", "Inventory turnover", "x"),
+        ]
+        return page("Business Insights & Calculators", """<div class=heading><div><div class=eyebrow>PROFITPILOT · BUSINESS MANAGEMENT</div><h1>Business Insights &amp; Calculators</h1><p class=muted>Use your company's own figures to calculate profitability, customer economics, sales performance, cash runway, stock levels and service quality.</p></div><span class=role>Workspace private</span></div>
+        <section class=panel><h2>Enter your business figures</h2><p class=brief>Figures are calculated when you submit this form and are not saved to your workspace. Use the same reporting period and currency for comparable inputs. Missing values are treated as zero.</p>
+        <form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}">
+        {% for group in ['Finance','Break-even','Sales & customers','Cash & operations','Inventory & service'] %}
+        <h3>{{ group }}</h3><div class=split>{% for key,label,section in fields if section==group %}
+        <label class=field>{{ label }}<input type=number min=0 step=0.01 name="{{ key }}" value="{{ values[key] }}" inputmode=decimal></label>
+        {% endfor %}</div>{% endfor %}
+        <button class=button type=submit>Calculate business performance</button></form></section>
+        {% if results is not none %}<section class=panel><div class=eyebrow>CALCULATED RESULTS</div><h2>Your operating scorecard</h2><div class=split>{% for key,label,unit in labels %}<article class=metric><span>{{ label }}</span><strong>{% if results[key] is none %}—{% else %}{{ '{:,.2f}'.format(results[key]) }}{% endif %}</strong><small>{{ unit }}{% if results[key] is none %} · enter a valid denominator to calculate{% endif %}</small></article>{% endfor %}</div>
+        <p class=brief>These are management indicators, not audited accounts or tax advice. Confirm accounting treatment with your accountant before filing or making regulated decisions.</p></section>{% endif %}
+        <section class=panel><h2>How the formulas work</h2><div class=split>
+        <div><strong>Profitability</strong><p class=brief>Gross profit = revenue − cost of goods sold. Operating profit = gross profit − operating expenses. Net profit = operating profit − taxes − interest.</p></div>
+        <div><strong>Break-even</strong><p class=brief>Break-even units = fixed costs ÷ (selling price per unit − variable cost per unit).</p></div>
+        <div><strong>Customer economics</strong><p class=brief>CAC = marketing spend ÷ new customers. CLV = average order value × purchases per year × retention years × gross margin.</p></div>
+        <div><strong>Growth &amp; cash</strong><p class=brief>Conversion = deals won ÷ leads. ROAS = marketing-attributed revenue ÷ marketing spend. Cash runway = cash balance ÷ monthly cash burn.</p></div>
+        <div><strong>Inventory &amp; service</strong><p class=brief>Reorder point = average daily demand × supplier lead time + safety stock. SLA attainment = on-time tickets ÷ total tickets.</p></div>
+        <div><strong>Team &amp; stock</strong><p class=brief>Utilization = billable hours ÷ available hours. Inventory turnover = cost of goods sold ÷ average inventory value.</p></div>
+        </div></section>""", fields=fields, values=values, results=results, labels=labels)
+
     app.register_blueprint(bp)
