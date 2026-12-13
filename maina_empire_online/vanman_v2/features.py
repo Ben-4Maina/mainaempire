@@ -40,6 +40,14 @@ def product_gate_for_path(path):
         return gates[path]
     if path.startswith("/app/crm/"):
         return "crm"
+    if path.startswith("/app/desk/"):
+        return "supportbot-ai"
+    if path.startswith("/app/analytics/"):
+        return "profitpilot-ai"
+    if path.startswith("/app/developer/"):
+        return "connect-developer"
+    if path.startswith("/app/files/"):
+        return "desk-cloud"
     return product_key_for_suite_path(path)
 
 BUCKET = "vanman-workspace-files"
