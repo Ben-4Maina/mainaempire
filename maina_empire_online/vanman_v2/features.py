@@ -24,6 +24,10 @@ bp = Blueprint("vanman_features", __name__)
 
 def product_gate_for_path(path):
     """Map authenticated product workspace routes to their purchase entitlement."""
+    # Credential inspection/revocation remains available after expiry for
+    # security cleanup; creation is still owner/admin-only and paid-gated.
+    if path == "/app/developer/keys" or path.startswith("/app/developer/keys/"):
+        return None
     gates = {
         "/app/crm": "crm",
         "/app/desk": "supportbot-ai",
