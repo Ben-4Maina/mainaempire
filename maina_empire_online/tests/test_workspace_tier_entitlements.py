@@ -5,6 +5,7 @@ from vanman_v2.entitlements import (
     product_key_for_suite_path,
     workspace_billing_grants_access,
 )
+from vanman_v2.features import product_gate_for_path
 
 
 class WorkspaceTierEntitlementPolicyTests(unittest.TestCase):
@@ -28,6 +29,16 @@ class WorkspaceTierEntitlementPolicyTests(unittest.TestCase):
         self.assertIsNone(product_key_for_suite_path("/app/suite/not-a-product"))
         self.assertIsNone(product_key_for_suite_path("/app/plan"))
         self.assertIsNone(product_key_for_suite_path("/products/supportbot"))
+
+    def test_shared_workspace_routes_map_to_the_five_product_entitlements(self):
+        self.assertEqual(product_gate_for_path("/app/analytics"), "profitpilot-ai")
+        self.assertEqual(product_gate_for_path("/app/forecast"), "profitpilot-ai")
+        self.assertEqual(product_gate_for_path("/app/desk"), "supportbot-ai")
+        self.assertIsNone(product_gate_for_path("/app/developer/keys"))
+        self.assertIsNone(product_gate_for_path("/app/developer/keys/key-id/revoke"))
+        self.assertEqual(product_gate_for_path("/app/files"), "desk-cloud")
+        self.assertEqual(product_gate_for_path("/app/files/file-id/download"), "desk-cloud")
+        self.assertEqual(product_gate_for_path("/app/desk/tickets"), "supportbot-ai")
 
     def test_active_subscription_grants_access_only_during_paid_period(self):
         self.assertTrue(workspace_billing_grants_access("active", True, False))

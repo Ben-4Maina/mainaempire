@@ -538,7 +538,12 @@ def require_verified_workspace_payment():
  if app.testing:
   return None
  # Keep public pages, billing, and owner controls available before payment.
- if not request.path.startswith("/app") or request.path.startswith("/app/plan"):
+ if (not request.path.startswith("/app")
+     or request.path.startswith("/app/plan")
+     or request.path == "/app/developer/keys"
+     or request.path.startswith("/app/developer/keys/")):
+  # Keep key inspection/revocation available after expiry so an owner can
+  # disable exposed credentials even when paid product access has lapsed.
   return None
  user=current_user()
  if not user or not configured():
@@ -548,12 +553,26 @@ def require_verified_workspace_payment():
   return None
  try:
   w=workspace(user)
-  with user_db(user) as c:
-   paid=c.execute(text("""select 1 from public.v2_workspace_billing_subscriptions
-    where workspace_id=cast(:w as uuid)
-      and status in ('active','past_due','non_renewing')
-      and current_period_end>now()
-    limit 1"""),{"w":w["id"]}).first()
+  # Billing and entitlement ledgers are deliberately server-only (RLS enabled,
+  # no client policies). Read them with the privileged server connection only
+  # after workspace(user) has verified this user is a member of this workspace.
+  with engine().connect() as c:
+   paid=c.execute(text("""select
+      exists(
+       select 1 from public.v2_workspace_billing_subscriptions
+       where workspace_id=cast(:w as uuid)
+         and ((status in ('active','non_renewing') and current_period_end>now())
+           or (status='past_due' and grace_ends_at>now()))
+      )
+      or exists(
+       select 1 from public.v2_subscriptions s
+       join public.v2_products p on p.id=s.product_id
+       where s.workspace_id=cast(:w as uuid)
+         and p.slug in ('crm','workflowgenius-ai','commercepilot-ai','supportbot-ai','profitpilot-ai')
+         and s.status='active'
+         and (s.starts_at is null or s.starts_at<=now())
+         and (s.ends_at is null or s.ends_at>now())
+      )"""),{"w":w["id"]}).scalar_one()
   if paid:
    return None
   flash("Payment is not confirmed or your monthly access has expired. Renew your plan to reopen the five product workspaces.","error")
@@ -1262,6 +1281,7 @@ def analytics():
 def developer():
  u=current_user();w=workspace(u);issued=session.pop("v2_api_key",None)
  if request.method=="POST":
+  if w.get("role") not in ("owner","admin"):abort(403)
   label=request.form.get("label","").strip()
   if len(label)<2:flash("Enter a key label.","error")
   else:
@@ -1269,7 +1289,7 @@ def developer():
    with engine().begin() as c:c.execute(text("insert into public.v2_api_keys(workspace_id,label,prefix,key_hash) values(cast(:w as uuid),:l,:p,:h)"),
     {"w":w["id"],"l":label[:100],"p":raw[:16],"h":hashlib.sha256(raw.encode()).hexdigest()})
    session["v2_api_key"]=raw;return redirect(url_for("developer"))
- return page("Connect & Developer","""<div class=heading><div><div class=eyebrow>CONNECT & DEVELOPER</div><h1>Developer workspace</h1><a href="{{ url_for('developer_apps') }}">Manage connected apps →</a> · <a href="{{ url_for('vanman_features.api_keys') }}">API keys</a> · <a href="{{ url_for('vanman_features.api_docs') }}">API docs</a></div></div>{% if issued %}<section class='panel warning'><h2>Copy your API key now</h2><p>This is the only time it will be shown.</p><div class=keybox>{{ issued }}</div></section>{% endif %}<section class=panel><h2>Create API key</h2><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Key label<input name=label required placeholder='Production app'></label><button class=button>Generate key</button></form></section>""",issued=issued)
+ return page("Connect & Developer","""<div class=heading><div><div class=eyebrow>CONNECT & DEVELOPER</div><h1>Developer workspace</h1><a href="{{ url_for('developer_apps') }}">Manage connected apps →</a> · <a href="{{ url_for('vanman_features.api_keys') }}">API keys</a> · <a href="{{ url_for('vanman_features.api_docs') }}">API docs</a></div></div>{% if issued %}<section class='panel warning'><h2>Copy your API key now</h2><p>This is the only time it will be shown.</p><div class=keybox>{{ issued }}</div></section>{% endif %}<section class=panel><h2>Create API key</h2>{% if can_manage %}<form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Key label<input name=label required placeholder='Production app'></label><button class=button>Generate key</button></form>{% else %}<p class=muted>Only workspace owners and admins can create API keys.</p>{% endif %}</section>""",issued=issued,can_manage=w.get("role") in ("owner","admin"))
 
 @app.get("/admin")
 @require_admin
@@ -1489,6 +1509,7 @@ def desk_reply(ticket_id):
 def developer_apps():
  u=current_user();w=workspace(u)
  if request.method=="POST":
+  if w.get("role") not in ("owner","admin"):abort(403)
   name=request.form.get("name","").strip();description=request.form.get("description","").strip()
   if len(name)<2:flash("Enter an application name.","error")
   else:
@@ -1498,7 +1519,7 @@ def developer_apps():
   return redirect(url_for("developer_apps"))
  with user_db(u) as conn:
   apps=[dict(x) for x in conn.execute(text("select id::text,name,description,active,created_at from public.v2_developer_apps where workspace_id=cast(:w as uuid) order by created_at desc"),{"w":w["id"]}).mappings()]
- return page("Developer Apps","""<div class=heading><div><div class=eyebrow>CONNECT & DEVELOPER</div><h1>Connected applications</h1></div></div><div class=split><section class=panel><h2>Register an application</h2><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Application name<input name=name required></label><label class=field>Description<textarea name=description rows=3></textarea></label><button class=button>Create app</button></form></section><section class=panel><h2>Your apps</h2>{% for a in apps %}<div class=row><div><strong>{{ a.name }}</strong><small>{{ a.description }}</small></div><span class=status>{{ 'Active' if a.active else 'Paused' }}</span></div>{% else %}<p class=muted>No applications registered.</p>{% endfor %}</section></div>""",apps=apps)
+ return page("Developer Apps","""<div class=heading><div><div class=eyebrow>CONNECT & DEVELOPER</div><h1>Connected applications</h1></div></div><div class=split><section class=panel><h2>Register an application</h2>{% if can_manage %}<form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Application name<input name=name required></label><label class=field>Description<textarea name=description rows=3></textarea></label><button class=button>Create app</button></form>{% else %}<p class=muted>Only workspace owners and admins can register applications.</p>{% endif %}</section><section class=panel><h2>Your apps</h2>{% for a in apps %}<div class=row><div><strong>{{ a.name }}</strong><small>{{ a.description }}</small></div><span class=status>{{ 'Active' if a.active else 'Paused' }}</span></div>{% else %}<p class=muted>No applications registered.</p>{% endfor %}</section></div>""",apps=apps,can_manage=w.get("role") in ("owner","admin"))
 
 from vanman_v2.features import register as register_vanman_features
 register_vanman_features(app, globals())

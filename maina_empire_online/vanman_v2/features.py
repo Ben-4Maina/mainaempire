@@ -24,10 +24,17 @@ bp = Blueprint("vanman_features", __name__)
 
 def product_gate_for_path(path):
     """Map authenticated product workspace routes to their purchase entitlement."""
+    # Credential inspection/revocation remains available after expiry for
+    # security cleanup; creation is still owner/admin-only and paid-gated.
+    if path == "/app/developer/keys" or path.startswith("/app/developer/keys/"):
+        return None
     gates = {
         "/app/crm": "crm",
-        "/app/desk": "desk-cloud",
-        "/app/analytics": "analytics",
+        "/app/desk": "supportbot-ai",
+        "/app/analytics": "profitpilot-ai",
+        "/app/forecast": "profitpilot-ai",
+        # Shared workspace utilities are available to customers with any one
+        # of the five approved product subscriptions or a paid workspace tier.
         "/app/developer": "connect-developer",
         "/app/developer/apps": "connect-developer",
         "/app/developer/keys": "connect-developer",
@@ -38,6 +45,14 @@ def product_gate_for_path(path):
         return gates[path]
     if path.startswith("/app/crm/"):
         return "crm"
+    if path.startswith("/app/desk/"):
+        return "supportbot-ai"
+    if path.startswith("/app/analytics/"):
+        return "profitpilot-ai"
+    if path.startswith("/app/developer/"):
+        return "connect-developer"
+    if path.startswith("/app/files/"):
+        return "desk-cloud"
     return product_key_for_suite_path(path)
 
 BUCKET = "vanman-workspace-files"
@@ -89,10 +104,6 @@ def register(app, h):
         w = workspace(user)
         with user_db(user) as conn:
             plan_key = conn.execute(text("select plan_key from public.v2_workspaces where id=cast(:w as uuid)"), {"w": w["id"]}).scalar_one()
-            billing = conn.execute(text("""select plan_key,status,amount_kes,current_period_start,current_period_end,
-                grace_ends_at,cancel_at_period_end,paystack_subscription_code
-                from public.v2_workspace_billing_subscriptions where workspace_id=cast(:w as uuid)"""),
-                {"w": w["id"]}).mappings().first()
             active = [dict(row) for row in conn.execute(text("""
                 select p.name,p.slug,s.status,s.billing_cycle,s.starts_at,s.ends_at
                 from public.v2_subscriptions s join public.v2_products p on p.id=s.product_id
@@ -109,7 +120,13 @@ def register(app, h):
                 "Private files": conn.execute(text("select count(*) from public.v2_files where workspace_id=cast(:w as uuid)"), {"w": w["id"]}).scalar_one(),
                 "Team members": conn.execute(text("select count(*) from public.v2_workspace_members where workspace_id=cast(:w as uuid)"), {"w": w["id"]}).scalar_one(),
             }
+        # Billing and custom plan-feature ledgers are server-only tables. Keep
+        # their reads on the privileged server connection, always workspace-scoped.
         with engine().connect() as conn:
+            billing = conn.execute(text("""select plan_key,status,amount_kes,current_period_start,current_period_end,
+                grace_ends_at,cancel_at_period_end,paystack_subscription_code
+                from public.v2_workspace_billing_subscriptions where workspace_id=cast(:w as uuid)"""),
+                {"w": w["id"]}).mappings().first()
             custom = [dict(x) for x in conn.execute(text("""
                 select product_key,feature_name,created_at
                 from public.v2_workspace_plan_features
@@ -297,15 +314,32 @@ def register(app, h):
         ensure_workspace(user)
         w = workspace(user)
         with user_db(user) as conn:
-            individual = conn.execute(text("""
-                select 1 from public.v2_subscriptions s
-                join public.v2_products p on p.id=s.product_id
-                where s.workspace_id=cast(:w as uuid) and p.slug=:slug
-                  and s.status='active'
-                  and (s.starts_at is null or s.starts_at<=now())
-                  and (s.ends_at is null or s.ends_at>now())
-                limit 1
-            """), {"w": w["id"], "slug": slug}).first()
+            if slug in ("connect-developer", "desk-cloud"):
+                # These are shared workspace utilities rather than separate
+                # products in the approved five-product catalogue.
+                individual = conn.execute(text("""
+                    select 1 from public.v2_subscriptions s
+                    join public.v2_products p on p.id=s.product_id
+                    where s.workspace_id=cast(:w as uuid)
+                      and p.slug in ('crm','workflowgenius-ai','commercepilot-ai','supportbot-ai','profitpilot-ai')
+                      and s.status='active'
+                      and (s.starts_at is null or s.starts_at<=now())
+                      and (s.ends_at is null or s.ends_at>now())
+                    limit 1
+                """), {"w": w["id"]}).first()
+            else:
+                individual = conn.execute(text("""
+                    select 1 from public.v2_subscriptions s
+                    join public.v2_products p on p.id=s.product_id
+                    where s.workspace_id=cast(:w as uuid) and p.slug=:slug
+                      and s.status='active'
+                      and (s.starts_at is null or s.starts_at<=now())
+                      and (s.ends_at is null or s.ends_at>now())
+                    limit 1
+                """), {"w": w["id"], "slug": slug}).first()
+        # Workspace billing is intentionally not readable by authenticated
+        # database sessions. The workspace ID above is membership-verified.
+        with engine().connect() as conn:
             billing = conn.execute(text("""
                 select status,
                        (current_period_end is not null and current_period_end>now()) as period_valid,
@@ -313,10 +347,10 @@ def register(app, h):
                 from public.v2_workspace_billing_subscriptions
                 where workspace_id=cast(:w as uuid)
             """), {"w": w["id"]}).mappings().first()
-            tier_access = bool(billing and workspace_billing_grants_access(
-                billing["status"], billing["period_valid"], billing["grace_valid"]
-            ))
-            return bool(individual or tier_access)
+        tier_access = bool(billing and workspace_billing_grants_access(
+            billing["status"], billing["period_valid"], billing["grace_valid"]
+        ))
+        return bool(individual or tier_access)
 
     @bp.before_app_request
     def enforce_product_entitlements():
@@ -567,9 +601,9 @@ def register(app, h):
     def business_settings():
         user = current_user()
         w = workspace(user)
-        if w.get("role") not in ("owner", "admin"):
-            abort(403)
         if request.method == "POST":
+            if w.get("role") not in ("owner", "admin"):
+                abort(403)
             business_name = str(request.form.get("business_name") or "").strip()
             if len(business_name) < 2 or len(business_name) > 100:
                 flash("Business name must be between 2 and 100 characters.", "error")
@@ -583,8 +617,8 @@ def register(app, h):
                 flash("Business / workspace name updated.", "success")
                 return redirect(url_for("vanman_features.business_settings"))
         return page("Business settings", """<div class=heading><div><div class=eyebrow>BUSINESS CONTROL CENTRE</div><h1>Business settings</h1><p class=muted>Manage your workspace identity, access credentials and the core records used to run your business.</p></div></div>
-        <div class=split><section class=panel><h2>Business identity</h2><p class=muted>This name appears as your Vanman workspace name. It does not change your legal registration details.</p><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Business / workspace name<input name=business_name required minlength=2 maxlength=100 value="{{ business_name }}"></label><button class=button>Save business name</button></form></section>
-        <section class=panel><h2>Business access keys</h2><p class=muted>Create, view metadata for and revoke workspace API keys. A new secret is shown only once; store it securely and never share it in browser-side code.</p><a class=button href="{{ url_for('developer') }}">Create API key</a> <a class='button secondary' href="{{ url_for('vanman_features.api_keys') }}">Manage existing keys</a></section></div>
+        <div class=split><section class=panel><h2>Business identity</h2><p class=muted>This name appears as your Vanman workspace name. It does not change your legal registration details.</p>{% if can_manage %}<form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Business / workspace name<input name=business_name required minlength=2 maxlength=100 value="{{ business_name }}"></label><button class=button>Save business name</button></form>{% else %}<p class=muted>Only workspace owners and admins can edit business identity.</p>{% endif %}</section>
+        <section class=panel><h2>Business access keys</h2><p class=muted>Create, view metadata for and revoke workspace API keys. A new secret is shown only once; store it securely and never share it in browser-side code.</p>{% if can_manage %}<a class=button href="{{ url_for('developer') }}">Create API key</a> <a class='button secondary' href="{{ url_for('vanman_features.api_keys') }}">Manage existing keys</a>{% else %}<p class=muted>Only workspace owners and admins can manage API keys.</p>{% endif %}</section></div>
         <h2 style="margin:24px 0 12px">Business management areas</h2><div class=cards>
         <a class=card href="{{ url_for('crm') }}"><h3>Customers & sales</h3><p>Contacts, leads, deals, tasks and appointments.</p></a>
         <a class=card href="{{ url_for('vanman_suite.product',slug='commercepilot') }}"><h3>Products & inventory</h3><p>Product records, SKU balances, stock movements and order records.</p></a>
@@ -594,7 +628,7 @@ def register(app, h):
         <a class=card href="{{ url_for('vanman_features.team') }}"><h3>People & permissions</h3><p>Invite team members and manage workspace access.</p></a>
         <a class=card href="{{ url_for('vanman_features.files') }}"><h3>Business documents</h3><p>Workspace files and shared records.</p></a>
         <a class=card href="{{ url_for('vanman_features.plan_center') }}"><h3>Plans & billing</h3><p>Subscription status, payment history and usage.</p></a>
-        </div>""", business_name=w.get("name") or "My business")
+        </div>""", business_name=w.get("name") or "My business", can_manage=w.get("role") in ("owner", "admin"))
 
     @bp.route("/app/developer/keys", methods=["GET"])
     @require_login
@@ -611,13 +645,15 @@ def register(app, h):
                 where workspace_id=cast(:w as uuid)
                 order by created_at desc
             """), {"w": w["id"]}).mappings()]
-        return page("API keys", """<div class=heading><div><div class=eyebrow>CONNECT & DEVELOPER</div><h1>API keys</h1><p class=muted>Keys are displayed only once. Revoke a key immediately if it is exposed.</p></div></div><section class=panel>{% for k in keys %}<div class=row><div><strong>{{ k.label }} · {{ k.prefix }}</strong><small>Created {{ k.created_at.strftime('%d %b %Y') }} · {% if k.last_used_at %}Last used {{ k.last_used_at.strftime('%d %b %Y') }}{% else %}Never used{% endif %}</small></div>{% if k.revoked_at %}<span class=status>Revoked</span>{% else %}<form method=post action="{{ url_for('vanman_features.revoke_key',key_id=k.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button class='button small secondary'>Revoke</button></form>{% endif %}</div>{% else %}<p class=muted>No API keys created yet.</p>{% endfor %}</section><p><a href="{{ url_for('developer') }}">Generate another key</a> · <a href="{{ url_for('vanman_features.api_docs') }}">API documentation</a></p>""", keys=keys)
+        return page("API keys", """<div class=heading><div><div class=eyebrow>CONNECT & DEVELOPER</div><h1>API keys</h1><p class=muted>Keys are displayed only once. Revoke a key immediately if it is exposed.</p></div></div><section class=panel>{% for k in keys %}<div class=row><div><strong>{{ k.label }} · {{ k.prefix }}</strong><small>Created {{ k.created_at.strftime('%d %b %Y') }} · {% if k.last_used_at %}Last used {{ k.last_used_at.strftime('%d %b %Y') }}{% else %}Never used{% endif %}</small></div>{% if k.revoked_at %}<span class=status>Revoked</span>{% elif can_manage %}<form method=post action="{{ url_for('vanman_features.revoke_key',key_id=k.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button class='button small secondary'>Revoke</button></form>{% else %}<span class=brief>Owner/admin only</span>{% endif %}</div>{% else %}<p class=muted>No API keys created yet.</p>{% endfor %}</section><p><a href="{{ url_for('developer') }}">Generate another key</a> · <a href="{{ url_for('vanman_features.api_docs') }}">API documentation</a></p>""", keys=keys, can_manage=w.get("role") in ("owner", "admin"))
 
     @bp.post("/app/developer/keys/<key_id>/revoke")
     @require_login
     def revoke_key(key_id):
         user = current_user()
         w = workspace(user)
+        if w.get("role") not in ("owner", "admin"):
+            abort(403)
         # Keep key management server-side: the table's RLS policy intentionally
         # denies direct client access. The workspace predicate prevents cross-
         # workspace revocation even though this connection uses server privileges.
@@ -655,16 +691,25 @@ def register(app, h):
                 if not key:
                     return jsonify(error="Invalid or revoked API key."), 401
                 entitled = conn.execute(text("""
-                    select 1 from public.v2_subscriptions s
-                    join public.v2_products p on p.id=s.product_id
-                    where s.workspace_id=cast(:w as uuid) and p.slug='connect-developer'
-                      and s.status='active'
-                      and (s.starts_at is null or s.starts_at<=now())
-                      and (s.ends_at is null or s.ends_at>now())
-                    limit 1
-                """), {"w": key["workspace_id"]}).first()
+                    select
+                      exists(
+                        select 1 from public.v2_subscriptions s
+                        join public.v2_products p on p.id=s.product_id
+                        where s.workspace_id=cast(:w as uuid)
+                          and p.slug in ('crm','workflowgenius-ai','commercepilot-ai','supportbot-ai','profitpilot-ai')
+                          and s.status='active'
+                          and (s.starts_at is null or s.starts_at<=now())
+                          and (s.ends_at is null or s.ends_at>now())
+                      )
+                      or exists(
+                        select 1 from public.v2_workspace_billing_subscriptions b
+                        where b.workspace_id=cast(:w as uuid)
+                          and ((b.status in ('active','non_renewing') and b.current_period_end>now())
+                            or (b.status='past_due' and b.grace_ends_at>now()))
+                      )
+                """), {"w": key["workspace_id"]}).scalar_one()
                 if not entitled:
-                    return jsonify(error="An active Vanman Connect & Developer subscription is required."), 403
+                    return jsonify(error="An active subscription to one of the five Vanman products or a paid workspace plan is required."), 403
                 count = conn.execute(text("""
                     select count(*) from public.v2_api_request_events
                     where api_key_id=cast(:id as uuid) and occurred_at>now()-interval '1 minute'
