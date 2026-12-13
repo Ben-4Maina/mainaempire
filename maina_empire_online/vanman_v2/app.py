@@ -78,21 +78,27 @@ h1,h2,h3,h4,strong,.metric strong,.dash-kpi strong,.suite-kpi strong{color:#f3f6
 a{color:#91b2ff}
 </style></head><body><header class=top><a class=brand href="{{ url_for('home') }}"><span>V</span>VANMAN ONE<small>UNIFIED BUSINESS OPERATING SYSTEM</small></a><nav class=nav>{% if user %}
 <a class="nav-link" href="{{ url_for('dashboard') }}">Overview</a>
-<a class="nav-link" href="{{ url_for('crm') }}">Vanman CRM</a>
-<a class="nav-link" href="{{ url_for('vanman_suite.product',slug='workflowgenius') }}">WorkflowGenius</a>
-<a class="nav-link" href="{{ url_for('vanman_suite.product',slug='commercepilot') }}">CommercePilot</a>
-<a class="nav-link" href="{{ url_for('vanman_suite.product',slug='supportbot') }}">SupportBot</a>
-<a class="nav-link" href="{{ url_for('vanman_suite.product',slug='profitpilot') }}">ProfitPilot</a>
-<a class="nav-link" href="{{ url_for('vanman_ai.assistant') }}">AI Agents</a>
-<a class="nav-link" href="{{ url_for('analytics') }}">Analytics</a>
-<a class="nav-link" href="{{ url_for('vanman_features.business_insights') }}">Business insights</a>
-<a class="nav-link" href="{{ url_for('my_orders') }}">Orders</a>
-<a class="nav-link" href="{{ url_for('vanman_features.plan_center') }}">Plans</a>
-<a class="nav-link" href="{{ url_for('vanman_features.team') }}">Team</a>
-<a class="nav-link" href="{{ url_for('vanman_features.business_settings') }}">Business settings</a>
-<a class="nav-link" href="{{ url_for('vanman_features.api_keys') }}">API keys</a>
-{% if admin %}<a class="nav-link" href="{{ url_for('vanman_features.owner_plan_management') }}">Admin plans</a><a class="nav-link" href="{{ url_for('vanman_features.launch_readiness') }}">Launch status</a>{% endif %}
-<form class=inline method=post action="{{ url_for('logout') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button>Sign out</button></form>{% else %}<a href="{{ url_for('public_products') }}">Products</a><a href="{{ url_for('vanman_features.public_plan_comparison') }}">Plans</a><a href="{{ url_for('login') }}">Sign in</a><a href="{{ url_for('admin_login') }}">Administrator</a><a class=button href="{{ url_for('signup') }}">Create account</a>{% endif %}</nav></header><main class=wrap>{% for category,msg in messages %}<div class="notice {{ category }}">{{ msg }}</div>{% endfor %}{{ body }}</main><footer class=footer>© {{ year }} Vanman Technologies · Secure business tools</footer></body></html>"""
+<details class="nav-menu"><summary class="nav-link">Products &amp; branches ▾</summary><div class=nav-dropdown>
+<a href="{{ url_for('crm') }}">Vanman CRM · Sales</a>
+<a href="{{ url_for('vanman_suite.product',slug='workflowgenius') }}">WorkflowGenius · Automation</a>
+<a href="{{ url_for('vanman_suite.product',slug='commercepilot') }}">CommercePilot · Operations</a>
+<a href="{{ url_for('vanman_suite.product',slug='supportbot') }}">SupportBot · Communication</a>
+<a href="{{ url_for('vanman_suite.product',slug='profitpilot') }}">ProfitPilot · Finance</a>
+</div></details>
+<details class="nav-menu"><summary class="nav-link">Business tools ▾</summary><div class=nav-dropdown>
+<a href="{{ url_for('vanman_features.business_insights') }}">Analytics &amp; insights</a>
+<a href="{{ url_for('vanman_ai.assistant') }}">Gemini business assistant</a>
+<a href="{{ url_for('vanman_features.team') }}">Team &amp; permissions</a>
+<a href="{{ url_for('my_orders') }}">Orders</a>
+<a href="{{ url_for('vanman_features.plan_center') }}">Plans &amp; access</a>
+</div></details>
+<details class="nav-menu"><summary class="nav-link">Settings ▾</summary><div class=nav-dropdown>
+<a href="{{ url_for('vanman_features.business_settings') }}">Business settings</a>
+<a href="{{ url_for('vanman_features.api_keys') }}">API keys</a>
+{% if admin %}<a href="{{ url_for('vanman_features.owner_plan_management') }}">Admin plans</a><a href="{{ url_for('vanman_features.launch_readiness') }}">Launch status</a>{% endif %}
+</div></details>
+<form class=inline method=post action="{{ url_for('logout') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button>Sign out</button></form>
+{% else %}<a href="{{ url_for('public_products') }}">Products</a><a href="{{ url_for('vanman_features.public_plan_comparison') }}">Plans</a><a href="{{ url_for('login') }}">Sign in</a><a class=button href="{{ url_for('signup') }}">Create account</a>{% endif %}</nav></header><main class=wrap>{% for category,msg in messages %}<div class="notice {{ category }}">{{ msg }}</div>{% endfor %}{{ body }}</main><footer class=footer>© {{ year }} Vanman Technologies · Secure business tools</footer></body></html>"""
 
 def page(title,body,**ctx):
  user=current_user()
