@@ -562,6 +562,40 @@ def register(app, h):
             flash(str(exc), "error")
         return redirect(url_for("vanman_features.files"))
 
+    @bp.route("/app/business-settings", methods=["GET", "POST"])
+    @require_login
+    def business_settings():
+        user = current_user()
+        w = workspace(user)
+        if w.get("role") not in ("owner", "admin"):
+            abort(403)
+        if request.method == "POST":
+            business_name = str(request.form.get("business_name") or "").strip()
+            if len(business_name) < 2 or len(business_name) > 100:
+                flash("Business name must be between 2 and 100 characters.", "error")
+            else:
+                with engine().begin() as conn:
+                    conn.execute(text("""
+                        update public.v2_workspaces
+                        set name=:name, updated_at=now()
+                        where id=cast(:w as uuid)
+                    """), {"name": business_name, "w": w["id"]})
+                flash("Business / workspace name updated.", "success")
+                return redirect(url_for("vanman_features.business_settings"))
+        return page("Business settings", """<div class=heading><div><div class=eyebrow>BUSINESS CONTROL CENTRE</div><h1>Business settings</h1><p class=muted>Manage your workspace identity, access credentials and the core records used to run your business.</p></div></div>
+        <div class=split><section class=panel><h2>Business identity</h2><p class=muted>This name appears as your Vanman workspace name. It does not change your legal registration details.</p><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Business / workspace name<input name=business_name required minlength=2 maxlength=100 value="{{ business_name }}"></label><button class=button>Save business name</button></form></section>
+        <section class=panel><h2>Business access keys</h2><p class=muted>Create, view metadata for and revoke workspace API keys. A new secret is shown only once; store it securely and never share it in browser-side code.</p><a class=button href="{{ url_for('developer') }}">Create API key</a> <a class='button secondary' href="{{ url_for('vanman_features.api_keys') }}">Manage existing keys</a></section></div>
+        <h2 style="margin:24px 0 12px">Business management areas</h2><div class=cards>
+        <a class=card href="{{ url_for('crm') }}"><h3>Customers & sales</h3><p>Contacts, leads, deals, tasks and appointments.</p></a>
+        <a class=card href="{{ url_for('vanman_suite.product',slug='commercepilot') }}"><h3>Products & inventory</h3><p>Product records, SKU balances, stock movements and order records.</p></a>
+        <a class=card href="{{ url_for('vanman_suite.product',slug='workflowgenius') }}"><h3>Processes & approvals</h3><p>Workflow templates, owners, run records and approval steps.</p></a>
+        <a class=card href="{{ url_for('vanman_suite.product',slug='supportbot') }}"><h3>Customer support</h3><p>Support records, reviewed knowledge and human handoffs.</p></a>
+        <a class=card href="{{ url_for('vanman_suite.product',slug='profitpilot') }}"><h3>Finance & forecasting</h3><p>Income, expenses, cash-flow notes and assumptions.</p></a>
+        <a class=card href="{{ url_for('vanman_features.team') }}"><h3>People & permissions</h3><p>Invite team members and manage workspace access.</p></a>
+        <a class=card href="{{ url_for('vanman_features.files') }}"><h3>Business documents</h3><p>Workspace files and shared records.</p></a>
+        <a class=card href="{{ url_for('vanman_features.plan_center') }}"><h3>Plans & billing</h3><p>Subscription status, payment history and usage.</p></a>
+        </div>""", business_name=w.get("name") or "My business")
+
     @bp.route("/app/developer/keys", methods=["GET"])
     @require_login
     def api_keys():
