@@ -34,7 +34,10 @@ class WorkspaceTierEntitlementPolicyTests(unittest.TestCase):
         self.assertEqual(product_gate_for_path("/app/analytics"), "profitpilot-ai")
         self.assertEqual(product_gate_for_path("/app/desk"), "supportbot-ai")
         self.assertEqual(product_gate_for_path("/app/developer/keys"), "connect-developer")
+        self.assertEqual(product_gate_for_path("/app/developer/keys/key-id/revoke"), "connect-developer")
         self.assertEqual(product_gate_for_path("/app/files"), "desk-cloud")
+        self.assertEqual(product_gate_for_path("/app/files/file-id/download"), "desk-cloud")
+        self.assertEqual(product_gate_for_path("/app/desk/tickets"), "supportbot-ai")
 
     def test_active_subscription_grants_access_only_during_paid_period(self):
         self.assertTrue(workspace_billing_grants_access("active", True, False))
