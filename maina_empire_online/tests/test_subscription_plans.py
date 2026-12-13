@@ -71,13 +71,18 @@ class SubscriptionPlanCatalogueTests(unittest.TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertIn("/login", response.headers.get("Location", ""))
 
-    def test_public_plan_comparison_renders_all_tiers_and_products(self):
+    def test_public_plan_comparison_renders_unified_tiers_and_feature_catalog(self):
         with v2_app.test_client() as client:
             response = client.get("/plans")
         self.assertEqual(response.status_code, 200)
-        for value in ("Starter", "Growth", "Scale", "Enterprise", "Vanman CRM",
-                      "WorkflowGenius", "CommercePilot", "SupportBot", "ProfitPilot"):
+        for value in ("Starter", "Growth", "Scale", "Enterprise",
+                      "Customer and company records", "Mutual client deal rooms",
+                      "Live margin and discount guardrails",
+                      "Documented self-hosted deployment option"):
             self.assertIn(value.encode(), response.data)
+        for former_product in ("Vanman CRM", "WorkflowGenius", "CommercePilot",
+                               "SupportBot", "ProfitPilot"):
+            self.assertNotIn(former_product.encode(), response.data)
 
     def test_my_plan_features_page_requires_authentication(self):
         with v2_app.test_client() as client:
@@ -107,7 +112,7 @@ class SubscriptionPlanCatalogueTests(unittest.TestCase):
             "CRM &amp; Sales", "Finance &amp; Accounting",
             "Inventory &amp; Fulfilment", "Projects &amp; Workflows",
             "Support &amp; Communications", "Analytics &amp; Growth",
-            "Maina AI", "Connect &amp; Developer",
+            "Vanman Intelligence", "Connect &amp; Developer",
         ):
             self.assertIn(capability, page)
         for former_product in ("Vanman CRM", "WorkflowGenius", "CommercePilot",
@@ -119,6 +124,8 @@ class SubscriptionPlanCatalogueTests(unittest.TestCase):
         self.assertNotIn("KSh 9,000", page)
         self.assertNotIn("KSh 18,000", page)
         self.assertIn("Existing product-level subscriptions", page)
+        self.assertNotIn("Maina AI", page)
+        self.assertNotIn("Gemini", page)
 
 
 if __name__ == "__main__":

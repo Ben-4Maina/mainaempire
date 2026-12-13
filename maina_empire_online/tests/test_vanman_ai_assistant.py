@@ -7,6 +7,7 @@ from vanman_v2.ai_assistant import (
     AGENT_PROFILES,
     build_assistant_brief,
     collect_workspace_summary,
+    available_agents_for_tier,
 )
 
 
@@ -47,6 +48,12 @@ class FakeConnection:
 
 
 class VanmanAIAssistantTests(unittest.TestCase):
+    def test_specialist_agents_are_limited_by_subscription_tier(self):
+        self.assertEqual(set(available_agents_for_tier("starter")), {"business"})
+        self.assertEqual(set(available_agents_for_tier("growth")), {"business", "sales", "analytics"})
+        self.assertEqual(set(available_agents_for_tier("scale")), {"business", "sales", "support", "workflow", "analytics"})
+        self.assertFalse(available_agents_for_tier("unknown"))
+
     def test_brief_uses_only_aggregate_allowlisted_fields(self):
         brief = build_assistant_brief(
             "How is my pipeline doing?",

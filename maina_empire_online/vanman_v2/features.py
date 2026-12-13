@@ -19,6 +19,7 @@ from werkzeug.utils import secure_filename
 from sqlalchemy import text
 
 from vanman_v2.entitlements import product_key_for_suite_path, workspace_billing_grants_access
+from vanman_v2.feature_catalog import FEATURE_BY_KEY, features_for_tier, tier_includes
 
 bp = Blueprint("vanman_features", __name__)
 
@@ -55,6 +56,28 @@ def product_gate_for_path(path):
         return "desk-cloud"
     return product_key_for_suite_path(path)
 
+TIERED_ROUTE_FEATURES = {
+    "/app/analytics": "financial_dashboards",
+    "/app/forecast": "cashflow_scenarios",
+    "/app/developer": "headless_api",
+    "/app/developer/apps": "headless_api",
+    "/app/developer/docs": "headless_api",
+}
+
+
+def tiered_feature_for_path(path):
+    """Resolve only the advanced routes with a paid workspace-tier minimum."""
+    value = str(path or "").rstrip("/")
+    # API-key inspection and revocation remain available for security cleanup
+    # even after a subscription expires; key creation has its own owner gate.
+    if value == "/app/developer/keys" or value.startswith("/app/developer/keys/"):
+        return None
+    for prefix, feature_key in TIERED_ROUTE_FEATURES.items():
+        if value == prefix or value.startswith(prefix + "/"):
+            return feature_key
+    return None
+
+
 BUCKET = "vanman-workspace-files"
 MAX_FILE_BYTES = 10 * 1024 * 1024
 ALLOWED_MIME = {
@@ -76,6 +99,7 @@ def register(app, h):
     auth_configured = h["configured"]
 
     from vanman_v2.subscription_plans import PLANS, PLAN_ORDER, PRODUCTS, get_plan, product_features
+    from vanman_v2.feature_catalog import FEATURES
 
     @bp.get("/plans")
     def public_plan_comparison():
@@ -88,14 +112,14 @@ def register(app, h):
         .plan-product{border-top:1px solid #edf0f5;padding:16px 0}
         .plan-product h3{margin:0 0 7px}.plan-product ul{margin:6px 0;color:#59677e;line-height:1.65}
         </style>
-        <div class=heading><div><div class=eyebrow>VANMAN BUSINESS OS · SUBSCRIPTION PLANS</div><h1>Choose the operating level that fits your business</h1><p class=muted>Four clear tiers, one connected workspace and five focused business products.</p></div></div>
+        <div class=heading><div><div class=eyebrow>VANMAN BUSINESS OS · SUBSCRIPTION PLANS</div><h1>Choose the operating level that fits your business</h1><p class=muted>Four clear tiers. One connected business workspace with capabilities that unlock by subscription level.</p></div></div>
         <div class=plan-grid>{% for key in plan_order %}{% set plan=plans[key] %}<article class="plan-card {% if key=='growth' %}featured{% endif %}">
         <div class=eyebrow>{{ plan.position }}</div><h2>{{ plan.name }}</h2><div class=plan-price>{% if plan.price_kes %}KSh {{ '{:,.0f}'.format(plan.price_kes) }}<span class=muted style='font-size:13px;font-weight:500'> / month</span>{% else %}Custom{% endif %}</div><p class=muted>{{ plan.description }}</p><ul>{% for item in plan.shared %}<li>{{ item }}</li>{% endfor %}</ul>
         <a class="button {% if key!='growth' %}secondary{% endif %} full" href="{{ url_for('signup') }}">Get started</a></article>{% endfor %}</div>
-        <section class=panel><div class=eyebrow>PRODUCT CAPABILITY MATRIX</div><h2>What grows at each level</h2><p class=muted>Capabilities are cumulative: each higher tier includes the previous tier's product capabilities.</p>
-        {% for product_key,product in products.items() %}<div class=plan-product><h3>{{ product.name }}</h3><div class=split>{% for key in plan_order %}<div><strong>{{ plans[key].name }}</strong><ul>{% for feature in product_features(product_key,key) %}<li>{{ feature }}</li>{% endfor %}</ul></div>{% endfor %}</div></div>{% endfor %}</section>
+        <section class=panel><div class=eyebrow>VANMAN ONE CAPABILITY MATRIX</div><h2>One platform. Features unlock as your business grows.</h2><p class=muted>Included means available in the tier where the feature is already implemented. Planned features are clearly marked and are not active yet.</p>
+        {% for item in feature_catalog %}<div class=row><div><strong>{{ item.name }}</strong><small>{{ item.category }} · {{ item.min_tier|title }} tier · {{ item.status|title }}</small></div><span class=status>{% if item.status != 'available' %}Planned · from {{ item.min_tier|title }}{% else %}Included from {{ item.min_tier|title }}{% endif %}</span></div>{% endfor %}</section>
         <section class='panel warning'><h2>Subscription and access clarity</h2><p class=muted>Workspace tiers grant access to the five approved product workspaces only after Paystack's signed webhook confirms payment. Individual product subscriptions remain valid access grants. Analytics, API and external integrations remain subject to their own entitlement and provider requirements.</p></section>
-        """, plans=PLANS, plan_order=PLAN_ORDER, products=PRODUCTS, product_features=product_features)
+        """, plans=PLANS, plan_order=PLAN_ORDER, products=PRODUCTS, product_features=product_features, feature_catalog=FEATURES)
 
     @bp.get("/app/plan")
     @require_login
@@ -105,7 +129,7 @@ def register(app, h):
         with user_db(user) as conn:
             plan_key = conn.execute(text("select plan_key from public.v2_workspaces where id=cast(:w as uuid)"), {"w": w["id"]}).scalar_one()
             active = [dict(row) for row in conn.execute(text("""
-                select p.name,p.slug,s.status,s.billing_cycle,s.starts_at,s.ends_at
+                select s.status,s.billing_cycle,s.starts_at,s.ends_at
                 from public.v2_subscriptions s join public.v2_products p on p.id=s.product_id
                 where s.workspace_id=cast(:w as uuid) and s.status='active'
                   and (s.starts_at is null or s.starts_at<=now())
@@ -123,10 +147,20 @@ def register(app, h):
         # Billing and custom plan-feature ledgers are server-only tables. Keep
         # their reads on the privileged server connection, always workspace-scoped.
         with engine().connect() as conn:
-            billing = conn.execute(text("""select plan_key,status,amount_kes,current_period_start,current_period_end,
-                grace_ends_at,cancel_at_period_end,paystack_subscription_code
-                from public.v2_workspace_billing_subscriptions where workspace_id=cast(:w as uuid)"""),
+            billing = conn.execute(text("""select s.plan_key,s.status,s.amount_kes,s.current_period_start,s.current_period_end,
+                s.grace_ends_at,s.cancel_at_period_end,s.paystack_subscription_code,s.last_payment_reference,
+                checkout.paid_at as last_paid_at
+                from public.v2_workspace_billing_subscriptions s
+                left join public.v2_workspace_billing_checkouts checkout
+                  on checkout.provider_reference=s.last_payment_reference
+                where s.workspace_id=cast(:w as uuid)"""),
                 {"w": w["id"]}).mappings().first()
+            payment_history = [dict(x) for x in conn.execute(text("""
+                select provider_reference,plan_key,amount_kes,status,paid_at,created_at
+                from public.v2_workspace_billing_checkouts
+                where workspace_id=cast(:w as uuid) and paid_at is not null
+                order by paid_at desc limit 24
+            """), {"w": w["id"]}).mappings()]
             custom = [dict(x) for x in conn.execute(text("""
                 select product_key,feature_name,created_at
                 from public.v2_workspace_plan_features
@@ -134,22 +168,25 @@ def register(app, h):
                 order by product_key,created_at
             """), {"w": w["id"]}).mappings()]
         plan = get_plan(plan_key)
+        feature_catalog = features_for_tier(plan_key)
         billing = dict(billing) if billing else None
         return page("My Plan & Features", """<div class=heading><div><div class=eyebrow>YOUR WORKSPACE SUBSCRIPTION</div><h1>My Plan &amp; Features</h1><p class=muted>{{ w.name }} · Your package, active product access and included capabilities.</p></div><span class=role>{{ plan.name }}</span></div>
         <div class=split><section class=panel><div class=eyebrow>CURRENT WORKSPACE PLAN</div><h2>{{ plan.name }}</h2><div class=price>{% if plan.price_kes %}KSh {{ '{:,.0f}'.format(plan.price_kes) }} / month{% else %}Custom agreement{% endif %}</div><p class=muted>{{ plan.description }}</p><a class=button href="{{ url_for('vanman_features.public_plan_comparison') }}">Compare plans</a></section>
         <section class=panel><h2>Workspace usage</h2>{% for label,value in usage.items() %}<div class=row><strong>{{ label }}</strong><span class=status>{{ value }}</span></div>{% endfor %}<p class=brief>These are live record counts, not enforced billing quotas.</p></section></div>
         <section class=panel><div class=eyebrow>WORKSPACE RECURRING BILLING</div><h2>Workspace plan payment</h2>
-        {% if billing %}<div class=row><div><strong>{{ billing.plan_key|title }} · KSh {{ '{:,.0f}'.format(billing.amount_kes) }} / month</strong><small>Status: {{ billing.status|replace('_',' ')|title }} · {% if billing.current_period_end %}Current period ends {{ billing.current_period_end.strftime('%d %b %Y') }}{% endif %}</small></div><span class=status>{{ 'Cancellation scheduled' if billing.cancel_at_period_end else billing.status|title }}</span></div>
+        {% if billing %}<div class=row><div><strong>{{ billing.plan_key|title }} · KSh {{ '{:,.0f}'.format(billing.amount_kes) }} / month</strong><small>Status: {{ billing.status|replace('_',' ')|title }} · {% if billing.last_paid_at %}Last payment confirmed {{ billing.last_paid_at.strftime('%d %b %Y, %H:%M UTC') }} · {% endif %}{% if billing.current_period_end %}Paid access through {{ billing.current_period_end.strftime('%d %b %Y, %H:%M UTC') }}{% endif %}</small></div><span class=status>{{ 'Cancellation scheduled' if billing.cancel_at_period_end else billing.status|title }}</span></div>
         {% if billing.grace_ends_at %}<p class=brief>Payment issue grace period ends {{ billing.grace_ends_at.strftime('%d %b %Y, %H:%M') }}. Update the payment method to retain paid access.</p>{% endif %}
+        {% if payment_history %}<div class=panel><h3>Confirmed payment history</h3><p class=brief>Each successful payment remains recorded here after paid access expires.</p><div style="overflow-x:auto"><table class=table><thead><tr><th>Paid at (UTC)</th><th>Plan</th><th>Amount</th><th>Reference</th></tr></thead><tbody>{% for payment in payment_history %}<tr><td>{{ payment.paid_at.strftime('%d %b %Y, %H:%M') }}</td><td>{{ payment.plan_key|title }}</td><td>KSh {{ '{:,.2f}'.format(payment.amount_kes) }}</td><td>{{ payment.provider_reference }}</td></tr>{% endfor %}</tbody></table></div></div>{% endif %}
         {% else %}<p class=muted>No paid workspace plan is active. Choose a monthly tier below.</p>{% endif %}
         <div class=split>{% for key in ['starter','growth','scale'] %}<form method=post action="{{ url_for('vanman_features.workspace_plan_checkout') }}" class=card><input type=hidden name=csrf_token value="{{ csrf_token() }}"><input type=hidden name=plan_key value="{{ key }}"><strong>{{ key|title }}</strong><div class=price>KSh {{ '{:,.0f}'.format(plans[key].price_kes) }} <small>/ month</small></div><button class='button full'>Subscribe with card</button></form>{% endfor %}</div>
         <p class=muted>Recurring billing uses a reusable card authorization through Paystack. M-Pesa remains available for one-time payments/manual renewals. Enterprise is quoted separately. Existing individual product subscriptions are not changed by this workspace plan.</p></section>
-        <section class=panel><h2>Active product subscriptions</h2>{% for item in active %}<div class=row><div><strong>{{ item.name }}</strong><small>{{ item.billing_cycle }} · {% if item.ends_at %}valid until {{ item.ends_at.strftime('%d %b %Y') }}{% else %}No expiry recorded{% endif %}</small></div><span class=status>Active</span></div>{% else %}<p class=muted>No active product subscriptions are recorded for this workspace.</p>{% endfor %}</section>
+        <section class=panel><h2>Existing subscription access records</h2>{% for item in active %}<div class=row><div><strong>Existing module access</strong><small>{{ item.billing_cycle }} · {% if item.ends_at %}valid until {{ item.ends_at.strftime('%d %b %Y') }}{% else %}No expiry recorded{% endif %}</small></div><span class=status>Active</span></div>{% else %}<p class=muted>No active legacy subscription access records are recorded for this workspace.</p>{% endfor %}</section>
         <section class=panel><h2>Features included in {{ plan.name }}</h2><p class=muted>Shared workspace capabilities</p><ul>{% for item in plan.shared %}<li>{{ item }}</li>{% endfor %}</ul></section>
-        {% for product_key,product in products.items() %}<section class=panel><h2>{{ product.name }}</h2><div class=split>{% for feature in product_features(product_key,plan.key) %}<div class=row><span>{{ feature }}</span><span class=status>Included</span></div>{% endfor %}</div></section>{% endfor %}
+        <section class=panel><h2>Vanman One feature access</h2><p class=muted>Access is determined by your paid tier. Planned items are not yet enabled even if listed in your tier.</p>{% for item in feature_catalog %}<div class=row><div><strong>{{ item.name }}</strong><small>{{ item.category }} · {{ item.min_tier|title }} tier · {{ item.status|title }}</small></div><span class=status>{% if not item.included %}Upgrade required{% elif item.status != 'available' %}Planned{% else %}Included{% endif %}</span></div>{% endfor %}</section>
+
         <section class=panel><h2>Additional features assigned to this workspace</h2>{% for item in custom %}<div class=row><div><strong>{{ item.feature_name }}</strong><small>{{ item.product_key|replace('_',' ')|title }} · Added {{ item.created_at.strftime('%d %b %Y') }}</small></div><span class=status>Owner added</span></div>{% else %}<p class=muted>No custom features have been assigned by the Vanman owner.</p>{% endfor %}</section>
         <section class='panel warning'><p class=muted>Workspace-tier product access is enabled only after Paystack's signed confirmation activates the workspace billing record. Individual product subscriptions also continue to grant access. Some advanced capabilities still require their own connected provider.</p></section>
-        """, w=w, plan=plan, usage=usage, active=active, products=PRODUCTS, product_features=product_features, custom=custom, plans=PLANS, billing=billing)
+        """, w=w, plan=plan, usage=usage, active=active, products=PRODUCTS, product_features=product_features, custom=custom, plans=PLANS, billing=billing, payment_history=payment_history, feature_catalog=feature_catalog)
 
     @bp.post("/app/plan/checkout")
     @require_login
@@ -217,7 +254,7 @@ def register(app, h):
             ("Supabase project URL", "SUPABASE_URL"),
             ("Supabase anonymous key", "SUPABASE_ANON_KEY"),
             ("Supabase database connection", "SUPABASE_DB_URL"),
-            ("Gemini API key", "GEMINI_API_KEY"),
+            ("Vanman Intelligence model connection", "GEMINI_API_KEY"),
             ("Paystack API secret", "PAYSTACK_SECRET_KEY"),
             ("Paystack webhook signing secret", "PAYSTACK_WEBHOOK_SECRET"),
             ("Paystack Starter monthly plan", "PAYSTACK_PLAN_STARTER"),
@@ -309,6 +346,24 @@ def register(app, h):
         return redirect(url_for("vanman_features.owner_plan_management"))
 
 
+    def paid_workspace_plan(user):
+        """Return the active paid workspace tier; individual legacy purchases remain separate."""
+        ensure_workspace(user)
+        w = workspace(user)
+        with engine().connect() as conn:
+            billing = conn.execute(text("""
+                select plan_key,status,
+                       (current_period_end is not null and current_period_end>now()) as period_valid,
+                       (grace_ends_at is not null and grace_ends_at>now()) as grace_valid
+                from public.v2_workspace_billing_subscriptions
+                where workspace_id=cast(:w as uuid)
+            """), {"w": w["id"]}).mappings().first()
+        if billing and workspace_billing_grants_access(
+            billing["status"], billing["period_valid"], billing["grace_valid"]
+        ):
+            return str(billing["plan_key"] or "starter").lower()
+        return None
+
     def has_entitlement(user, slug):
         """Accept either an active individual product purchase or paid workspace tier."""
         ensure_workspace(user)
@@ -377,8 +432,16 @@ def register(app, h):
                 if expired:
                     conn.execute(text("update public.v2_workspaces set plan_key='starter',updated_at=now() where id=cast(:w as uuid)"),
                                  {"w": expired[0]})
+            tier_feature = tiered_feature_for_path(request.path)
+            if tier_feature:
+                active_tier = paid_workspace_plan(user)
+                if active_tier and not tier_includes(active_tier, tier_feature):
+                    required = FEATURE_BY_KEY[tier_feature]["min_tier"].title()
+                    label = FEATURE_BY_KEY[tier_feature]["name"]
+                    flash(label + " is included from the " + required + " tier. Upgrade to unlock it.", "error")
+                    return redirect(url_for("vanman_features.plan_center"))
             if not has_entitlement(user, slug):
-                flash("This workspace feature needs an active "+slug.replace("-", " ").title()+" subscription.", "error")
+                flash("This workspace feature needs an active Vanman One subscription.", "error")
                 return redirect(url_for("vanman_features.subscriptions"))
         except Exception:
             current_app.logger.exception("Entitlement check failed")
@@ -819,7 +882,7 @@ def register(app, h):
             ("team_utilization_pct", "Team capacity utilization", "%"),
             ("inventory_turnover", "Inventory turnover", "x"),
         ]
-        return page("Business Insights & Calculators", """<div class=heading><div><div class=eyebrow>PROFITPILOT · BUSINESS MANAGEMENT</div><h1>Business Insights &amp; Calculators</h1><p class=muted>Use your company's own figures to calculate profitability, customer economics, sales performance, cash runway, stock levels and service quality.</p></div><span class=role>Workspace private</span></div>
+        return page("Business Insights & Calculators", """<div class=heading><div><div class=eyebrow>VANMAN ONE · FINANCE & ANALYTICS</div><h1>Business Insights &amp; Calculators</h1><p class=muted>Use your company's own figures to calculate profitability, customer economics, sales performance, cash runway, stock levels and service quality.</p></div><span class=role>Workspace private</span></div>
         <section class=panel><h2>Enter your business figures</h2><p class=brief>Figures are calculated when you submit this form and are not saved to your workspace. Use the same reporting period and currency for comparable inputs. Missing values are treated as zero.</p>
         <form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}">
         {% for group in ['Finance','Break-even','Sales & customers','Cash & operations','Inventory & service'] %}
