@@ -95,9 +95,9 @@ def register(app, h):
         <div class=eyebrow>{{ plan.position }}</div><h2>{{ plan.name }}</h2><div class=plan-price>{% if plan.price_kes %}KSh {{ '{:,.0f}'.format(plan.price_kes) }}<span class=muted style='font-size:13px;font-weight:500'> / month</span>{% else %}Custom{% endif %}</div><p class=muted>{{ plan.description }}</p><ul>{% for item in plan.shared %}<li>{{ item }}</li>{% endfor %}</ul>
         <a class="button {% if key!='growth' %}secondary{% endif %} full" href="{{ url_for('signup') }}">Get started</a></article>{% endfor %}</div>
         <section class=panel><div class=eyebrow>VANMAN ONE CAPABILITY MATRIX</div><h2>One platform. Features unlock as your business grows.</h2><p class=muted>Included means available in the tier where the feature is already implemented. Planned features are clearly marked and are not active yet.</p>
-        {% for item in feature_catalog %}<div class=row><div><strong>{{ item.name }}</strong><small>{{ item.category }} · {{ item.min_tier|title }} tier · {{ item.status|title }}</small></div><span class=status>{% if not item.included %}Upgrade required{% elif item.status != 'available' %}Planned{% else %}Included{% endif %}</span></div>{% endfor %}</section>
+        {% for item in feature_catalog %}<div class=row><div><strong>{{ item.name }}</strong><small>{{ item.category }} · {{ item.min_tier|title }} tier · {{ item.status|title }}</small></div><span class=status>{% if item.status != 'available' %}Planned · from {{ item.min_tier|title }}{% else %}Included from {{ item.min_tier|title }}{% endif %}</span></div>{% endfor %}</section>
         <section class='panel warning'><h2>Subscription and access clarity</h2><p class=muted>Workspace tiers grant access to the five approved product workspaces only after Paystack's signed webhook confirms payment. Individual product subscriptions remain valid access grants. Analytics, API and external integrations remain subject to their own entitlement and provider requirements.</p></section>
-        """, plans=PLANS, plan_order=PLAN_ORDER, products=PRODUCTS, product_features=product_features, feature_catalog=features_for_tier('starter'))
+        """, plans=PLANS, plan_order=PLAN_ORDER, products=PRODUCTS, product_features=product_features, feature_catalog=FEATURES)
 
     @bp.get("/app/plan")
     @require_login
