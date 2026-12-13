@@ -178,8 +178,31 @@ def register(app, helpers):
         for row in rows:
             row["metadata"] = row["metadata"] or {}
         balances = inventory_balances(rows) if slug == "commercepilot" else {}
+        product_stats = {
+            "records": len(rows),
+            "open": sum(1 for row in rows if row.get("status") == "open"),
+            "in_progress": sum(1 for row in rows if row.get("status") == "in_progress"),
+            "completed": sum(1 for row in rows if row.get("status") == "completed"),
+            "cancelled": sum(1 for row in rows if row.get("status") == "cancelled"),
+            "record_value": sum(float(row.get("amount_kes") or 0) for row in rows),
+        }
+        product_stats["completion_rate"] = round(product_stats["completed"] / product_stats["records"] * 100, 1) if product_stats["records"] else 0
         workflow_groups = workflow_form_groups(slug)
-        return page(p["name"], """<div class=heading><div><div class=eyebrow>{{ p.category }} · YOUR PRODUCT HOMEPAGE</div><h1>{{ p.name }}</h1><p class=muted>{{ p.summary }}</p></div><a class='button secondary' href="{{ url_for('vanman_suite.hub') }}">All products</a></div><section class=panel><h2>Pricing</h2><div class=price>{{ pricing }}</div><p class=brief>Indicative launch pricing only. Final scope, partner terms and any applicable taxes are confirmed before payment.</p></section>
+        return page(p["name"], """<style>
+        .suite-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:18px 0}
+        .suite-kpi{background:#fff;border:1px solid #e4eaf4;border-radius:14px;padding:16px}
+        .suite-kpi span{font-size:11px;color:#77849a}.suite-kpi strong{display:block;font-size:23px;color:#1c3154;margin:7px 0}
+        .suite-kpi small{font-size:10px;color:#8390a4}
+        .suite-progress{height:9px;background:#edf1f7;border-radius:10px;overflow:hidden;margin-top:10px}
+        .suite-progress>span{display:block;height:100%;background:linear-gradient(90deg,#4c8cff,#315be8);border-radius:10px}
+        </style><div class=heading><div><div class=eyebrow>{{ p.category }} · YOUR PRODUCT HOMEPAGE</div><h1>{{ p.name }}</h1><p class=muted>{{ p.summary }}</p></div><a class='button secondary' href="{{ url_for('vanman_suite.hub') }}">All products</a></div>
+        <div class=suite-kpis>
+        <article class=suite-kpi><span>Total records</span><strong>{{ product_stats.records }}</strong><small>Saved in this workspace</small></article>
+        <article class=suite-kpi><span>Open</span><strong>{{ product_stats.open }}</strong><small>Awaiting work</small></article>
+        <article class=suite-kpi><span>In progress</span><strong>{{ product_stats.in_progress }}</strong><small>Currently active</small></article>
+        <article class=suite-kpi><span>Completed</span><strong>{{ product_stats.completed }}</strong><small>{{ product_stats.completion_rate }}% completion rate</small><div class=suite-progress><span style="width:{{ product_stats.completion_rate }}%"></span></div></article>
+        <article class=suite-kpi><span>Recorded value</span><strong>KSh {{ '{:,.2f}'.format(product_stats.record_value) }}</strong><small>Entered record values; not verified revenue</small></article>
+        </div><section class=panel><h2>Pricing</h2><div class=price>{{ pricing }}</div><p class=brief>Indicative launch pricing only. Final scope, partner terms and any applicable taxes are confirmed before payment.</p></section>
         <div class=split><section class=panel><h2>Create a record</h2><form method=post action="{{ url_for('vanman_suite.create_record',slug=slug) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}">
         <label class=field>Record type<select name=record_type>{% for t in p.types %}<option value="{{ t }}">{{ p.labels[t] }}</option>{% endfor %}</select></label>
         <label class=field>Title / reference<input name=title required minlength=2 maxlength=180></label>
@@ -191,7 +214,7 @@ def register(app, helpers):
         <button class=button>Save record</button></form></section>
         <section class=panel><h2>Workspace records · {{ rows|length }}</h2>{% for r in rows %}<div class=row><div><strong>{{ r.title }}</strong><small>{{ p.labels[r.record_type] }} · {{ r.created_at.strftime('%d %b %Y') }}{% if r.amount_kes is not none %} · KSh {{ '{:,.2f}'.format(r.amount_kes) }}{% endif %}</small><small>{{ r.metadata.get('field_one','') }}{% if r.details %} · {{ r.details }}{% endif %}</small>{% for key,value in r.metadata.items() %}{% if key not in ['field_one','commission_rate','commission_estimate_kes','sku','initial_quantity','quantity_delta','movement'] and value not in [none,'',false] %}<small>{{ key|replace('_',' ')|title }}: {{ value }}</small>{% endif %}{% endfor %}{% if r.metadata.get('commission_estimate_kes') is not none %}<small>Indicative commission estimate: KSh {{ '{:,.2f}'.format(r.metadata.get('commission_estimate_kes')) }} (not deducted)</small>{% endif %}</div><div><span class=status>{{ r.status }}</span><form method=post action="{{ url_for('vanman_suite.update_record_status',slug=slug,record_id=r.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><select name=status aria-label="Update record status"><option value="open" {% if r.status=='open' %}selected{% endif %}>Open</option><option value="in_progress" {% if r.status=='in_progress' %}selected{% endif %}>In progress</option><option value="completed" {% if r.status=='completed' %}selected{% endif %}>Completed</option><option value="cancelled" {% if r.status=='cancelled' %}selected{% endif %}>Cancelled</option></select><button class="button small secondary">Update</button></form></div></div>{% else %}<p class=muted>No records yet. Add your first record using the form.</p>{% endfor %}</section></div>
         {% if slug == 'commercepilot' %}<section class=panel><h2>Inventory balances</h2><p class=muted>Opening stock plus manual movements and store-order reservations. Reservations are transaction-locked within a workspace; external POS, payment and fulfilment integrations are separate.</p>{% for sku,balance in balances.items() %}<div class=row><strong>{{ sku }}</strong><span class=status>{{ balance }}</span></div>{% else %}<p class=muted>Add a product record with a SKU and opening quantity to begin.</p>{% endfor %}</section>{% endif %}{% if slug == 'supportbot' %}<section class=panel><h2>Ask SupportBot</h2><p class=muted>Answers are grounded only in knowledge articles saved in this workspace. If the knowledge base does not contain the answer, SupportBot will say so rather than inventing a policy.</p><form method=post action="{{ url_for('vanman_suite.ask_supportbot') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Your question<textarea name=question rows=3 maxlength=1000 required placeholder="Ask about an approved product, policy or support procedure"></textarea></label><button class=button>Ask using Gemini</button></form><form method=post action="{{ url_for('vanman_suite.handoff_supportbot') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Need a person? Describe what you need<textarea name=question rows=2 maxlength=1000 required></textarea></label><button class="button secondary">Create human support ticket</button></form></section>{% endif %}
-        <section class='panel warning'><strong>Scope and safety:</strong> {{ p.note }}</section>""", p=p, slug=slug, rows=rows, balances=balances, pricing=PUBLIC_PRICING[slug], workflow_groups=workflow_groups)
+        <section class='panel warning'><strong>Scope and safety:</strong> {{ p.note }}</section>""", p=p, slug=slug, rows=rows, balances=balances, pricing=PUBLIC_PRICING[slug], workflow_groups=workflow_groups, product_stats=product_stats)
 
     @bp.post("/app/suite/<slug>/records")
     @require_login
