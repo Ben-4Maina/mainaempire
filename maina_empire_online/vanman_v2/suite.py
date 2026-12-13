@@ -495,8 +495,8 @@ def register(app, helpers):
                                   max_retry_delay=0, max_output_tokens=1200)
                 answer = result["text"]
             except Exception as exc:
-                app.logger.warning("SupportBot AI request failed (%s)", type(exc).__name__)
-                answer = "SupportBot AI is temporarily unavailable. No answer was generated. Please create a human support ticket."
+                app.logger.warning("Support AI request failed (%s)", type(exc).__name__)
+                answer = "Support AI is temporarily unavailable. No answer was generated. Please create a human support ticket."
         return page("Vanman Intelligence support", """<div class=heading><div><div class=eyebrow>WORKSPACE AI SUPPORT</div><h1>Support response</h1><p class=muted>Grounded in this workspace's approved knowledge only.</p></div></div><section class=panel><h2>Your question</h2><p>{{ question }}</p><h2>Response</h2><p style="white-space:pre-wrap">{{ answer }}</p></section><section class=panel><h2>Need further help?</h2><form method=post action="{{ url_for('vanman_suite.handoff_supportbot') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><input type=hidden name=question value="{{ question }}"><button class=button>Create human support ticket</button></form><a href="{{ url_for('vanman_suite.product',slug='supportbot') }}">Back to support workspace</a></section>""", question=question, answer=answer)
 
     @bp.post("/app/suite/supportbot/handoff")
