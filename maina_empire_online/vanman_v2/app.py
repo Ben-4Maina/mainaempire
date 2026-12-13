@@ -119,23 +119,52 @@ hr{border:0;border-top:1px solid #293b55;margin:22px 0}
 img{max-width:100%;height:auto}
 @media(max-width:760px){.top{position:relative;padding:13px 16px}.wrap{margin:24px auto 34px;padding:0 16px}.heading h1{font-size:29px}.card,.panel,.metric,.auth,.pricing-card,.plan-card{padding:18px}.table{display:block;overflow-x:auto;white-space:nowrap}.nav{gap:3px}.nav .nav-link{font-size:11px;padding:7px 8px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
-</style></head><body><header class=top><a class=brand href="{{ url_for('home') }}"><span>V</span>VANMAN ONE<small>UNIFIED BUSINESS OPERATING SYSTEM</small></a><nav class=nav>{% if user %}
+/* Always-visible workspace navigation: no hidden dropdowns or horizontal nav scrolling. */
+.workspace-shell .top{position:relative;z-index:60;min-height:76px;padding:13px 28px 13px 286px;justify-content:flex-start;background:#0b1526;border-bottom:1px solid #263750}
+.workspace-shell .brand{white-space:nowrap}
+.workspace-shell .nav{position:fixed;z-index:55;left:0;top:76px;bottom:0;width:258px;max-width:258px;padding:20px 14px 24px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:12px;overflow-y:auto;overflow-x:hidden;flex-wrap:nowrap;background:#0d192b;border-right:1px solid #2a3d58;box-shadow:10px 0 35px #0003}
+.workspace-shell .nav>.nav-link{width:100%;justify-content:flex-start;padding:12px 13px;min-height:44px;border-radius:10px;background:#172943;border:1px solid #2d4565;color:#f0f5ff;font-size:13px}
+.workspace-shell .nav-menu{display:block;width:100%;padding:9px 8px 7px;border:1px solid #263b56;border-radius:12px;background:#111f33}
+.workspace-shell .nav-menu summary{display:block;padding:4px 7px 9px;color:#8eaddd;font-size:10px;font-weight:850;letter-spacing:.12em;cursor:default}
+.workspace-shell .nav-menu summary:after{content:"";display:none}
+.workspace-shell .nav-dropdown{position:static;display:block;min-width:0;max-height:none;overflow:visible;padding:0;background:transparent!important;border:0!important;border-radius:0;box-shadow:none}
+.workspace-shell .nav-dropdown a{display:flex;align-items:center;min-height:39px;margin:2px 0;padding:9px 10px;border-radius:8px;color:#dce7f7!important;font-size:12px;font-weight:600}
+.workspace-shell .nav-dropdown a:hover{background:#203653}
+.workspace-shell .nav form{margin-top:auto;padding-top:12px;border-top:1px solid #2a3d58}
+.workspace-shell .nav form button{width:100%;min-height:42px;text-align:left;padding:10px 12px;color:#ffced3;background:#351e2a;border:1px solid #663444;border-radius:9px}
+.workspace-shell .wrap{max-width:1440px;margin:30px 32px 44px 286px;padding:0 28px;min-height:76vh}
+.workspace-shell .footer{margin-left:258px}
+@media(max-width:900px){
+ .workspace-shell .top{padding:12px 16px;min-height:68px}
+ .workspace-shell .nav{position:relative;top:auto;bottom:auto;left:auto;width:100%;max-width:none;max-height:none;padding:12px 14px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:9px;border-right:0;border-bottom:1px solid #2a3d58;box-shadow:none}
+ .workspace-shell .nav>.nav-link{grid-column:1/-1}
+ .workspace-shell .nav-menu{height:100%}
+ .workspace-shell .nav form{margin:0;padding:0;border:0;align-self:end}
+ .workspace-shell .wrap{margin:22px auto 34px;padding:0 16px;max-width:100%}
+ .workspace-shell .footer{margin-left:0}
+}
+@media(max-width:420px){
+ .workspace-shell .nav{grid-template-columns:1fr}
+ .workspace-shell .nav>.nav-link{grid-column:auto}
+}
+
+</style></head><body class="{% if user %}workspace-shell{% else %}public-shell{% endif %}"><header class=top><a class=brand href="{{ url_for('home') }}"><span>V</span>VANMAN ONE<small>UNIFIED BUSINESS OPERATING SYSTEM</small></a><nav class=nav>{% if user %}
 <a class="nav-link" href="{{ url_for('dashboard') }}">Overview</a>
-<details class="nav-menu"><summary class="nav-link">Products &amp; branches ▾</summary><div class=nav-dropdown>
+<details class="nav-menu" open><summary class="nav-link">PRODUCTS &amp; BRANCHES</summary><div class=nav-dropdown>
 <a href="{{ url_for('crm') }}">Vanman CRM · Sales</a>
 <a href="{{ url_for('vanman_suite.product',slug='workflowgenius') }}">WorkflowGenius · Automation</a>
 <a href="{{ url_for('vanman_suite.product',slug='commercepilot') }}">CommercePilot · Operations</a>
 <a href="{{ url_for('vanman_suite.product',slug='supportbot') }}">SupportBot · Communication</a>
 <a href="{{ url_for('vanman_suite.product',slug='profitpilot') }}">ProfitPilot · Finance</a>
 </div></details>
-<details class="nav-menu"><summary class="nav-link">Business tools ▾</summary><div class=nav-dropdown>
+<details class="nav-menu" open><summary class="nav-link">BUSINESS TOOLS</summary><div class=nav-dropdown>
 <a href="{{ url_for('vanman_features.business_insights') }}">Analytics &amp; insights</a>
 <a href="{{ url_for('vanman_ai.assistant') }}">Gemini business assistant</a>
 <a href="{{ url_for('vanman_features.team') }}">Team &amp; permissions</a>
 <a href="{{ url_for('my_orders') }}">Orders</a>
 <a href="{{ url_for('vanman_features.plan_center') }}">Plans &amp; access</a>
 </div></details>
-<details class="nav-menu"><summary class="nav-link">Settings ▾</summary><div class=nav-dropdown>
+<details class="nav-menu" open><summary class="nav-link">SETTINGS</summary><div class=nav-dropdown>
 <a href="{{ url_for('vanman_features.business_settings') }}">Business settings</a>
 <a href="{{ url_for('vanman_features.api_keys') }}">API keys</a>
 {% if admin %}<a href="{{ url_for('vanman_features.owner_plan_management') }}">Admin plans</a><a href="{{ url_for('vanman_features.launch_readiness') }}">Launch status</a>{% endif %}
