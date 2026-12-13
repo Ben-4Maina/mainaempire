@@ -59,6 +59,30 @@ class VanmanCRMProductTests(unittest.TestCase):
             ("lead", "qualified", "customer", "inactive"),
         )
 
+
+    def test_next_step_validation_requires_title_due_date_and_bounds(self):
+        from vanman_v2.app import validate_crm_next_step
+        self.assertEqual(
+            validate_crm_next_step({
+                "next_step_title": "Send proposal",
+                "next_step_due_at": "2026-12-14T10:00",
+                "next_step_note": "Confirm scope",
+            }),
+            {"title": "Send proposal", "due_at": "2026-12-14T10:00", "note": "Confirm scope"},
+        )
+        with self.assertRaisesRegex(ValueError, "title"):
+            validate_crm_next_step({"next_step_title": "x", "next_step_due_at": "2026-12-14T10:00"})
+        with self.assertRaisesRegex(ValueError, "due date"):
+            validate_crm_next_step({"next_step_title": "Valid next step"})
+
+    def test_deal_detail_and_public_room_routes_are_registered(self):
+        rules = {rule.rule for rule in app.url_map.iter_rules()}
+        self.assertIn("/app/crm/deals/<deal_id>", rules)
+        self.assertIn("/deal-room/<token>", rules)
+        with app.test_client() as client:
+            response = client.get("/deal-room/not-a-valid-token")
+        self.assertEqual(response.status_code, 404)
+
     def test_all_nested_crm_routes_keep_subscription_gate(self):
         self.assertEqual(product_gate_for_path("/app/crm"), "crm")
         self.assertEqual(product_gate_for_path("/app/crm/deals"), "crm")

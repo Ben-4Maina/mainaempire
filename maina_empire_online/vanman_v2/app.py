@@ -1066,6 +1066,20 @@ def paystack_webhook():
   return jsonify(ok=True)
  except Exception:app.logger.exception("Paystack webhook failed");return jsonify(ok=False),500
 
+
+def validate_crm_next_step(form):
+ title=(form.get("next_step_title") or "").strip()
+ due_at=(form.get("next_step_due_at") or "").strip()
+ note=(form.get("next_step_note") or "").strip()
+ if len(title)<2 or len(title)>180:
+  raise ValueError("Enter a next-step title between 2 and 180 characters.")
+ if not due_at or len(due_at)>40:
+  raise ValueError("Choose a due date and time for the next step.")
+ if len(note)>1000:
+  raise ValueError("Keep next-step notes under 1,000 characters.")
+ return {"title":title,"due_at":due_at,"note":note}
+
+
 CRM_CONTACT_STATUSES = ("lead", "qualified", "customer", "inactive")
 
 
@@ -1177,6 +1191,20 @@ def crm_contact_edit(contact_id):
  with user_db(u) as c:
   tasks=[dict(x) for x in c.execute(text("select id::text,title,description,due_at,priority,status from public.v2_autobiz_tasks where workspace_id=cast(:w as uuid) and contact_id=cast(:id as uuid) order by due_at nulls last,created_at desc limit 50"),{"w":w["id"],"id":contact_id}).mappings()]
   appointments=[dict(x) for x in c.execute(text("select id::text,title,description,starts_at,ends_at,status,reminder_minutes from public.v2_autobiz_appointments where workspace_id=cast(:w as uuid) and contact_id=cast(:id as uuid) order by starts_at desc limit 50"),{"w":w["id"],"id":contact_id}).mappings()]
+ timeline=[]
+ if os.getenv("SUPABASE_DB_URL","").strip():
+  with engine().connect() as audit_conn:
+   timeline=[dict(x) for x in audit_conn.execute(text("""select created_at,action,summary from (
+     select created_at,action,coalesce(metadata->>'note',metadata->>'title',replace(action,'crm.','')) summary
+     from public.v2_audit_events where workspace_id=cast(:w as uuid)
+       and entity_type='crm_contact' and entity_id=:id
+     union all
+     select created_at,'crm.follow_up.created',title from public.v2_autobiz_tasks
+       where workspace_id=cast(:w as uuid) and contact_id=cast(:id as uuid)
+     union all
+     select created_at,'crm.appointment.created',title from public.v2_autobiz_appointments
+       where workspace_id=cast(:w as uuid) and contact_id=cast(:id as uuid)
+    ) activity order by created_at desc limit 50"""),{"w":w["id"],"id":contact_id}).mappings()]
  return page("Edit contact","""<div class=heading><div><div class=eyebrow>CRM &amp; SALES</div><h1>Edit contact</h1></div><a class="button secondary" href="{{ url_for('crm') }}">Back to CRM</a></div>
  <section class=panel><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}">
  <label class=field>Name<input name=name value="{{ contact.name }}" required minlength=2 maxlength=180></label>
@@ -1187,7 +1215,8 @@ def crm_contact_edit(contact_id):
  <label class=field>Notes<textarea name=notes rows=4 maxlength=3000>{{ contact.notes }}</textarea></label>
  <button class=button>Save changes</button></form></section>
   <div class=split><section class=panel><h2>Add follow-up task</h2><form method=post action="{{ url_for('crm_contact_task',contact_id=contact.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Task title<input name=title required minlength=2 maxlength=180></label><label class=field>Due date (Kenya time, optional)<input type=datetime-local name=due_at></label><label class=field>Priority<select name=priority><option value=normal>Normal</option><option value=high>High</option><option value=low>Low</option></select></label><label class=field>Notes<textarea name=description rows=2 maxlength=3000></textarea></label><button class=button>Add task</button></form><h3>Follow-ups</h3>{% for task in tasks %}<div class=row><div><strong>{{ task.title }}</strong><small>{{ task.due_at or 'No due date' }} · {{ task.priority }} · {{ task.status }}</small></div></div>{% else %}<p class=muted>No follow-up tasks yet.</p>{% endfor %}</section>
-  <section class=panel><h2>Schedule appointment</h2><form method=post action="{{ url_for('crm_contact_appointment',contact_id=contact.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Appointment title<input name=title required minlength=2 maxlength=180></label><label class=field>Starts (Kenya time)<input type=datetime-local name=starts_at required></label><label class=field>Ends (optional)<input type=datetime-local name=ends_at></label><label class=field>Reminder<select name=reminder_minutes><option value=0>At appointment</option><option value=15>15 minutes</option><option value=30 selected>30 minutes</option><option value=60>1 hour</option><option value=1440>1 day</option></select></label><label class=field>Notes<textarea name=description rows=2 maxlength=3000></textarea></label><button class=button>Save appointment</button></form><h3>Appointments</h3>{% for appt in appointments %}<div class=row><div><strong>{{ appt.title }}</strong><small>{{ appt.starts_at }} · {{ appt.status }}</small></div></div>{% else %}<p class=muted>No appointments yet.</p>{% endfor %}</section></div>""",contact=contact,statuses=CRM_CONTACT_STATUSES,tasks=tasks,appointments=appointments)
+  <section class=panel><h2>Schedule appointment</h2><form method=post action="{{ url_for('crm_contact_appointment',contact_id=contact.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Appointment title<input name=title required minlength=2 maxlength=180></label><label class=field>Starts (Kenya time)<input type=datetime-local name=starts_at required></label><label class=field>Ends (optional)<input type=datetime-local name=ends_at></label><label class=field>Reminder<select name=reminder_minutes><option value=0>At appointment</option><option value=15>15 minutes</option><option value=30 selected>30 minutes</option><option value=60>1 hour</option><option value=1440>1 day</option></select></label><label class=field>Notes<textarea name=description rows=2 maxlength=3000></textarea></label><button class=button>Save appointment</button></form><h3>Appointments</h3>{% for appt in appointments %}<div class=row><div><strong>{{ appt.title }}</strong><small>{{ appt.starts_at }} · {{ appt.status }}</small></div></div>{% else %}<p class=muted>No appointments yet.</p>{% endfor %}</section></div> <section class=panel><h2>Unified activity timeline</h2>{% for item in timeline %}<div class=row><div><strong>{{ item.summary or item.action|replace('crm.','')|replace('.',' ')|title }}</strong><small>{{ item.action|replace('crm.','')|replace('.',' ')|title }} · {{ item.created_at.strftime('%d %b %Y, %H:%M') }}</small></div></div>{% else %}<p class=muted>No activity recorded yet.</p>{% endfor %}</section>
+""",contact=contact,statuses=CRM_CONTACT_STATUSES,tasks=tasks,appointments=appointments,timeline=timeline)
 
 
 @app.post("/app/crm/contacts/<contact_id>/tasks")
@@ -1549,11 +1578,129 @@ def crm_deals():
   return redirect(url_for("crm_deals"))
  with user_db(u) as conn:
   contacts=[dict(x) for x in conn.execute(text("select id::text,name from public.v2_crm_contacts where workspace_id=cast(:w as uuid) order by name"),{"w":w["id"]}).mappings()]
-  deals=[dict(x) for x in conn.execute(text("""select d.id::text,d.title,d.value_kes,d.stage,d.created_at,c.name contact_name
+  deals=[dict(x) for x in conn.execute(text("""select d.id::text,d.title,d.value_kes,d.stage,d.created_at,d.updated_at,
+    (d.stage not in ('won','lost') and d.updated_at<now()-interval '7 days') as stale,
+    c.name contact_name
    from public.v2_crm_deals d left join public.v2_crm_contacts c
     on c.id=d.contact_id and c.workspace_id=d.workspace_id
    where d.workspace_id=cast(:w as uuid) order by d.created_at desc limit 250"""),{"w":w["id"]}).mappings()]
- return page("CRM Pipeline","""<div class=heading><div><div class=eyebrow>CRM &amp; SALES</div><h1>Sales pipeline</h1><p class=muted>Track opportunities, deal values and progress from new lead to won or lost.</p><a href="{{ url_for('crm') }}">← Back to contacts</a></div></div><div class=split><section class=panel><h2>Add a deal</h2><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Deal name<input name=title required minlength=2 maxlength=180></label><label class=field>Contact<select name=contact_id><option value="">No contact linked</option>{% for c in contacts %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label><label class=field>Value (KSh)<input type=number min=0 step=.01 name=value_kes value=0></label><label class=field>Stage<select name=stage>{% for s in ['new','qualified','proposal','won','lost'] %}<option value="{{ s }}">{{ s|title }}</option>{% endfor %}</select></label><button class=button>Add deal</button></form></section><section class=panel><h2>Pipeline · {{ deals|length }}</h2>{% for d in deals %}<div class=row><div><strong>{{ d.title }}</strong><small>{{ d.contact_name or 'No contact' }} · KSh {{ '{:,.2f}'.format(d.value_kes) }}</small></div><div><span class=status>{{ d.stage }}</span><form method=post action="{{ url_for('crm_deal_stage',deal_id=d.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Update stage<select name=stage>{% for s in ['new','qualified','proposal','won','lost'] %}<option value="{{ s }}" {% if d.stage==s %}selected{% endif %}>{{ s|title }}</option>{% endfor %}</select></label><button class='button small secondary'>Save stage</button></form></div></div>{% else %}<p class=muted>No deals yet.</p>{% endfor %}</section></div>""",contacts=contacts,deals=deals)
+ return page("CRM Pipeline","""<div class=heading><div><div class=eyebrow>CRM &amp; SALES</div><h1>Sales pipeline</h1><p class=muted>Track opportunities, deal values and progress from new lead to won or lost.</p><a href="{{ url_for('crm') }}">← Back to contacts</a></div></div><div class=split><section class=panel><h2>Add a deal</h2><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Deal name<input name=title required minlength=2 maxlength=180></label><label class=field>Contact<select name=contact_id><option value="">No contact linked</option>{% for c in contacts %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label><label class=field>Value (KSh)<input type=number min=0 step=.01 name=value_kes value=0></label><label class=field>Stage<select name=stage>{% for s in ['new','qualified','proposal','won','lost'] %}<option value="{{ s }}">{{ s|title }}</option>{% endfor %}</select></label><button class=button>Add deal</button></form></section><section class=panel><h2>Pipeline · {{ deals|length }}</h2>{% for d in deals %}<div class=row><div><strong><a href="{{ url_for('crm_deal_detail',deal_id=d.id) }}">{{ d.title }}</a></strong><small>{{ d.contact_name or 'No contact' }} · KSh {{ '{:,.2f}'.format(d.value_kes) }}{% if d.stale %} · <span style="color:#f0b56b">Needs attention · no update in 7+ days</span>{% endif %}</small></div><div><span class=status>{{ d.stage }}</span><form method=post action="{{ url_for('crm_deal_stage',deal_id=d.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Update stage<select name=stage>{% for s in ['new','qualified','proposal','won','lost'] %}<option value="{{ s }}" {% if d.stage==s %}selected{% endif %}>{{ s|title }}</option>{% endfor %}</select></label><button class='button small secondary'>Save stage</button></form></div></div>{% else %}<p class=muted>No deals yet.</p>{% endfor %}</section></div>""",contacts=contacts,deals=deals)
+
+
+@app.route("/app/crm/deals/<deal_id>",methods=["GET","POST"])
+@require_login
+def crm_deal_detail(deal_id):
+ try:deal_id=str(UUID(deal_id))
+ except (ValueError,TypeError):abort(404)
+ u=current_user();w=workspace(u)
+ if request.method=="POST":
+  if not workspace_can_write(w):abort(403)
+  action=(request.form.get("action") or "").strip()
+  if action=="note":
+   note=(request.form.get("note") or "").strip()
+   if len(note)<2 or len(note)>2000:
+    flash("Enter a note between 2 and 2,000 characters.","error")
+   else:
+    with user_db(u) as c:
+     exists=c.execute(text("select 1 from public.v2_crm_deals where id=cast(:id as uuid) and workspace_id=cast(:w as uuid)"),{"id":deal_id,"w":w["id"]}).first()
+     if not exists:abort(404)
+     c.execute(text("""insert into public.v2_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+      values(cast(:w as uuid),cast(:u as uuid),'crm.deal.note_added','crm_deal',:id,cast(:m as jsonb))"""),
+      {"w":w["id"],"u":u["id"],"id":deal_id,"m":json.dumps({"note":note})})
+    flash("Deal note added to the activity timeline.","success")
+  elif action=="next_step":
+   try:
+    data=validate_crm_next_step(request.form)
+    from vanman_v2.autobiz import parse_local_datetime
+    from datetime import datetime,timezone
+    due=parse_local_datetime(data["due_at"],required=True)
+    if due<=datetime.now(timezone.utc):raise ValueError("Choose a future date and time for the next step.")
+   except ValueError as exc:
+    flash(str(exc),"error")
+   else:
+    with user_db(u) as c:
+     exists=c.execute(text("select 1 from public.v2_crm_deals where id=cast(:id as uuid) and workspace_id=cast(:w as uuid)"),{"id":deal_id,"w":w["id"]}).first()
+     if not exists:abort(404)
+     c.execute(text("""insert into public.v2_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+      values(cast(:w as uuid),cast(:u as uuid),'crm.deal.next_step_updated','crm_deal',:id,cast(:m as jsonb))"""),
+      {"w":w["id"],"u":u["id"],"id":deal_id,"m":json.dumps({"title":data["title"],"due_at":due.isoformat(),"note":data["note"]})})
+     c.execute(text("update public.v2_crm_deals set updated_at=now() where id=cast(:id as uuid) and workspace_id=cast(:w as uuid)"),{"id":deal_id,"w":w["id"]})
+    flash("Next step saved. This deal is now back on the active follow-up list.","success")
+  elif action=="create_room":
+   summary=(request.form.get("room_summary") or "").strip()
+   try:days=int(request.form.get("room_expires_days","7"))
+   except Exception:days=0
+   if len(summary)<10 or len(summary)>3000 or days not in (1,7,14,30):
+    flash("Add a client-safe summary (10–3,000 characters) and choose a valid expiry.","error")
+   else:
+    token=secrets.token_urlsafe(32);token_hash=hashlib.sha256(token.encode()).hexdigest()
+    with user_db(u) as c:
+     deal=c.execute(text("""select id from public.v2_crm_deals where id=cast(:id as uuid)
+      and workspace_id=cast(:w as uuid)"""),{"id":deal_id,"w":w["id"]}).first()
+     if not deal:abort(404)
+     c.execute(text("""insert into public.v2_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+      values(cast(:w as uuid),cast(:u as uuid),'crm.deal.room_created','crm_deal',:id,cast(:m as jsonb))"""),
+      {"w":w["id"],"u":u["id"],"id":deal_id,"m":json.dumps({"token_hash":token_hash,"summary":summary,"expires_at":( __import__("datetime").datetime.now(__import__("datetime").timezone.utc)+__import__("datetime").timedelta(days=days)).isoformat()})})
+    share_url=request.url_root.rstrip("/")+"/deal-room/"+token
+    return page("Client deal room created","""<section class=panel><div class=eyebrow>SECURE CLIENT DEAL ROOM</div><h1>Share link created</h1><p class=muted>This is a read-only link. It expires automatically and can be revoked from the deal page. Anyone with the link can view the client-safe summary, so share it only with the intended recipient.</p><label class=field>One-time share link<input readonly value="{{ share_url }}"></label><p><a class=button href="{{ share_url }}">Preview client room</a> <a class="button secondary" href="{{ url_for('crm_deal_detail',deal_id=deal_id) }}">Return to deal</a></p></section>""",share_url=share_url,deal_id=deal_id)
+  elif action=="revoke_rooms":
+   with user_db(u) as c:
+    exists=c.execute(text("select 1 from public.v2_crm_deals where id=cast(:id as uuid) and workspace_id=cast(:w as uuid)"),{"id":deal_id,"w":w["id"]}).first()
+    if not exists:abort(404)
+    c.execute(text("""insert into public.v2_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+     values(cast(:w as uuid),cast(:u as uuid),'crm.deal.room_revoked','crm_deal',:id,'{}'::jsonb)"""),{"w":w["id"],"u":u["id"],"id":deal_id})
+   flash("All previously issued client room links for this deal have been revoked.","success")
+  else:abort(400)
+  return redirect(url_for("crm_deal_detail",deal_id=deal_id))
+ with user_db(u) as c:
+  deal=c.execute(text("""select d.id::text,d.title,d.value_kes,d.stage,d.expected_close_date,d.created_at,d.updated_at,
+    c.name contact_name,c.company contact_company
+   from public.v2_crm_deals d left join public.v2_crm_contacts c
+    on c.id=d.contact_id and c.workspace_id=d.workspace_id
+   where d.id=cast(:id as uuid) and d.workspace_id=cast(:w as uuid)"""),{"id":deal_id,"w":w["id"]}).mappings().first()
+ if not deal:abort(404)
+ with engine().connect() as c:
+  events=[dict(x) for x in c.execute(text("""select action,metadata,created_at from public.v2_audit_events
+    where workspace_id=cast(:w as uuid) and entity_type='crm_deal' and entity_id=:id
+    order by created_at desc limit 60"""),{"w":w["id"],"id":deal_id}).mappings()]
+  rooms=[dict(x) for x in c.execute(text("""select e.created_at,e.metadata->>'expires_at' expires_at,
+    exists(select 1 from public.v2_audit_events r where r.workspace_id=e.workspace_id
+      and r.entity_type='crm_deal' and r.entity_id=e.entity_id and r.action='crm.deal.room_revoked'
+      and r.created_at>e.created_at) revoked
+    from public.v2_audit_events e where e.workspace_id=cast(:w as uuid)
+      and e.entity_type='crm_deal' and e.entity_id=:id and e.action='crm.deal.room_created'
+    order by e.created_at desc limit 10"""),{"w":w["id"],"id":deal_id}).mappings()]
+ latest_step=next((e["metadata"] for e in events if e["action"]=="crm.deal.next_step_updated"),None)
+ timeline=[{"action":e["action"],"summary":(e["metadata"] or {}).get("note") or (e["metadata"] or {}).get("title") or (e["metadata"] or {}).get("stage") or e["action"].replace("crm.deal.","").replace("_"," ").title(),"created_at":e["created_at"]} for e in events]
+ return page("Deal workspace","""<div class=heading><div><div class=eyebrow>CRM &amp; SALES · DEAL WORKSPACE</div><h1>{{ deal.title }}</h1><p class=muted>{{ deal.contact_name or 'No linked contact' }}{% if deal.contact_company %} · {{ deal.contact_company }}{% endif %} · {{ deal.stage|title }}</p></div><a class="button secondary" href="{{ url_for('crm_deals') }}">Back to pipeline</a></div>
+ <div class=metrics><div class=metric><span>Deal value</span><strong>KSh {{ '{:,.2f}'.format(deal.value_kes) }}</strong><small>Recorded pipeline value</small></div><div class=metric><span>Stage</span><strong>{{ deal.stage|title }}</strong><small>Current pipeline stage</small></div><div class=metric><span>Next step</span><strong>{{ latest_step.title if latest_step else 'Not set' }}</strong><small>{{ latest_step.due_at if latest_step else 'Add a dated follow-up' }}</small></div></div>
+ <div class=split><section class=panel><h2>Next-step commitment</h2><p class=muted>Every open opportunity should have a clear owner action and due date.</p><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}"><input type=hidden name=action value=next_step><label class=field>Next action<input name=next_step_title required minlength=2 maxlength=180 placeholder="e.g. Send revised proposal"></label><label class=field>Due date and time (Kenya local time)<input type=datetime-local name=next_step_due_at required></label><label class=field>Internal notes<textarea name=next_step_note maxlength=1000 rows=2></textarea></label><button class=button>Save next step</button></form></section>
+ <section class=panel><h2>Record deal activity</h2><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}"><input type=hidden name=action value=note><label class=field>Internal note<textarea name=note required minlength=2 maxlength=2000 rows=4></textarea></label><button class=button>Add to timeline</button></form></section></div>
+ <section class=panel><h2>Unified deal timeline</h2>{% for item in timeline %}<div class=row><div><strong>{{ item.summary }}</strong><small>{{ item.action|replace('crm.deal.','')|replace('.',' ')|replace('_',' ')|title }} · {{ item.created_at.strftime('%d %b %Y, %H:%M') }}</small></div></div>{% else %}<p class=muted>No deal activity recorded yet.</p>{% endfor %}</section>
+ <section class=panel><h2>Client deal room</h2><p class=muted>Create a secure, read-only client link with a summary you approve. Private CRM notes, internal next-step notes and deal value are never exposed.</p><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}"><input type=hidden name=action value=create_room><label class=field>Client-facing summary<textarea name=room_summary required minlength=10 maxlength=3000 rows=4 placeholder="Describe the agreed scope, current status and what the client should review."></textarea></label><label class=field>Link expiry<select name=room_expires_days><option value=1>1 day</option><option value=7 selected>7 days</option><option value=14>14 days</option><option value=30>30 days</option></select></label><button class=button>Create client share link</button></form>
+ <h3>Previously created links</h3>{% for room in rooms %}<div class=row><div><strong>{{ 'Revoked' if room.revoked else 'Issued' }}</strong><small>Created {{ room.created_at.strftime('%d %b %Y, %H:%M') }} · Expires {{ room.expires_at }}</small></div></div>{% else %}<p class=muted>No client links created.</p>{% endfor %}<form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}"><input type=hidden name=action value=revoke_rooms><button class="button secondary">Revoke all issued links</button></form></section>""",
+ deal=dict(deal),latest_step=latest_step,events=events,timeline=timeline,rooms=rooms)
+
+
+@app.get("/deal-room/<token>")
+def crm_client_deal_room(token):
+ if not re.fullmatch(r"[A-Za-z0-9_-]{32,100}",token):abort(404)
+ token_hash=hashlib.sha256(token.encode()).hexdigest()
+ with engine().connect() as c:
+  room=c.execute(text("""select e.workspace_id::text,e.entity_id deal_id,e.metadata->>'summary' summary,
+    e.metadata->>'expires_at' expires_at,d.title,d.stage
+   from public.v2_audit_events e join public.v2_crm_deals d
+    on d.id=cast(e.entity_id as uuid) and d.workspace_id=e.workspace_id
+   where e.entity_type='crm_deal' and e.action='crm.deal.room_created'
+    and e.metadata->>'token_hash'=:hash
+    and (e.metadata->>'expires_at')::timestamptz>now()
+    and not exists(select 1 from public.v2_audit_events r where r.workspace_id=e.workspace_id
+      and r.entity_type='crm_deal' and r.entity_id=e.entity_id and r.action='crm.deal.room_revoked'
+      and r.created_at>e.created_at)
+   order by e.created_at desc limit 1"""),{"hash":token_hash}).mappings().first()
+ if not room:abort(404)
+ return page("Client deal room","""<section class=panel><div class=eyebrow>VANMAN ONE · SHARED CLIENT ROOM</div><h1>{{ room.title }}</h1><p class=muted>Current status: {{ room.stage|title }}</p><hr><h2>Shared project summary</h2><p style="white-space:pre-wrap;line-height:1.75">{{ room.summary }}</p><p class=muted>This is a read-only, time-limited share. No internal CRM notes, deal value or private next-step notes are shown.</p></section>""",room=dict(room))
+
 
 @app.post("/app/desk/<ticket_id>/reply")
 @require_login
