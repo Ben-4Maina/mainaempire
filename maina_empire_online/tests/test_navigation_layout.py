@@ -42,6 +42,15 @@ class NavigationLayoutTests(unittest.TestCase):
         self.assertIn("SALES PIPELINE</small><strong>—</strong>", self.source)
 
 
+    def test_public_homepage_phone_layout_is_single_column_and_overflow_safe(self):
+        self.assertIn(".public-shell .wrap{width:calc(100% - 32px)!important", self.source)
+        self.assertIn(".public-shell .vo-actions{display:grid;grid-template-columns:1fr", self.source)
+        self.assertIn(".public-shell .vo-grid{display:grid;grid-template-columns:minmax(0,1fr)", self.source)
+        self.assertIn(".public-shell .vo-steps{display:grid;grid-template-columns:minmax(0,1fr)", self.source)
+        self.assertIn(".public-shell .vo-cta{display:flex;flex-direction:column", self.source)
+        self.assertIn("@media(max-width:380px)", self.source)
+
+
 if __name__ == "__main__":
     unittest.main()
 
