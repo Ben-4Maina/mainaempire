@@ -119,7 +119,7 @@ hr{border:0;border-top:1px solid #293b55;margin:22px 0}
 img{max-width:100%;height:auto}
 @media(max-width:760px){.top{position:relative;padding:13px 16px}.wrap{margin:24px auto 34px;padding:0 16px}.heading h1{font-size:29px}.card,.panel,.metric,.auth,.pricing-card,.plan-card{padding:18px}.table{display:block;overflow-x:auto;white-space:nowrap}.nav{gap:3px}.nav .nav-link{font-size:11px;padding:7px 8px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
-/* Always-visible workspace navigation: no hidden dropdowns or horizontal nav scrolling. */
+/* Authenticated navigation lives only in a persistent left sidebar. */
 .workspace-shell .top{position:relative;z-index:60;min-height:76px;padding:13px 28px 13px 286px;justify-content:flex-start;background:#0b1526;border-bottom:1px solid #263750}
 .workspace-shell .brand{white-space:nowrap}
 .workspace-shell .nav{position:fixed;z-index:55;left:0;top:76px;bottom:0;width:258px;max-width:258px;padding:20px 14px 24px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:12px;overflow-y:auto;overflow-x:hidden;flex-wrap:nowrap;background:#0d192b;border-right:1px solid #2a3d58;box-shadow:10px 0 35px #0003}
@@ -135,34 +135,33 @@ img{max-width:100%;height:auto}
 .workspace-shell .wrap{max-width:1440px;margin:30px 32px 44px 286px;padding:0 28px;min-height:76vh}
 .workspace-shell .footer{margin-left:258px}
 @media(max-width:900px){
- .workspace-shell .top{padding:12px 16px;min-height:68px}
- .workspace-shell .nav{position:relative;top:auto;bottom:auto;left:auto;width:100%;max-width:none;max-height:none;padding:12px 14px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:9px;border-right:0;border-bottom:1px solid #2a3d58;box-shadow:none}
- .workspace-shell .nav>.nav-link{grid-column:1/-1}
- .workspace-shell .nav-menu{height:100%}
- .workspace-shell .nav form{margin:0;padding:0;border:0;align-self:end}
- .workspace-shell .wrap{margin:22px auto 34px;padding:0 16px;max-width:100%}
- .workspace-shell .footer{margin-left:0}
+.workspace-shell .top{padding:12px 12px 12px 234px;min-height:68px}
+.workspace-shell .nav{top:68px;width:220px;max-width:220px;padding:14px 10px 18px;gap:8px}
+.workspace-shell .nav>.nav-link{min-height:40px;padding:10px 9px;font-size:11px}
+.workspace-shell .nav-menu{padding:7px}
+.workspace-shell .nav-menu summary{font-size:9px}
+.workspace-shell .nav-dropdown a{font-size:11px;min-height:35px;padding:8px}
+.workspace-shell .wrap{width:calc(100% - 232px);max-width:none;margin:22px 12px 34px 232px;padding:0 8px;min-height:76vh}
+.workspace-shell .footer{margin-left:220px}
+.workspace-shell .heading h1{font-size:26px}
+.workspace-shell .cards,.workspace-shell .metrics{grid-template-columns:1fr}
 }
 @media(max-width:420px){
- .workspace-shell .nav{grid-template-columns:1fr}
- .workspace-shell .nav>.nav-link{grid-column:auto}
+.workspace-shell .top{padding-left:226px}
+.workspace-shell .nav{width:212px;max-width:212px;padding-left:8px;padding-right:8px}
+.workspace-shell .wrap{width:calc(100% - 220px);margin-left:220px;margin-right:8px;padding:0 4px}
+.workspace-shell .footer{margin-left:212px}
 }
-
+/* Public landing and plan pages have no navigation links. */
+.public-shell .nav{display:none!important}
 @media(max-width:760px){
 .public-shell .top{display:block;padding:14px 16px}
-.public-shell .nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;max-width:none;overflow:visible;flex-wrap:wrap;gap:7px;margin-top:12px}
-.public-shell .nav>a{display:flex;align-items:center;justify-content:center;min-height:40px;padding:9px 10px;border:1px solid #2d4565;border-radius:9px;background:#14243a}
-.public-shell .nav>a.button{background:linear-gradient(135deg,#477cf0,#3262d4);border-color:#477cf0}
 .public-shell .hero{padding:36px 0 30px}
 .public-shell .hero h1{font-size:clamp(34px,10vw,52px)}
 .public-shell .wrap{margin:20px auto 28px;padding:0 16px}
 .public-shell .vo-grid,.public-shell .cards,.public-shell .metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
 }
-@media(max-width:420px){
-.public-shell .nav{grid-template-columns:1fr}
-.public-shell .nav>a{justify-content:flex-start}
-}
-</style></head><body class="{% if user %}workspace-shell{% else %}public-shell{% endif %}"><header class=top><a class=brand href="{{ url_for('home') }}"><span>V</span>VANMAN ONE<small>UNIFIED BUSINESS OPERATING SYSTEM</small></a><nav class=nav>{% if user %}
+</style></head><body class="{% if user %}workspace-shell{% else %}public-shell{% endif %}"><header class=top><a class=brand href="{{ url_for('home') }}"><span>V</span>VANMAN ONE<small>UNIFIED BUSINESS OPERATING SYSTEM</small></a><nav class=nav aria-label="Workspace navigation">{% if user %}
 <a class="nav-link" href="{{ url_for('dashboard') }}">Overview</a>
 <a class="nav-link" href="{{ url_for('crm') }}">CRM &amp; Sales</a>
 <a class="nav-link" href="{{ url_for('vanman_suite.product',slug='profitpilot') }}">Finance &amp; Accounting</a>
@@ -180,7 +179,7 @@ img{max-width:100%;height:auto}
 <a class="nav-link" href="{{ url_for('vanman_features.plan_center') }}">Plan &amp; Access</a>
 
 <form class=inline method=post action="{{ url_for('logout') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button>Sign out</button></form>
-{% else %}<a href="{{ url_for('home') }}">Platform</a><a href="{{ url_for('vanman_features.public_plan_comparison') }}">Plans</a><a href="{{ url_for('login') }}">Sign in</a><a class=button href="{{ url_for('signup') }}">Create account</a>{% endif %}</nav></header><main class=wrap>{% for category,msg in messages %}<div class="notice {{ category }}">{{ msg }}</div>{% endfor %}{{ body }}</main><footer class=footer>© {{ year }} Vanman Technologies · Secure business tools</footer></body></html>"""
+{% else %}{% endif %}</nav></header><main class=wrap>{% for category,msg in messages %}<div class="notice {{ category }}">{{ msg }}</div>{% endfor %}{{ body }}</main><footer class=footer>© {{ year }} Vanman Technologies · Secure business tools</footer></body></html>"""
 
 def page(title,body,**ctx):
  user=current_user()
