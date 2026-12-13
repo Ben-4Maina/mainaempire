@@ -89,10 +89,6 @@ def register(app, h):
         w = workspace(user)
         with user_db(user) as conn:
             plan_key = conn.execute(text("select plan_key from public.v2_workspaces where id=cast(:w as uuid)"), {"w": w["id"]}).scalar_one()
-            billing = conn.execute(text("""select plan_key,status,amount_kes,current_period_start,current_period_end,
-                grace_ends_at,cancel_at_period_end,paystack_subscription_code
-                from public.v2_workspace_billing_subscriptions where workspace_id=cast(:w as uuid)"""),
-                {"w": w["id"]}).mappings().first()
             active = [dict(row) for row in conn.execute(text("""
                 select p.name,p.slug,s.status,s.billing_cycle,s.starts_at,s.ends_at
                 from public.v2_subscriptions s join public.v2_products p on p.id=s.product_id
@@ -109,7 +105,13 @@ def register(app, h):
                 "Private files": conn.execute(text("select count(*) from public.v2_files where workspace_id=cast(:w as uuid)"), {"w": w["id"]}).scalar_one(),
                 "Team members": conn.execute(text("select count(*) from public.v2_workspace_members where workspace_id=cast(:w as uuid)"), {"w": w["id"]}).scalar_one(),
             }
+        # Billing and custom plan-feature ledgers are server-only tables. Keep
+        # their reads on the privileged server connection, always workspace-scoped.
         with engine().connect() as conn:
+            billing = conn.execute(text("""select plan_key,status,amount_kes,current_period_start,current_period_end,
+                grace_ends_at,cancel_at_period_end,paystack_subscription_code
+                from public.v2_workspace_billing_subscriptions where workspace_id=cast(:w as uuid)"""),
+                {"w": w["id"]}).mappings().first()
             custom = [dict(x) for x in conn.execute(text("""
                 select product_key,feature_name,created_at
                 from public.v2_workspace_plan_features
@@ -306,6 +308,9 @@ def register(app, h):
                   and (s.ends_at is null or s.ends_at>now())
                 limit 1
             """), {"w": w["id"], "slug": slug}).first()
+        # Workspace billing is intentionally not readable by authenticated
+        # database sessions. The workspace ID above is membership-verified.
+        with engine().connect() as conn:
             billing = conn.execute(text("""
                 select status,
                        (current_period_end is not null and current_period_end>now()) as period_valid,
@@ -313,10 +318,10 @@ def register(app, h):
                 from public.v2_workspace_billing_subscriptions
                 where workspace_id=cast(:w as uuid)
             """), {"w": w["id"]}).mappings().first()
-            tier_access = bool(billing and workspace_billing_grants_access(
-                billing["status"], billing["period_valid"], billing["grace_valid"]
-            ))
-            return bool(individual or tier_access)
+        tier_access = bool(billing and workspace_billing_grants_access(
+            billing["status"], billing["period_valid"], billing["grace_valid"]
+        ))
+        return bool(individual or tier_access)
 
     @bp.before_app_request
     def enforce_product_entitlements():
