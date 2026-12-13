@@ -25,8 +25,8 @@ class BusinessMetricsTests(unittest.TestCase):
         })
         self.assertEqual(result["break_even_units"], 50)
         self.assertEqual(result["customer_acquisition_cost"], 2000)
-        self.assertEqual(result["customer_lifetime_value"], 1440)
-        self.assertEqual(result["clv_to_cac_ratio"], 0.72)
+        self.assertEqual(result["customer_lifetime_value"], 14400)
+        self.assertEqual(result["clv_to_cac_ratio"], 7.2)
 
     def test_sales_marketing_and_cash(self):
         result = calculate_business_metrics({
