@@ -1,4 +1,4 @@
-"""Vanman specialist AI agents: read-only, workspace-scoped Gemini assistants."""
+"""Vanman Intelligence: read-only, workspace-scoped business assistants."""
 import json
 from flask import Blueprint, abort, request
 from sqlalchemy import text
@@ -159,7 +159,7 @@ def register(app, helpers):
         return page(
             "Vanman Intelligence",
             """<div class=heading><div><div class=eyebrow>VANMAN · AI WORKSPACE</div>
-            <h1>Vanman AI Agents</h1><p class=muted>Choose a specialist Gemini agent for workspace advice and planning.</p></div></div>
+            <h1>Vanman Intelligence</h1><p class=muted>Choose a Vanman Intelligence specialist for workspace advice and planning.</p></div></div>
             <section class=panel><h2>Choose your AI agent</h2>
             <p class=muted>These five specialist agents work from aggregate workspace metrics. They are read-only and do not send messages, edit records, initiate payments or execute workflows.</p>
             <form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}">
