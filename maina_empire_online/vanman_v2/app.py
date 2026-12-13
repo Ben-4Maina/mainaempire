@@ -76,6 +76,49 @@ h1,h2,h3,h4,strong,.metric strong,.dash-kpi strong,.suite-kpi strong{color:#f3f6
 .notice.success{background:#123326!important;color:#c8f7df!important}
 .bundle-panel,.dash-hero{background:linear-gradient(120deg,#101a2c,#1c3158)!important}
 a{color:#91b2ff}
+/* Vanman One professional design system — shared by every page rendered through BASE. */
+:root{--vm-bg:#080e19;--vm-surface:#101a2b;--vm-surface-2:#142238;--vm-border:#293b55;--vm-text:#f2f6fc;--vm-muted:#a9b7ca;--vm-blue:#5b8cff;--vm-teal:#36c5b4;--vm-radius:16px;--vm-shadow:0 14px 38px #0005}
+body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.55;letter-spacing:.002em}
+.top{position:sticky;top:0;z-index:50;min-height:76px;padding:13px max(22px,calc((100% - 1240px)/2));background:rgba(10,19,34,.94);border-bottom:1px solid #263750;backdrop-filter:blur(16px)}
+.brand{font-size:14px;letter-spacing:.13em}.brand span{background:linear-gradient(145deg,#6f9bff,#3768db);box-shadow:0 5px 18px #386be955}
+.nav{gap:5px}.nav .nav-link{font-weight:650;font-size:12px;color:#c6d3e7;transition:background .18s,border-color .18s}
+.nav .nav-link:hover,.nav-menu[open]>.nav-link{background:#1a2c46;border-color:#385476}
+.nav-dropdown{min-width:230px;padding:8px;background:#111d30!important;border-color:#30445f!important;box-shadow:0 20px 50px #0009}
+.nav-dropdown a{padding:10px 12px;font-size:12px;color:#e4ecf8!important}.nav-dropdown a:hover{background:#1d3351}
+.wrap{max-width:1240px;margin:34px auto 48px;padding:0 26px;min-height:74vh}
+h1,h2,h3,h4{line-height:1.2;letter-spacing:-.025em}
+h1{font-weight:780}h2{font-weight:720}h3{font-weight:680}
+.heading{align-items:center;margin:0 0 26px}.heading h1{font-size:clamp(28px,4vw,38px);margin:7px 0 9px}
+.eyebrow{color:#86aaff;font-size:10px;letter-spacing:.17em}
+.card,.panel,.metric,.auth,.pricing-card,.dash-kpi,.dash-panel,.dash-product-card,.suite-kpi,.plan-card,.suite-action{border-radius:var(--vm-radius)!important;border:1px solid var(--vm-border)!important;background:linear-gradient(160deg,#121f32,#0f1929)!important;box-shadow:var(--vm-shadow)!important}
+.card,.panel,.metric,.auth,.pricing-card,.plan-card{padding:23px}
+.card,.suite-action,.dash-product-card{transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.card:hover,.suite-action:hover,.dash-product-card:hover{transform:translateY(-2px);border-color:#496b9b!important;box-shadow:0 18px 42px #0007!important}
+.cards,.metrics{gap:17px;margin:22px 0 30px}
+.metric{min-height:120px;display:flex;flex-direction:column;justify-content:center}
+.metric strong,.dash-kpi strong{font-size:clamp(25px,3vw,32px);font-weight:760;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.metric span,.metric small,.dash-kpi span,.dash-kpi small{font-size:12px;letter-spacing:.015em}
+.panel h2,.card h3{margin-top:2px}
+.button,button{font:inherit;font-weight:680;border-radius:10px;transition:transform .15s ease,filter .15s ease,background .15s ease}
+.button{background:linear-gradient(135deg,#477cf0,#3262d4);box-shadow:0 7px 18px #3262d433;padding:11px 17px}
+.button:hover,button:hover{filter:brightness(1.09);transform:translateY(-1px)}
+.button.secondary{background:#172840;color:#dce8fa;border:1px solid #3a506e;box-shadow:none}
+.button.small{padding:8px 12px}
+input,textarea,select,.field input,.field textarea,.field select{border-radius:10px!important;min-height:42px;padding:10px 12px!important}
+textarea{min-height:110px}
+input:focus,textarea:focus,select:focus,button:focus-visible,a:focus-visible{outline:2px solid #6b9cff!important;outline-offset:2px}
+.table{border-collapse:separate;border-spacing:0;overflow:hidden;border:1px solid #293b55;border-radius:12px}
+.table th{background:#17263c;color:#bdcbe0;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.07em}
+.table td{color:#e0e8f4}.table th,.table td{padding:13px 15px}
+.table tr:last-child td{border-bottom:0}
+.row{padding:15px 2px}
+.role,.status{background:#1a3150;color:#bcd2ff;border:1px solid #35547a;font-weight:700}
+.notice{border:1px solid #344967;border-radius:12px;padding:13px 16px}
+.footer{border-top:1px solid #1b2a40;margin-top:30px;color:#8495ad}
+hr{border:0;border-top:1px solid #293b55;margin:22px 0}
+img{max-width:100%;height:auto}
+@media(max-width:760px){.top{position:relative;padding:13px 16px}.wrap{margin:24px auto 34px;padding:0 16px}.heading h1{font-size:29px}.card,.panel,.metric,.auth,.pricing-card,.plan-card{padding:18px}.table{display:block;overflow-x:auto;white-space:nowrap}.nav{gap:3px}.nav .nav-link{font-size:11px;padding:7px 8px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 </style></head><body><header class=top><a class=brand href="{{ url_for('home') }}"><span>V</span>VANMAN ONE<small>UNIFIED BUSINESS OPERATING SYSTEM</small></a><nav class=nav>{% if user %}
 <a class="nav-link" href="{{ url_for('dashboard') }}">Overview</a>
 <details class="nav-menu"><summary class="nav-link">Products &amp; branches ▾</summary><div class=nav-dropdown>
