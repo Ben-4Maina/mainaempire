@@ -1,6 +1,7 @@
 import unittest
 
 from vanman_v2.feature_catalog import FEATURES, features_for_tier, tier_includes
+from vanman_v2.ai_assistant import available_agents_for_tier
 
 
 class VanmanFeatureCatalogTests(unittest.TestCase):
@@ -24,6 +25,12 @@ class VanmanFeatureCatalogTests(unittest.TestCase):
         planned = [item for item in FEATURES if item["status"] == "planned"]
         self.assertGreaterEqual(len(planned), 40)
         self.assertTrue(all(item["status"] != "available" for item in planned))
+
+    def test_vanman_intelligence_specialists_follow_paid_tiers(self):
+        self.assertEqual(set(available_agents_for_tier("starter")), {"business"})
+        self.assertEqual(set(available_agents_for_tier("growth")), {"business", "sales", "analytics"})
+        self.assertEqual(set(available_agents_for_tier("scale")), {"business", "sales", "support", "workflow", "analytics"})
+        self.assertEqual(set(available_agents_for_tier("enterprise")), set(available_agents_for_tier("scale")))
 
     def test_feature_view_marks_access_without_mutating_registry(self):
         view = features_for_tier("starter")
