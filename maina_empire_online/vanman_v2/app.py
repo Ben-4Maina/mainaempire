@@ -1294,6 +1294,17 @@ def crm_deal_stage(deal_id):
   return redirect(url_for("crm_deals"))
  u=current_user();w=workspace(u)
  if not workspace_can_write(w):abort(403)
+ next_step=None;next_due=None
+ if stage not in ("won","lost"):
+  try:
+   next_step=validate_crm_next_step(request.form)
+   from vanman_v2.autobiz import parse_local_datetime
+   from datetime import datetime,timezone
+   next_due=parse_local_datetime(next_step["due_at"],required=True)
+   if next_due<=datetime.now(timezone.utc):raise ValueError("Choose a future date and time for the next step.")
+  except ValueError as exc:
+   flash(str(exc),"error")
+   return redirect(url_for("crm_deal_detail",deal_id=deal_id))
  with user_db(u) as c:
   changed=c.execute(text("""update public.v2_crm_deals set stage=:stage,updated_at=now()
    where id=cast(:id as uuid) and workspace_id=cast(:w as uuid) returning id"""),
@@ -1303,8 +1314,13 @@ def crm_deal_stage(deal_id):
     (workspace_id,actor_id,action,entity_type,entity_id,metadata)
     values(cast(:w as uuid),cast(:u as uuid),'crm.deal.stage_updated','crm_deal',:id,cast(:meta as jsonb))"""),
     {"w":w["id"],"u":u["id"],"id":deal_id,"meta":json.dumps({"stage":stage})})
+   if next_step:
+    c.execute(text("""insert into public.v2_audit_events
+     (workspace_id,actor_id,action,entity_type,entity_id,metadata)
+     values(cast(:w as uuid),cast(:u as uuid),'crm.deal.next_step_updated','crm_deal',:id,cast(:m as jsonb))"""),
+     {"w":w["id"],"u":u["id"],"id":deal_id,"m":json.dumps({"title":next_step["title"],"due_at":next_due.isoformat(),"note":next_step["note"]})})
  if not changed:abort(404)
- flash("Deal stage updated.","success")
+ flash("Deal stage updated"+(" with a new dated next step." if next_step else "."),"success")
  return redirect(url_for("crm_deals"))
 
 
@@ -1558,8 +1574,17 @@ def crm_deals():
   try:value=Decimal(request.form.get("value_kes","0"))
   except Exception:value=Decimal("-1")
   contact=(request.form.get("contact_id") or "").strip() or None
-  if len(title)<2 or len(title)>180 or not value.is_finite() or value<0 or stage not in ("new","qualified","proposal","won","lost"):
-   flash("Check the deal title, value and stage.","error")
+  try:
+   next_step=validate_crm_next_step(request.form)
+   from vanman_v2.autobiz import parse_local_datetime
+   from datetime import datetime,timezone
+   next_due=parse_local_datetime(next_step["due_at"],required=True)
+   if next_due<=datetime.now(timezone.utc):raise ValueError("Choose a future date and time for the next step.")
+  except ValueError as exc:
+   flash(str(exc),"error");next_step=None
+  if (not next_step or len(title)<2 or len(title)>180 or not value.is_finite()
+      or value<0 or stage not in ("new","qualified","proposal")):
+   if next_step is not None:flash("Check the deal title, value and open stage.","error")
   else:
    with user_db(u) as conn:
     if contact:
@@ -1574,7 +1599,11 @@ def crm_deals():
       (workspace_id,actor_id,action,entity_type,entity_id,metadata)
       values(cast(:w as uuid),cast(:u as uuid),'crm.deal.created','crm_deal',:id,'{}'::jsonb)"""),
       {"w":w["id"],"u":u["id"],"id":deal_id})
-   flash("Deal added to your pipeline.","success")
+    conn.execute(text("""insert into public.v2_audit_events
+      (workspace_id,actor_id,action,entity_type,entity_id,metadata)
+      values(cast(:w as uuid),cast(:u as uuid),'crm.deal.next_step_updated','crm_deal',:id,cast(:m as jsonb))"""),
+      {"w":w["id"],"u":u["id"],"id":deal_id,"m":json.dumps({"title":next_step["title"],"due_at":next_due.isoformat(),"note":next_step["note"]})})
+   flash("Deal and dated next step added to your pipeline.","success")
   return redirect(url_for("crm_deals"))
  with user_db(u) as conn:
   contacts=[dict(x) for x in conn.execute(text("select id::text,name from public.v2_crm_contacts where workspace_id=cast(:w as uuid) order by name"),{"w":w["id"]}).mappings()]
@@ -1584,7 +1613,7 @@ def crm_deals():
    from public.v2_crm_deals d left join public.v2_crm_contacts c
     on c.id=d.contact_id and c.workspace_id=d.workspace_id
    where d.workspace_id=cast(:w as uuid) order by d.created_at desc limit 250"""),{"w":w["id"]}).mappings()]
- return page("CRM Pipeline","""<div class=heading><div><div class=eyebrow>CRM &amp; SALES</div><h1>Sales pipeline</h1><p class=muted>Track opportunities, deal values and progress from new lead to won or lost.</p><a href="{{ url_for('crm') }}">← Back to contacts</a></div></div><div class=split><section class=panel><h2>Add a deal</h2><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Deal name<input name=title required minlength=2 maxlength=180></label><label class=field>Contact<select name=contact_id><option value="">No contact linked</option>{% for c in contacts %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label><label class=field>Value (KSh)<input type=number min=0 step=.01 name=value_kes value=0></label><label class=field>Stage<select name=stage>{% for s in ['new','qualified','proposal','won','lost'] %}<option value="{{ s }}">{{ s|title }}</option>{% endfor %}</select></label><button class=button>Add deal</button></form></section><section class=panel><h2>Pipeline · {{ deals|length }}</h2>{% for d in deals %}<div class=row><div><strong><a href="{{ url_for('crm_deal_detail',deal_id=d.id) }}">{{ d.title }}</a></strong><small>{{ d.contact_name or 'No contact' }} · KSh {{ '{:,.2f}'.format(d.value_kes) }}{% if d.stale %} · <span style="color:#f0b56b">Needs attention · no update in 7+ days</span>{% endif %}</small></div><div><span class=status>{{ d.stage }}</span><form method=post action="{{ url_for('crm_deal_stage',deal_id=d.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Update stage<select name=stage>{% for s in ['new','qualified','proposal','won','lost'] %}<option value="{{ s }}" {% if d.stage==s %}selected{% endif %}>{{ s|title }}</option>{% endfor %}</select></label><button class='button small secondary'>Save stage</button></form></div></div>{% else %}<p class=muted>No deals yet.</p>{% endfor %}</section></div>""",contacts=contacts,deals=deals)
+ return page("CRM Pipeline","""<div class=heading><div><div class=eyebrow>CRM &amp; SALES</div><h1>Sales pipeline</h1><p class=muted>Track opportunities, deal values and progress from new lead to won or lost.</p><a href="{{ url_for('crm') }}">← Back to contacts</a></div></div><div class=split><section class=panel><h2>Add a deal</h2><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Deal name<input name=title required minlength=2 maxlength=180></label><label class=field>Contact<select name=contact_id><option value="">No contact linked</option>{% for c in contacts %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label><label class=field>Value (KSh)<input type=number min=0 step=.01 name=value_kes value=0></label><label class=field>Stage<select name=stage>{% for s in ['new','qualified','proposal'] %}<option value="{{ s }}">{{ s|title }}</option>{% endfor %}</select></label><h3>Required next step</h3><label class=field>Next action<input name=next_step_title required minlength=2 maxlength=180 placeholder="e.g. Book discovery call"></label><label class=field>Due date and time (Kenya local time)<input type=datetime-local name=next_step_due_at required></label><label class=field>Internal notes<textarea name=next_step_note maxlength=1000 rows=2></textarea></label><button class=button>Add deal and next step</button></form></section><section class=panel><h2>Pipeline · {{ deals|length }}</h2>{% for d in deals %}<div class=row><div><strong><a href="{{ url_for('crm_deal_detail',deal_id=d.id) }}">{{ d.title }}</a></strong><small>{{ d.contact_name or 'No contact' }} · KSh {{ '{:,.2f}'.format(d.value_kes) }}{% if d.stale %} · <span style="color:#f0b56b">Needs attention · no update in 7+ days</span>{% endif %}</small></div><div><span class=status>{{ d.stage }}</span><form method=post action="{{ url_for('crm_deal_stage',deal_id=d.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Update stage<select name=stage>{% for s in ['new','qualified','proposal','won','lost'] %}<option value="{{ s }}" {% if d.stage==s %}selected{% endif %}>{{ s|title }}</option>{% endfor %}</select></label><label class=field>Next action (required for open stages)<input name=next_step_title minlength=2 maxlength=180></label><label class=field>Next action due (required for open stages)<input type=datetime-local name=next_step_due_at></label><label class=field>Internal note<textarea name=next_step_note maxlength=1000 rows=2></textarea></label><button class='button small secondary'>Save stage and next step</button></form></div></div>{% else %}<p class=muted>No deals yet.</p>{% endfor %}</section></div>""",contacts=contacts,deals=deals)
 
 
 @app.route("/app/crm/deals/<deal_id>",methods=["GET","POST"])
