@@ -19,6 +19,7 @@ from werkzeug.utils import secure_filename
 from sqlalchemy import text
 
 from vanman_v2.entitlements import product_key_for_suite_path, workspace_billing_grants_access
+from vanman_v2.feature_catalog import features_for_tier
 
 bp = Blueprint("vanman_features", __name__)
 
@@ -76,6 +77,7 @@ def register(app, h):
     auth_configured = h["configured"]
 
     from vanman_v2.subscription_plans import PLANS, PLAN_ORDER, PRODUCTS, get_plan, product_features
+    from vanman_v2.feature_catalog import FEATURES
 
     @bp.get("/plans")
     def public_plan_comparison():
@@ -88,14 +90,14 @@ def register(app, h):
         .plan-product{border-top:1px solid #edf0f5;padding:16px 0}
         .plan-product h3{margin:0 0 7px}.plan-product ul{margin:6px 0;color:#59677e;line-height:1.65}
         </style>
-        <div class=heading><div><div class=eyebrow>VANMAN BUSINESS OS · SUBSCRIPTION PLANS</div><h1>Choose the operating level that fits your business</h1><p class=muted>Four clear tiers, one connected workspace and five focused business products.</p></div></div>
+        <div class=heading><div><div class=eyebrow>VANMAN BUSINESS OS · SUBSCRIPTION PLANS</div><h1>Choose the operating level that fits your business</h1><p class=muted>Four clear tiers. One connected business workspace with capabilities that unlock by subscription level.</p></div></div>
         <div class=plan-grid>{% for key in plan_order %}{% set plan=plans[key] %}<article class="plan-card {% if key=='growth' %}featured{% endif %}">
         <div class=eyebrow>{{ plan.position }}</div><h2>{{ plan.name }}</h2><div class=plan-price>{% if plan.price_kes %}KSh {{ '{:,.0f}'.format(plan.price_kes) }}<span class=muted style='font-size:13px;font-weight:500'> / month</span>{% else %}Custom{% endif %}</div><p class=muted>{{ plan.description }}</p><ul>{% for item in plan.shared %}<li>{{ item }}</li>{% endfor %}</ul>
         <a class="button {% if key!='growth' %}secondary{% endif %} full" href="{{ url_for('signup') }}">Get started</a></article>{% endfor %}</div>
-        <section class=panel><div class=eyebrow>PRODUCT CAPABILITY MATRIX</div><h2>What grows at each level</h2><p class=muted>Capabilities are cumulative: each higher tier includes the previous tier's product capabilities.</p>
-        {% for product_key,product in products.items() %}<div class=plan-product><h3>{{ product.name }}</h3><div class=split>{% for key in plan_order %}<div><strong>{{ plans[key].name }}</strong><ul>{% for feature in product_features(product_key,key) %}<li>{{ feature }}</li>{% endfor %}</ul></div>{% endfor %}</div></div>{% endfor %}</section>
+        <section class=panel><div class=eyebrow>VANMAN ONE CAPABILITY MATRIX</div><h2>One platform. Features unlock as your business grows.</h2><p class=muted>Included means available in the tier where the feature is already implemented. Planned features are clearly marked and are not active yet.</p>
+        {% for item in feature_catalog %}<div class=row><div><strong>{{ item.name }}</strong><small>{{ item.category }} · {{ item.min_tier|title }} tier · {{ item.status|title }}</small></div><span class=status>{% if not item.included %}Upgrade required{% elif item.status != 'available' %}Planned{% else %}Included{% endif %}</span></div>{% endfor %}</section>
         <section class='panel warning'><h2>Subscription and access clarity</h2><p class=muted>Workspace tiers grant access to the five approved product workspaces only after Paystack's signed webhook confirms payment. Individual product subscriptions remain valid access grants. Analytics, API and external integrations remain subject to their own entitlement and provider requirements.</p></section>
-        """, plans=PLANS, plan_order=PLAN_ORDER, products=PRODUCTS, product_features=product_features)
+        """, plans=PLANS, plan_order=PLAN_ORDER, products=PRODUCTS, product_features=product_features, feature_catalog=features_for_tier('starter'))
 
     @bp.get("/app/plan")
     @require_login
@@ -144,6 +146,7 @@ def register(app, h):
                 order by product_key,created_at
             """), {"w": w["id"]}).mappings()]
         plan = get_plan(plan_key)
+        feature_catalog = features_for_tier(plan_key)
         billing = dict(billing) if billing else None
         return page("My Plan & Features", """<div class=heading><div><div class=eyebrow>YOUR WORKSPACE SUBSCRIPTION</div><h1>My Plan &amp; Features</h1><p class=muted>{{ w.name }} · Your package, active product access and included capabilities.</p></div><span class=role>{{ plan.name }}</span></div>
         <div class=split><section class=panel><div class=eyebrow>CURRENT WORKSPACE PLAN</div><h2>{{ plan.name }}</h2><div class=price>{% if plan.price_kes %}KSh {{ '{:,.0f}'.format(plan.price_kes) }} / month{% else %}Custom agreement{% endif %}</div><p class=muted>{{ plan.description }}</p><a class=button href="{{ url_for('vanman_features.public_plan_comparison') }}">Compare plans</a></section>
@@ -157,6 +160,7 @@ def register(app, h):
         <p class=muted>Recurring billing uses a reusable card authorization through Paystack. M-Pesa remains available for one-time payments/manual renewals. Enterprise is quoted separately. Existing individual product subscriptions are not changed by this workspace plan.</p></section>
         <section class=panel><h2>Active product subscriptions</h2>{% for item in active %}<div class=row><div><strong>{{ item.name }}</strong><small>{{ item.billing_cycle }} · {% if item.ends_at %}valid until {{ item.ends_at.strftime('%d %b %Y') }}{% else %}No expiry recorded{% endif %}</small></div><span class=status>Active</span></div>{% else %}<p class=muted>No active product subscriptions are recorded for this workspace.</p>{% endfor %}</section>
         <section class=panel><h2>Features included in {{ plan.name }}</h2><p class=muted>Shared workspace capabilities</p><ul>{% for item in plan.shared %}<li>{{ item }}</li>{% endfor %}</ul></section>
+        <section class=panel><h2>Vanman One feature access</h2><p class=muted>Access is determined by your paid tier. Planned items are not yet enabled even if listed in your tier.</p>{% for item in feature_catalog %}<div class=row><div><strong>{{ item.name }}</strong><small>{{ item.category }} · {{ item.min_tier|title }} tier · {{ item.status|title }}</small></div><span class=status>{% if not item.included %}Upgrade required{% elif item.status != 'available' %}Planned{% else %}Included{% endif %}</span></div>{% endfor %}</section>
         {% for product_key,product in products.items() %}<section class=panel><h2>{{ product.name }}</h2><div class=split>{% for feature in product_features(product_key,plan.key) %}<div class=row><span>{{ feature }}</span><span class=status>Included</span></div>{% endfor %}</div></section>{% endfor %}
         <section class=panel><h2>Additional features assigned to this workspace</h2>{% for item in custom %}<div class=row><div><strong>{{ item.feature_name }}</strong><small>{{ item.product_key|replace('_',' ')|title }} · Added {{ item.created_at.strftime('%d %b %Y') }}</small></div><span class=status>Owner added</span></div>{% else %}<p class=muted>No custom features have been assigned by the Vanman owner.</p>{% endfor %}</section>
         <section class='panel warning'><p class=muted>Workspace-tier product access is enabled only after Paystack's signed confirmation activates the workspace billing record. Individual product subscriptions also continue to grant access. Some advanced capabilities still require their own connected provider.</p></section>
