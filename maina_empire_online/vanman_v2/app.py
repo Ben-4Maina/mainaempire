@@ -1191,18 +1191,20 @@ def crm_contact_edit(contact_id):
  with user_db(u) as c:
   tasks=[dict(x) for x in c.execute(text("select id::text,title,description,due_at,priority,status from public.v2_autobiz_tasks where workspace_id=cast(:w as uuid) and contact_id=cast(:id as uuid) order by due_at nulls last,created_at desc limit 50"),{"w":w["id"],"id":contact_id}).mappings()]
   appointments=[dict(x) for x in c.execute(text("select id::text,title,description,starts_at,ends_at,status,reminder_minutes from public.v2_autobiz_appointments where workspace_id=cast(:w as uuid) and contact_id=cast(:id as uuid) order by starts_at desc limit 50"),{"w":w["id"],"id":contact_id}).mappings()]
- with engine().connect() as audit_conn:
-  timeline=[dict(x) for x in audit_conn.execute(text("""select created_at,action,summary from (
-    select created_at,action,coalesce(metadata->>'note',metadata->>'title',replace(action,'crm.','')) summary
-    from public.v2_audit_events where workspace_id=cast(:w as uuid)
-      and entity_type='crm_contact' and entity_id=:id
-    union all
-    select created_at,'crm.follow_up.created',title from public.v2_autobiz_tasks
-      where workspace_id=cast(:w as uuid) and contact_id=cast(:id as uuid)
-    union all
-    select created_at,'crm.appointment.created',title from public.v2_autobiz_appointments
-      where workspace_id=cast(:w as uuid) and contact_id=cast(:id as uuid)
-   ) activity order by created_at desc limit 50"""),{"w":w["id"],"id":contact_id}).mappings()]
+ timeline=[]
+ if os.getenv("SUPABASE_DB_URL","").strip():
+  with engine().connect() as audit_conn:
+   timeline=[dict(x) for x in audit_conn.execute(text("""select created_at,action,summary from (
+     select created_at,action,coalesce(metadata->>'note',metadata->>'title',replace(action,'crm.','')) summary
+     from public.v2_audit_events where workspace_id=cast(:w as uuid)
+       and entity_type='crm_contact' and entity_id=:id
+     union all
+     select created_at,'crm.follow_up.created',title from public.v2_autobiz_tasks
+       where workspace_id=cast(:w as uuid) and contact_id=cast(:id as uuid)
+     union all
+     select created_at,'crm.appointment.created',title from public.v2_autobiz_appointments
+       where workspace_id=cast(:w as uuid) and contact_id=cast(:id as uuid)
+    ) activity order by created_at desc limit 50"""),{"w":w["id"],"id":contact_id}).mappings()]
  return page("Edit contact","""<div class=heading><div><div class=eyebrow>CRM &amp; SALES</div><h1>Edit contact</h1></div><a class="button secondary" href="{{ url_for('crm') }}">Back to CRM</a></div>
  <section class=panel><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}">
  <label class=field>Name<input name=name value="{{ contact.name }}" required minlength=2 maxlength=180></label>
