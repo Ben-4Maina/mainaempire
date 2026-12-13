@@ -639,6 +639,8 @@ def register(app, h):
     def revoke_key(key_id):
         user = current_user()
         w = workspace(user)
+        if w.get("role") not in ("owner", "admin"):
+            abort(403)
         # Keep key management server-side: the table's RLS policy intentionally
         # denies direct client access. The workspace predicate prevents cross-
         # workspace revocation even though this connection uses server privileges.
