@@ -22,13 +22,22 @@ class PublicFiveProductPageTests(unittest.TestCase):
         self.addCleanup(self.user_patch.stop)
         self.client = app.test_client()
 
-    def test_homepage_shows_only_five_core_products(self):
+    def test_homepage_presents_one_integrated_vanman_one_platform(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
         body = response.get_data(as_text=True)
-        for name in EXPECTED:
-            self.assertIn(name, body)
-        self.assertEqual(body.count('class=pricing-product'), 5)
+        for capability in (
+            "VANMAN ONE", "CRM &amp; Sales", "Finance &amp; Accounting",
+            "Inventory &amp; Fulfilment", "Projects &amp; Workflows",
+            "Support &amp; Communications", "Analytics &amp; Growth",
+            "Maina AI", "Connect &amp; Developer",
+        ):
+            self.assertIn(capability, body)
+        for former_product in EXPECTED:
+            self.assertNotIn(former_product, body)
+        self.assertNotIn('class=pricing-product', body)
+        for tier in ("STARTER", "GROWTH", "SCALE", "ENTERPRISE"):
+            self.assertIn(tier, body)
         for retired in ("Vanguard Logistics", "Subsidiary Portfolio", "Maina-AI"):
             self.assertNotIn(retired, body)
 

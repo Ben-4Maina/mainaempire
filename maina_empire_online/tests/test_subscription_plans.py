@@ -98,23 +98,27 @@ class SubscriptionPlanCatalogueTests(unittest.TestCase):
         self.assertIn("/login", response.headers.get("Location", ""))
 
 
-    def test_public_homepage_displays_every_product_and_full_plan_matrix(self):
+    def test_public_homepage_presents_one_platform_and_workspace_tiers(self):
         with v2_app.test_client() as client:
             response = client.get("/")
         self.assertEqual(response.status_code, 200)
         page = response.get_data(as_text=True)
-        for product in ("Vanman CRM", "WorkflowGenius", "CommercePilot", "SupportBot", "ProfitPilot"):
-            self.assertIn(product, page)
-        for tier in ("Starter", "Growth", "Scale", "Enterprise"):
-            self.assertIn(tier, page)
-        for feature in (
-            "Customer and company records", "Team-owned follow-ups",
-            "Cross-team workflow governance", "Stock movement history",
-            "Knowledge review workflow", "Advanced financial reporting",
-            "KSh 3,500", "KSh 9,000", "KSh 18,000",
+        for capability in (
+            "CRM &amp; Sales", "Finance &amp; Accounting",
+            "Inventory &amp; Fulfilment", "Projects &amp; Workflows",
+            "Support &amp; Communications", "Analytics &amp; Growth",
+            "Maina AI", "Connect &amp; Developer",
         ):
-            self.assertIn(feature, page)
-        self.assertIn("not yet connected", page)
+            self.assertIn(capability, page)
+        for former_product in ("Vanman CRM", "WorkflowGenius", "CommercePilot",
+                               "SupportBot", "ProfitPilot"):
+            self.assertNotIn(former_product, page)
+        for tier in ("STARTER", "GROWTH", "SCALE", "ENTERPRISE"):
+            self.assertIn(tier, page)
+        self.assertNotIn("KSh 3,500", page)
+        self.assertNotIn("KSh 9,000", page)
+        self.assertNotIn("KSh 18,000", page)
+        self.assertIn("Existing product-level subscriptions", page)
 
 
 if __name__ == "__main__":
