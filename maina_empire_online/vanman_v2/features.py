@@ -68,6 +68,10 @@ TIERED_ROUTE_FEATURES = {
 def tiered_feature_for_path(path):
     """Resolve only the advanced routes with a paid workspace-tier minimum."""
     value = str(path or "").rstrip("/")
+    # API-key inspection and revocation remain available for security cleanup
+    # even after a subscription expires; key creation has its own owner gate.
+    if value == "/app/developer/keys" or value.startswith("/app/developer/keys/"):
+        return None
     for prefix, feature_key in TIERED_ROUTE_FEATURES.items():
         if value == prefix or value.startswith(prefix + "/"):
             return feature_key
