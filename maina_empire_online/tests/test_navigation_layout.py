@@ -23,6 +23,25 @@ class NavigationLayoutTests(unittest.TestCase):
         self.assertNotIn(".workspace-shell .nav{position:relative", self.source)
 
 
+    def test_public_homepage_has_modern_integrated_platform_layout(self):
+        self.assertIn("All your business. Working as one.", self.source)
+        self.assertIn("vo-preview", self.source)
+        self.assertIn("Everything your business needs to stay in sync.", self.source)
+        self.assertIn("Start with your company. Build from there.", self.source)
+        self.assertIn("Choose the workspace that fits your business.", self.source)
+
+    def test_public_homepage_preserves_black_and_white_brand(self):
+        self.assertIn(".public-shell .wrap{max-width:1240px", self.source)
+        self.assertIn(".public-shell .vo{color:#fff!important", self.source)
+        self.assertIn(".public-shell .vo-card{background:#080808!important;color:#fff!important", self.source)
+        self.assertIn(".public-shell .vo .button{", self.source)
+
+    def test_homepage_does_not_publish_fake_business_metrics(self):
+        self.assertIn("Illustrative dashboard layout", self.source)
+        self.assertIn("real figures come from your workspace records", self.source)
+        self.assertIn("SALES PIPELINE</small><strong>—</strong>", self.source)
+
+
 if __name__ == "__main__":
     unittest.main()
 
