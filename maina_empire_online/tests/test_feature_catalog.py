@@ -1,0 +1,36 @@
+import unittest
+
+from vanman_v2.feature_catalog import FEATURES, features_for_tier, tier_includes
+
+
+class VanmanFeatureCatalogTests(unittest.TestCase):
+    def test_catalog_contains_fifty_unique_features(self):
+        keys = [item["key"] for item in FEATURES]
+        self.assertEqual(len(keys), 50)
+        self.assertEqual(len(keys), len(set(keys)))
+
+    def test_tier_access_is_cumulative_and_fails_closed(self):
+        self.assertTrue(tier_includes("starter", "crm_contacts"))
+        self.assertFalse(tier_includes("starter", "deal_rooms"))
+        self.assertTrue(tier_includes("growth", "deal_rooms"))
+        self.assertFalse(tier_includes("growth", "margin_guardrails"))
+        self.assertTrue(tier_includes("scale", "margin_guardrails"))
+        self.assertFalse(tier_includes("scale", "custom_objects"))
+        self.assertTrue(tier_includes("enterprise", "custom_objects"))
+        self.assertFalse(tier_includes("unknown", "crm_contacts"))
+        self.assertFalse(tier_includes("enterprise", "not_a_feature"))
+
+    def test_planned_features_are_not_claimed_as_available(self):
+        planned = [item for item in FEATURES if item["status"] == "planned"]
+        self.assertGreaterEqual(len(planned), 40)
+        self.assertTrue(all(item["status"] != "available" for item in planned))
+
+    def test_feature_view_marks_access_without_mutating_registry(self):
+        view = features_for_tier("starter")
+        self.assertEqual(len(view), 50)
+        self.assertTrue(all("included" in item for item in view))
+        self.assertNotIn("included", FEATURES[0])
+
+
+if __name__ == "__main__":
+    unittest.main()
