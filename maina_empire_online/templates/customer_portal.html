@@ -172,6 +172,44 @@ body.customer-dark .customer-home .customer-section,body.customer-dark .customer
 @media(max-width:900px){.customer-shell{grid-template-columns:1fr}.customer-sidebar{height:100dvh;min-height:0;border-radius:0 18px 18px 0}.customer-home{padding:1rem .8rem 2rem}.customer-home .launch-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.customer-home .launch-grid,.customer-home .customer-stats{grid-template-columns:1fr 1fr}.customer-top{padding:1.25rem}.customer-actions{justify-content:flex-start}.customer-home .customer-stat{padding:.8rem}}
 
+
+/* Premium command-centre presentation */
+.customer-premium{margin:1rem 0 1.25rem}
+.customer-premium .premium-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:1rem;flex-wrap:wrap;margin:0 0 1rem}
+.customer-premium .premium-heading h2{margin:.25rem 0;font-size:1.2rem;letter-spacing:-.03em;color:#172b45}
+.customer-premium .premium-heading p{margin:.2rem 0;color:#64748b;font-size:.88rem}
+.customer-premium .premium-products{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.75rem}
+.customer-premium .premium-product{position:relative;display:flex;flex-direction:column;min-height:180px;padding:1rem;border:1px solid #dce5ef;border-radius:15px;background:linear-gradient(160deg,#fff,#f7faff);box-shadow:0 4px 14px #10243b08;color:#172b45;text-decoration:none;overflow:hidden}
+.customer-premium .premium-product:hover{border-color:#8fb4d6;transform:translateY(-2px)}
+.customer-premium .premium-product .product-symbol{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:#eaf2fc;color:#1e5689;font-weight:850;font-size:1rem;margin-bottom:.9rem}
+.customer-premium .premium-product strong{font-size:.94rem;line-height:1.25}
+.customer-premium .premium-product small{color:#64748b;font-size:.76rem;line-height:1.45;margin-top:.4rem}
+.customer-premium .premium-product .premium-lock{display:flex;align-items:center;gap:.35rem;margin-top:auto;padding-top:.8rem;color:#345f8b;font-size:.72rem;font-weight:800}
+.customer-premium .premium-product.coming-soon{background:linear-gradient(160deg,#f4f6f9,#edf1f6);border-style:dashed}
+.customer-premium .premium-product.coming-soon .product-symbol{background:#e2e8f0;color:#64748b}
+.customer-premium .premium-product.coming-soon .premium-lock{color:#78869a}
+.customer-premium .plan-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.75rem;margin-top:1rem}
+.customer-premium .plan-card{border:1px solid #e0e7f0;border-radius:14px;background:#fff;padding:1rem;min-width:0}
+.customer-premium .plan-card.featured{border-color:#6b96c4;box-shadow:0 5px 18px #174c7012}
+.customer-premium .plan-card .plan-name{font-weight:800;color:#1b3554;font-size:.88rem}
+.customer-premium .plan-card .plan-price{font-size:1.25rem;font-weight:850;letter-spacing:-.04em;color:#172b45;margin:.45rem 0 .15rem}
+.customer-premium .plan-card .plan-cycle{font-size:.7rem;color:#718096}
+.customer-premium .plan-card p{font-size:.75rem;line-height:1.45;color:#64748b;margin:.55rem 0 0}
+.customer-premium .premium-actions{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:1rem}
+.customer-premium .premium-actions a{display:inline-flex;align-items:center;justify-content:center;border-radius:9px;padding:.65rem .9rem;background:#174f83;color:#fff;text-decoration:none;font-size:.8rem;font-weight:750}
+.customer-premium .premium-actions a.secondary{background:#eef4fa;color:#245b80;border:1px solid #d8e5f0}
+body.customer-dark .customer-premium .premium-heading h2{color:#e7eef8}
+body.customer-dark .customer-premium .premium-heading p{color:#a2b2c7}
+body.customer-dark .customer-premium .premium-product,body.customer-dark .customer-premium .plan-card{background:#121d2d;border-color:#29384d;color:#e7eef8;box-shadow:none}
+body.customer-dark .customer-premium .premium-product small,body.customer-dark .customer-premium .plan-card p,body.customer-dark .customer-premium .plan-cycle{color:#a2b2c7}
+body.customer-dark .customer-premium .premium-product .product-symbol{background:#1c3042;color:#9dd8ef}
+body.customer-dark .customer-premium .premium-product .premium-lock{color:#9dd8ef}
+body.customer-dark .customer-premium .plan-card .plan-name,body.customer-dark .customer-premium .plan-card .plan-price{color:#e7eef8}
+body.customer-dark .customer-premium .premium-product.coming-soon{background:#101824}
+@media(max-width:1150px){.customer-premium .premium-products{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.customer-premium .premium-products{grid-template-columns:repeat(2,minmax(0,1fr))}.customer-premium .plan-strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:430px){.customer-premium .premium-products,.customer-premium .plan-strip{grid-template-columns:1fr}.customer-premium .premium-product{min-height:150px}}
+
 </style></head>
 <body>
 <div class="customer-shell" id="customer-shell">
@@ -208,6 +246,26 @@ body.customer-dark .customer-home .customer-section,body.customer-dark .customer
 <form method="post" action="{{ url_for('portal_logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit">Sign out</button></form>
 </div>
 </header>
+
+<section class="customer-premium customer-section" aria-label="Vanman premium products">
+<div class="premium-heading"><div><span class="section-kicker">VANMAN BUSINESS OS</span><h2>Your business command centre</h2><p>Five specialist products. One workspace. Premium capabilities are available through a paid plan.</p></div><span class="section-kicker">ONE ACCOUNT · ONE WORKSPACE</span></div>
+<div class="premium-products">
+<a class="premium-product" href="{{ url_for('customer_product_hub') }}"><span class="product-symbol">CR</span><strong>Vanman CRM</strong><small>Customer records, sales pipeline, deals and follow-ups.</small><span class="premium-lock">▣ Paid plan access · View products →</span></a>
+<a class="premium-product" href="{{ url_for('customer_product_hub') }}"><span class="product-symbol">DC</span><strong>Desk &amp; Cloud</strong><small>Support tickets, team collaboration and secure workspace files.</small><span class="premium-lock">▣ Paid plan access · View products →</span></a>
+<a class="premium-product" href="{{ url_for('customer_product_hub') }}"><span class="product-symbol">AN</span><strong>Vanman Analytics</strong><small>Business performance, reporting and operational insights.</small><span class="premium-lock">▣ Paid plan access · View products →</span></a>
+<a class="premium-product" href="{{ url_for('customer_product_hub') }}"><span class="product-symbol">CD</span><strong>Connect &amp; Developer</strong><small>API documentation, keys and integration management.</small><span class="premium-lock">▣ Paid plan access · View products →</span></a>
+<div class="premium-product coming-soon" aria-label="CyberShield AI coming soon"><span class="product-symbol">CS</span><strong>CyberShield AI</strong><small>Website security monitoring and risk insights.</small><span class="premium-lock">◷ Coming soon · Not yet available</span></div>
+</div>
+<div class="premium-heading" style="margin-top:1.35rem"><div><span class="section-kicker">SUBSCRIPTION OPTIONS</span><h2>Choose the level that fits your business</h2><p>Monthly workspace pricing. Enterprise is quoted to requirements.</p></div></div>
+<div class="plan-strip">
+<div class="plan-card"><div class="plan-name">Starter</div><div class="plan-price">KSh 1,000</div><div class="plan-cycle">per workspace / month</div><p>Core business records and essential workflows across the platform.</p></div>
+<div class="plan-card featured"><div class="plan-name">Growth</div><div class="plan-price">KSh 2,500</div><div class="plan-cycle">per workspace / month</div><p>More collaboration, team workflows and richer operating history.</p></div>
+<div class="plan-card"><div class="plan-name">Scale</div><div class="plan-price">KSh 5,000</div><div class="plan-cycle">per workspace / month</div><p>Advanced reporting, API capabilities and cross-team governance.</p></div>
+<div class="plan-card"><div class="plan-name">Enterprise</div><div class="plan-price">Custom</div><div class="plan-cycle">tailored agreement</div><p>Custom onboarding, governance, integrations and service objectives.</p></div>
+</div>
+<div class="premium-actions"><a href="{{ url_for('customer_product_hub') }}">View my products &amp; access</a><a class="secondary" href="{{ url_for('automatic_services.service_catalogue') }}">Explore services</a></div>
+</section>
+
 <section class="client-launchpad customer-section" aria-label="Workspace tools">
 <div class="section-heading"><div><span class="section-kicker">YOUR WORKSPACE</span><h2>Everything you need, in one place</h2><p>Open a tool, manage your work and pick up where you left off.</p></div><a class="subtle-link" href="{{ url_for('saas_workspace.workspace_home') }}">Go to workspace →</a></div>
 <div class="launch-grid">
