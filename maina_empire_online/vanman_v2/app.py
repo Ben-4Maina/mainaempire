@@ -548,12 +548,26 @@ def require_verified_workspace_payment():
   return None
  try:
   w=workspace(user)
-  with user_db(user) as c:
-   paid=c.execute(text("""select 1 from public.v2_workspace_billing_subscriptions
-    where workspace_id=cast(:w as uuid)
-      and status in ('active','past_due','non_renewing')
-      and current_period_end>now()
-    limit 1"""),{"w":w["id"]}).first()
+  # Billing and entitlement ledgers are deliberately server-only (RLS enabled,
+  # no client policies). Read them with the privileged server connection only
+  # after workspace(user) has verified this user is a member of this workspace.
+  with engine().connect() as c:
+   paid=c.execute(text("""select
+      exists(
+       select 1 from public.v2_workspace_billing_subscriptions
+       where workspace_id=cast(:w as uuid)
+         and ((status in ('active','non_renewing') and current_period_end>now())
+           or (status='past_due' and grace_ends_at>now()))
+      )
+      or exists(
+       select 1 from public.v2_subscriptions s
+       join public.v2_products p on p.id=s.product_id
+       where s.workspace_id=cast(:w as uuid)
+         and p.slug in ('crm','workflowgenius-ai','commercepilot-ai','supportbot-ai','profitpilot-ai')
+         and s.status='active'
+         and (s.starts_at is null or s.starts_at<=now())
+         and (s.ends_at is null or s.ends_at>now())
+      )"""),{"w":w["id"]}).scalar_one()
   if paid:
    return None
   flash("Payment is not confirmed or your monthly access has expired. Renew your plan to reopen the five product workspaces.","error")
