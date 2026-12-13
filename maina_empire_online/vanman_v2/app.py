@@ -664,8 +664,46 @@ def catalogue():
 @require_login
 def my_orders():
  u=current_user()
- with user_db(u) as c:orders=[dict(x) for x in c.execute(text("""select o.id::text,o.order_number,o.status,o.amount_kes,o.created_at,p.name product from public.v2_service_orders o join public.v2_products p on p.id=o.product_id where o.customer_user_id=cast(:u as uuid) order by o.created_at desc limit 50"""),{"u":u["id"]}).mappings()]
- return page("My orders","""<div class=heading><div><div class=eyebrow>CUSTOMER ACCOUNT</div><h1>My orders</h1><p class=muted>Track requests, payment status and service delivery in one place.</p></div><a class=button href="{{ url_for('catalogue') }}">Browse services</a></div>{% for o in orders %}<a class=card href="{{ url_for('order_detail',oid=o.id) }}"><div class=eyebrow>{{ o.order_number }}</div><h3>{{ o.product }}</h3><p>Status: {{ o.status|replace('_',' ')|title }}</p><strong>KSh {{ '{:,.2f}'.format(o.amount_kes) }}</strong><small>{{ o.created_at.strftime('%d %b %Y, %H:%M') }}</small></a>{% else %}<section class=panel><h2>Your first order starts here</h2><p>Browse the catalogue, choose a service and submit a short description. You can review the order before any payment.</p><a class=button href="{{ url_for('catalogue') }}">Browse products and services</a></section>{% endfor %}""",orders=orders)
+ with user_db(u) as c:
+  orders=[dict(x) for x in c.execute(text("""select o.id::text,o.order_number,o.status,o.amount_kes,o.created_at,p.name product
+   from public.v2_service_orders o join public.v2_products p on p.id=o.product_id
+   where o.customer_user_id=cast(:u as uuid) order by o.created_at desc limit 50"""),{"u":u["id"]}).mappings()]
+ counts={"all":len(orders),"paid":sum(1 for x in orders if x["status"] in ("paid","queued","processing","delivered")),
+         "pending":sum(1 for x in orders if x["status"] in ("awaiting_payment","pending","payment_pending")),
+         "delivery":sum(1 for x in orders if x["status"] in ("queued","processing"))}
+ return page("My orders","""<style>
+ .orders-hero{background:radial-gradient(circle at 85% 10%,#183b70 0,transparent 38%),linear-gradient(120deg,#080d18,#111c31);border:1px solid #24344f;border-radius:22px;padding:26px;margin:8px 0 20px;color:#f4f7ff}
+ .orders-hero h1{font-size:clamp(27px,4vw,36px);letter-spacing:-.045em;margin:7px 0}.orders-hero p{color:#aebbd0;max-width:580px}
+ .orders-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+ .orders-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}
+ .orders-stat{background:#101a2b;border:1px solid #263650;border-radius:16px;padding:15px;min-width:0}
+ .orders-stat span{display:block;color:#9eacc2;font-size:12px}.orders-stat strong{display:block;color:#f4f7ff;font-size:25px;margin-top:7px}
+ .orders-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:20px 0 14px}
+ .orders-search{flex:1;min-width:210px}.orders-search input{width:100%;background:#0d1626;color:#f4f7ff;border:1px solid #2b3a53;border-radius:12px;padding:12px 14px}
+ .orders-filters{display:flex;gap:7px;flex-wrap:wrap}.orders-filter{border:1px solid #2b3a53;background:#101a2b;color:#c2cee0;border-radius:999px;padding:8px 13px;cursor:pointer;font-size:12px}
+ .orders-filter.active{background:#1d3761;border-color:#5488df;color:#fff}
+ .orders-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+ .order-card{display:block;text-decoration:none;background:linear-gradient(145deg,#111c2e,#0c1422);border:1px solid #263650;border-radius:17px;padding:17px;color:#edf3ff;transition:border-color .18s,transform .18s}
+ .order-card:hover{border-color:#5b8fe7;transform:translateY(-2px)}
+ .order-top,.order-bottom{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+ .order-id{font-size:11px;letter-spacing:.08em;color:#91a6c6}.order-date{font-size:11px;color:#8999b2}
+ .order-card h3{font-size:17px;margin:13px 0 7px;color:#f7f9ff}.order-amount{font-size:19px;font-weight:800;letter-spacing:-.03em;color:#fff}
+ .order-status{display:inline-flex;align-items:center;border:1px solid #34455f;background:#18263b;color:#d7e4f8;border-radius:999px;padding:5px 9px;font-size:11px;text-transform:capitalize}
+ .order-status[data-status="paid"],.order-status[data-status="delivered"]{background:#123328;border-color:#28644e;color:#9ee5c5}
+ .order-status[data-status="failed"],.order-status[data-status="cancelled"]{background:#3a2028;border-color:#75404c;color:#ffc1c8}
+ .order-status[data-status="awaiting_payment"],.order-status[data-status="pending"]{background:#392f19;border-color:#705b2a;color:#f3d58a}
+ .order-open{font-size:12px;color:#8fb5ff}
+ .orders-empty{grid-column:1/-1;text-align:center;background:#101a2b;border:1px dashed #34445e;border-radius:18px;padding:34px 20px;color:#aebbd0}
+ .orders-empty h2{color:#f4f7ff;margin:8px 0}
+ @media(max-width:760px){.orders-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.orders-list{grid-template-columns:1fr}.orders-hero{padding:21px}}
+ </style>
+ <section class=orders-hero><div class=eyebrow>VANMAN · CUSTOMER CENTRE</div><h1>Your orders, all in one place.</h1><p>Follow every request from payment confirmation through processing and final delivery. Open an order to view its full timeline and payment details.</p><div class=orders-actions><a class=button href="{{ url_for('catalogue') }}">Browse five products</a><a class="button secondary" href="{{ url_for('vanman_features.plan_center') }}">My plan &amp; features</a></div></section>
+ <div class=orders-stats><div class=orders-stat><span>Total orders</span><strong>{{ counts.all }}</strong></div><div class=orders-stat><span>Paid / completed</span><strong>{{ counts.paid }}</strong></div><div class=orders-stat><span>Awaiting payment</span><strong>{{ counts.pending }}</strong></div><div class=orders-stat><span>In progress</span><strong>{{ counts.delivery }}</strong></div></div>
+ <div class=orders-toolbar><label class=orders-search><input id=orders-search type=search placeholder="Search by order number or product…" aria-label="Search orders"></label><div class=orders-filters aria-label="Filter orders"><button type=button class="orders-filter active" data-filter=all>All</button><button type=button class=orders-filter data-filter=pending>Awaiting payment</button><button type=button class=orders-filter data-filter=paid>Paid / completed</button><button type=button class=orders-filter data-filter=delivery>In progress</button></div></div>
+ <p class=muted id=orders-result-count>{{ orders|length }} orders shown</p>
+ <div class=orders-list id=orders-list>{% for o in orders %}<a class=order-card data-order-card data-status="{{ o.status|lower }}" data-search="{{ (o.order_number ~ ' ' ~ o.product)|lower }}" href="{{ url_for('order_detail',oid=o.id) }}"><div class=order-top><span class=order-id>{{ o.order_number }}</span><span class=order-date>{{ o.created_at.strftime('%d %b %Y · %H:%M') }}</span></div><h3>{{ o.product }}</h3><div class=order-bottom><strong class=order-amount>KSh {{ '{:,.2f}'.format(o.amount_kes) }}</strong><span class=order-status data-status="{{ o.status|lower }}">{{ o.status|replace('_',' ')|title }}</span></div><div class=order-bottom style="margin-top:15px"><span class=order-open>View order details</span><span class=order-open>→</span></div></a>{% else %}<section class=orders-empty><div class=eyebrow>NO ORDERS YET</div><h2>Your next step starts here.</h2><p>Choose one of the five Vanman products to create your first order. Your payment and delivery updates will appear here.</p><a class=button href="{{ url_for('catalogue') }}">Explore products</a></section>{% endfor %}</div>
+ <script>(function(){const cards=[...document.querySelectorAll('[data-order-card]')],search=document.getElementById('orders-search'),buttons=[...document.querySelectorAll('[data-filter]')],count=document.getElementById('orders-result-count');let filter='all';function update(){const q=(search?.value||'').trim().toLowerCase();let shown=0;cards.forEach(card=>{const s=card.dataset.status,group=filter==='pending'?['awaiting_payment','pending','payment_pending'].includes(s):filter==='paid'?['paid','delivered'].includes(s):filter==='delivery'?['queued','processing'].includes(s):true;const visible=group&&card.dataset.search.includes(q);card.hidden=!visible;if(visible)shown++;});if(count)count.textContent=shown+' of '+cards.length+' orders shown';}buttons.forEach(btn=>btn.addEventListener('click',()=>{filter=btn.dataset.filter;buttons.forEach(b=>b.classList.toggle('active',b===btn));update();}));search?.addEventListener('input',update);update();})();</script>
+ """,orders=orders,counts=counts)
 
 @app.post("/app/products/<slug>/order")
 @require_login
