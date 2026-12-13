@@ -25,3 +25,16 @@ class NavigationLayoutTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_client_homepage_uses_black_background_and_white_text(self):
+        self.assertIn(".public-shell{background:#000!important;color:#fff!important}", self.source)
+        self.assertIn(".public-shell .vo-card{background:#000!important;color:#fff!important", self.source)
+        self.assertIn("Your business.<br>One place to run it.", self.source)
+        self.assertIn("Create your client account", self.source)
+
+    def test_signup_collects_company_name_and_uses_it_for_new_workspace(self):
+        self.assertIn('name=company_name required minlength=2 maxlength=100', self.source)
+        self.assertIn('company_name=request.form.get("company_name","").strip()', self.source)
+        self.assertIn('ensure_workspace(d.get("user") or d, company_name)', self.source)
+        self.assertIn('def ensure_workspace(user, workspace_name=None):', self.source)
+        self.assertIn('"n":organisation', self.source)
