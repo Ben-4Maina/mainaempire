@@ -75,6 +75,21 @@ class VanmanCRMProductTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "due date"):
             validate_crm_next_step({"next_step_title": "Valid next step"})
 
+
+    def test_open_deal_next_step_is_required_and_closed_stages_can_skip_it(self):
+        from vanman_v2.app import validate_crm_next_step
+        with self.assertRaisesRegex(ValueError, "title"):
+            validate_crm_next_step({"next_step_title": "", "next_step_due_at": "2026-12-14T10:00"})
+        with self.assertRaisesRegex(ValueError, "due date"):
+            validate_crm_next_step({"next_step_title": "Call buyer"})
+        self.assertEqual(
+            validate_crm_next_step({
+                "next_step_title": "Confirm budget",
+                "next_step_due_at": "2026-12-14T12:00",
+            })["title"],
+            "Confirm budget",
+        )
+
     def test_deal_detail_and_public_room_routes_are_registered(self):
         rules = {rule.rule for rule in app.url_map.iter_rules()}
         self.assertIn("/app/crm/deals/<deal_id>", rules)
