@@ -560,6 +560,60 @@ def home():
  .public-shell .vo-footer-note{font-size:11px;color:#999!important;text-align:center;padding:20px 0 0}
  @media(max-width:900px){.public-shell .vo-hero{grid-template-columns:1fr;gap:30px}.public-shell .vo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.public-shell .vo-steps{grid-template-columns:repeat(2,1fr)}.public-shell .vo-step:nth-child(2){border-right:0}.public-shell .vo-step:nth-child(-n+2){border-bottom:1px solid #333}}
  @media(max-width:560px){.public-shell .wrap{width:calc(100% - 32px)!important}.public-shell .vo-hero{padding:32px 0 38px}.public-shell .vo-hero h1{font-size:43px}.public-shell .vo-preview{padding:10px}.public-shell .vo-preview-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.public-shell .vo-preview-stat{padding:8px}.public-shell .vo-preview-stat strong{font-size:17px}.public-shell .vo-preview-lower{grid-template-columns:1fr}.public-shell .vo-grid{grid-template-columns:1fr}.public-shell .vo-steps{grid-template-columns:1fr}.public-shell .vo-step{border-right:0;border-bottom:1px solid #333}.public-shell .vo-step:nth-child(2){border-bottom:1px solid #333}.public-shell .vo-step:last-child{border-bottom:0}.public-shell .vo-section{padding:44px 0}.public-shell .vo-cta{margin-top:36px}}
+
+ /* Phone layout normalization: keep every landing section inside the viewport. */
+ @media(max-width:560px){
+  .public-shell .top{padding:12px 16px!important;min-height:0}
+  .public-shell .brand{font-size:12px;letter-spacing:.1em}
+  .public-shell .brand span{width:30px;height:30px;margin-right:7px}
+  .public-shell .brand small{font-size:8px;margin-left:37px;letter-spacing:.1em}
+  .public-shell .wrap{width:calc(100% - 32px)!important;max-width:none!important;margin:14px auto 26px!important;padding:0!important;overflow-x:clip}
+  .public-shell .vo,.public-shell .vo *{min-width:0}
+  .public-shell .vo-hero{display:flex;flex-direction:column;align-items:stretch;gap:22px;padding:28px 0 32px;margin:0}
+  .public-shell .vo-hero h1{font-size:clamp(36px,10vw,46px);line-height:1.04;letter-spacing:-.055em;margin:13px 0}
+  .public-shell .vo-hero p{font-size:14px;line-height:1.65;margin:0}
+  .public-shell .vo-actions{display:grid;grid-template-columns:1fr;gap:9px;margin:20px 0 12px}
+  .public-shell .vo-actions .button{width:100%;min-height:46px;padding:11px 14px;text-align:center;white-space:normal}
+  .public-shell .vo-proof{display:grid;grid-template-columns:1fr;gap:8px;margin-top:16px;font-size:11px}
+  .public-shell .vo-preview{width:100%;padding:10px;border-radius:9px}
+  .public-shell .vo-preview-top{gap:8px;align-items:flex-start;font-size:10px}
+  .public-shell .vo-preview-top small{font-size:8px}
+  .public-shell .vo-preview-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:10px 0}
+  .public-shell .vo-preview-stat{padding:8px 6px;overflow-wrap:anywhere}
+  .public-shell .vo-preview-stat small{font-size:8px;line-height:1.25;min-height:20px}
+  .public-shell .vo-preview-stat strong{font-size:18px}
+  .public-shell .vo-preview-stat em{font-size:8px;line-height:1.3}
+  .public-shell .vo-preview-lower{grid-template-columns:1fr;gap:8px}
+  .public-shell .vo-preview-panel{padding:11px}
+  .public-shell .vo-section{padding:38px 0}
+  .public-shell .vo h2{font-size:clamp(27px,8vw,34px);line-height:1.12;letter-spacing:-.04em}
+  .public-shell .vo-muted{font-size:13px;line-height:1.65}
+  .public-shell .vo-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:20px}
+  .public-shell .vo-card{width:100%;min-height:0;padding:18px;border-radius:8px}
+  .public-shell .vo-card h3{font-size:16px;line-height:1.25}
+  .public-shell .vo-card p{font-size:12px;line-height:1.65}
+  .public-shell .vo-steps{display:grid;grid-template-columns:minmax(0,1fr);margin-top:20px}
+  .public-shell .vo-step,.public-shell .vo-step:nth-child(2){padding:18px;border-right:0;border-bottom:1px solid #333}
+  .public-shell .vo-step:last-child{border-bottom:0}
+  .public-shell .vo-step b{margin-bottom:10px}
+  .public-shell .vo-plan .price{font-size:28px}
+  .public-shell .vo-plan ul{padding-left:18px;font-size:12px;line-height:1.75}
+  .public-shell .vo-plan .button{width:100%;min-height:46px}
+  .public-shell .vo-note{font-size:10px;line-height:1.65;overflow-wrap:anywhere}
+  .public-shell .vo-cta{display:flex;flex-direction:column;align-items:stretch;gap:16px;margin:34px 0 8px;padding:20px;border-radius:8px}
+  .public-shell .vo-cta h2{font-size:clamp(26px,7.5vw,32px)}
+  .public-shell .vo-cta p{font-size:13px;line-height:1.65}
+  .public-shell .vo-cta .button{width:100%;min-height:46px;text-align:center;white-space:normal}
+  .public-shell .vo-footer-note{font-size:10px;line-height:1.5;padding:16px 0 0}
+ }
+ @media(max-width:380px){
+  .public-shell .wrap{width:calc(100% - 24px)!important}
+  .public-shell .vo-hero h1{font-size:35px}
+  .public-shell .vo-preview-grid{gap:4px}
+  .public-shell .vo-preview-stat{padding:7px 5px}
+  .public-shell .vo-preview-stat strong{font-size:16px}
+  .public-shell .vo .button{font-size:12px}
+ }
  </style>
  <main class=vo>
  <section class=vo-hero>
