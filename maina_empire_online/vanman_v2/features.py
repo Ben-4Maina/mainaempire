@@ -123,10 +123,20 @@ def register(app, h):
         # Billing and custom plan-feature ledgers are server-only tables. Keep
         # their reads on the privileged server connection, always workspace-scoped.
         with engine().connect() as conn:
-            billing = conn.execute(text("""select plan_key,status,amount_kes,current_period_start,current_period_end,
-                grace_ends_at,cancel_at_period_end,paystack_subscription_code
-                from public.v2_workspace_billing_subscriptions where workspace_id=cast(:w as uuid)"""),
+            billing = conn.execute(text("""select s.plan_key,s.status,s.amount_kes,s.current_period_start,s.current_period_end,
+                s.grace_ends_at,s.cancel_at_period_end,s.paystack_subscription_code,s.last_payment_reference,
+                checkout.paid_at as last_paid_at
+                from public.v2_workspace_billing_subscriptions s
+                left join public.v2_workspace_billing_checkouts checkout
+                  on checkout.provider_reference=s.last_payment_reference
+                where s.workspace_id=cast(:w as uuid)"""),
                 {"w": w["id"]}).mappings().first()
+            payment_history = [dict(x) for x in conn.execute(text("""
+                select provider_reference,plan_key,amount_kes,status,paid_at,created_at
+                from public.v2_workspace_billing_checkouts
+                where workspace_id=cast(:w as uuid) and paid_at is not null
+                order by paid_at desc limit 24
+            """), {"w": w["id"]}).mappings()]
             custom = [dict(x) for x in conn.execute(text("""
                 select product_key,feature_name,created_at
                 from public.v2_workspace_plan_features
@@ -139,8 +149,9 @@ def register(app, h):
         <div class=split><section class=panel><div class=eyebrow>CURRENT WORKSPACE PLAN</div><h2>{{ plan.name }}</h2><div class=price>{% if plan.price_kes %}KSh {{ '{:,.0f}'.format(plan.price_kes) }} / month{% else %}Custom agreement{% endif %}</div><p class=muted>{{ plan.description }}</p><a class=button href="{{ url_for('vanman_features.public_plan_comparison') }}">Compare plans</a></section>
         <section class=panel><h2>Workspace usage</h2>{% for label,value in usage.items() %}<div class=row><strong>{{ label }}</strong><span class=status>{{ value }}</span></div>{% endfor %}<p class=brief>These are live record counts, not enforced billing quotas.</p></section></div>
         <section class=panel><div class=eyebrow>WORKSPACE RECURRING BILLING</div><h2>Workspace plan payment</h2>
-        {% if billing %}<div class=row><div><strong>{{ billing.plan_key|title }} · KSh {{ '{:,.0f}'.format(billing.amount_kes) }} / month</strong><small>Status: {{ billing.status|replace('_',' ')|title }} · {% if billing.current_period_end %}Current period ends {{ billing.current_period_end.strftime('%d %b %Y') }}{% endif %}</small></div><span class=status>{{ 'Cancellation scheduled' if billing.cancel_at_period_end else billing.status|title }}</span></div>
+        {% if billing %}<div class=row><div><strong>{{ billing.plan_key|title }} · KSh {{ '{:,.0f}'.format(billing.amount_kes) }} / month</strong><small>Status: {{ billing.status|replace('_',' ')|title }} · {% if billing.last_paid_at %}Last payment confirmed {{ billing.last_paid_at.strftime('%d %b %Y, %H:%M UTC') }} · {% endif %}{% if billing.current_period_end %}Paid access through {{ billing.current_period_end.strftime('%d %b %Y, %H:%M UTC') }}{% endif %}</small></div><span class=status>{{ 'Cancellation scheduled' if billing.cancel_at_period_end else billing.status|title }}</span></div>
         {% if billing.grace_ends_at %}<p class=brief>Payment issue grace period ends {{ billing.grace_ends_at.strftime('%d %b %Y, %H:%M') }}. Update the payment method to retain paid access.</p>{% endif %}
+        {% if payment_history %}<div class=panel><h3>Confirmed payment history</h3><p class=brief>Each successful payment remains recorded here after paid access expires.</p><div style="overflow-x:auto"><table class=table><thead><tr><th>Paid at (UTC)</th><th>Plan</th><th>Amount</th><th>Reference</th></tr></thead><tbody>{% for payment in payment_history %}<tr><td>{{ payment.paid_at.strftime('%d %b %Y, %H:%M') }}</td><td>{{ payment.plan_key|title }}</td><td>KSh {{ '{:,.2f}'.format(payment.amount_kes) }}</td><td>{{ payment.provider_reference }}</td></tr>{% endfor %}</tbody></table></div></div>{% endif %}
         {% else %}<p class=muted>No paid workspace plan is active. Choose a monthly tier below.</p>{% endif %}
         <div class=split>{% for key in ['starter','growth','scale'] %}<form method=post action="{{ url_for('vanman_features.workspace_plan_checkout') }}" class=card><input type=hidden name=csrf_token value="{{ csrf_token() }}"><input type=hidden name=plan_key value="{{ key }}"><strong>{{ key|title }}</strong><div class=price>KSh {{ '{:,.0f}'.format(plans[key].price_kes) }} <small>/ month</small></div><button class='button full'>Subscribe with card</button></form>{% endfor %}</div>
         <p class=muted>Recurring billing uses a reusable card authorization through Paystack. M-Pesa remains available for one-time payments/manual renewals. Enterprise is quoted separately. Existing individual product subscriptions are not changed by this workspace plan.</p></section>
@@ -217,7 +228,7 @@ def register(app, h):
             ("Supabase project URL", "SUPABASE_URL"),
             ("Supabase anonymous key", "SUPABASE_ANON_KEY"),
             ("Supabase database connection", "SUPABASE_DB_URL"),
-            ("Gemini API key", "GEMINI_API_KEY"),
+            ("Vanman Intelligence model connection", "GEMINI_API_KEY"),
             ("Paystack API secret", "PAYSTACK_SECRET_KEY"),
             ("Paystack webhook signing secret", "PAYSTACK_WEBHOOK_SECRET"),
             ("Paystack Starter monthly plan", "PAYSTACK_PLAN_STARTER"),
