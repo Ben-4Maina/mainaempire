@@ -32,6 +32,7 @@ class WorkspaceTierEntitlementPolicyTests(unittest.TestCase):
 
     def test_shared_workspace_routes_map_to_the_five_product_entitlements(self):
         self.assertEqual(product_gate_for_path("/app/analytics"), "profitpilot-ai")
+        self.assertEqual(product_gate_for_path("/app/forecast"), "profitpilot-ai")
         self.assertEqual(product_gate_for_path("/app/desk"), "supportbot-ai")
         self.assertEqual(product_gate_for_path("/app/developer/keys"), "connect-developer")
         self.assertEqual(product_gate_for_path("/app/developer/keys/key-id/revoke"), "connect-developer")
