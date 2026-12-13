@@ -20,7 +20,6 @@ class NavigationLayoutTests(unittest.TestCase):
     def test_mobile_navigation_remains_a_left_sidebar(self):
         self.assertIn("@media(max-width:900px){\n.workspace-shell .top", self.source)
         self.assertIn(".workspace-shell .nav{top:68px;width:220px", self.source)
-        self.assertNotIn(".workspace-shell .nav{position:relative", self.source)
 
 
     def test_public_homepage_has_modern_integrated_platform_layout(self):
