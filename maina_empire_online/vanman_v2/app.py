@@ -76,7 +76,7 @@ h1,h2,h3,h4,strong,.metric strong,.dash-kpi strong,.suite-kpi strong{color:#f3f6
 .notice.success{background:#123326!important;color:#c8f7df!important}
 .bundle-panel,.dash-hero{background:linear-gradient(120deg,#101a2c,#1c3158)!important}
 a{color:#91b2ff}
-</style></head><body><header class=top><a class=brand href="{{ url_for('home') }}"><span>V</span>VANMAN<small>BUSINESS OPERATING SYSTEM</small></a><nav class=nav>{% if user %}
+</style></head><body><header class=top><a class=brand href="{{ url_for('home') }}"><span>V</span>VANMAN ONE<small>UNIFIED BUSINESS OPERATING SYSTEM</small></a><nav class=nav>{% if user %}
 <a class="nav-link" href="{{ url_for('dashboard') }}">Overview</a>
 <a class="nav-link" href="{{ url_for('crm') }}">Vanman CRM</a>
 <a class="nav-link" href="{{ url_for('vanman_suite.product',slug='workflowgenius') }}">WorkflowGenius</a>
@@ -617,50 +617,49 @@ def dashboard():
   orders=[dict(x) for x in c.execute(text("""select order_number,status,amount_kes,created_at
     from public.v2_service_orders where workspace_id=cast(:w as uuid)
     order by created_at desc limit 8"""),{"w":w["id"]}).mappings()]
- return page("Workspace","""<style>
- .dash-hero{background:linear-gradient(120deg,#101d3a,#183d78);color:#fff;border-radius:20px;padding:26px 28px;margin-bottom:20px;display:flex;justify-content:space-between;gap:18px;align-items:center;flex-wrap:wrap}
- .dash-hero p{color:#d6e2f7;margin:8px 0 0}.dash-hero h1{font-size:30px;margin:5px 0;letter-spacing:-.04em}
- .dash-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:18px 0}
- .dash-kpi{background:#fff;border:1px solid #e4eaf4;border-radius:16px;padding:18px;box-shadow:0 8px 24px #10264a0a}
- .dash-kpi span{font-size:12px;color:#71809a}.dash-kpi strong{display:block;font-size:25px;letter-spacing:-.04em;margin:8px 0 4px;color:#172a4b}.dash-kpi small{font-size:11px;color:#74829a}
- .dash-panels{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(260px,1fr);gap:16px}
- .dash-panel{background:#fff;border:1px solid #e4eaf4;border-radius:17px;padding:20px;min-width:0}
- .dash-panel h2{font-size:17px;margin:0 0 5px}.dash-sub{font-size:12px;color:#7a879b;margin:0 0 18px}
- .dash-bars{height:190px;display:flex;align-items:end;gap:12px;border-bottom:1px solid #e8edf5;padding:10px 2px 0}
- .dash-bar-wrap{height:100%;flex:1;display:flex;flex-direction:column;justify-content:end;align-items:center;gap:7px;min-width:0}
- .dash-bar{width:min(34px,72%);background:linear-gradient(180deg,#4d8cff,#2856d8);border-radius:7px 7px 2px 2px;min-height:4px}
- .dash-bar-wrap small{font-size:10px;color:#74829a}
- .dash-product{display:grid;grid-template-columns:1fr auto;gap:8px;padding:10px 0;border-bottom:1px solid #edf1f6;font-size:12px}
- .dash-track{height:7px;background:#edf1f7;border-radius:9px;overflow:hidden;margin-top:6px}.dash-fill{height:100%;background:#4b77e8;border-radius:9px}
- .dash-products{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:18px 0}
- .dash-product-card{background:#fff;border:1px solid #e4eaf4;border-radius:15px;padding:17px;text-decoration:none;color:#1a2a45;display:block;transition:transform .15s,box-shadow .15s}
- .dash-product-card:hover{transform:translateY(-2px);box-shadow:0 10px 24px #142a4a12}
- .dash-product-card h3{margin:8px 0 5px;font-size:16px}.dash-product-card p{margin:0;color:#758199;font-size:12px;line-height:1.5}
- .dash-link{color:#315be8;font-size:12px;font-weight:750;text-decoration:none}
- @media(max-width:760px){.dash-panels{grid-template-columns:1fr}.dash-hero h1{font-size:25px}}
+ return page("Vanman One · Business overview","""<style>
+ .one-hero{position:relative;overflow:hidden;background:radial-gradient(circle at 88% 12%,#31599a66 0,transparent 34%),linear-gradient(125deg,#0b1425,#142b4c 62%,#1a3c68);border:1px solid #29466e;border-radius:22px;padding:30px;margin:4px 0 22px;color:#f5f8ff;display:flex;justify-content:space-between;align-items:center;gap:22px;flex-wrap:wrap}
+ .one-hero h1{font-size:clamp(28px,4vw,40px);line-height:1.08;letter-spacing:-.045em;margin:8px 0}.one-hero p{color:#c4d3e9;max-width:650px;line-height:1.6;margin:8px 0 0}
+ .one-actions{display:flex;gap:9px;flex-wrap:wrap}.one-section-head{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin:28px 0 13px}.one-section-head h2{font-size:20px;margin:5px 0}.one-section-head p{color:#9eacc2;font-size:12px;margin:4px 0}
+ .one-module-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:13px;margin:14px 0 22px}
+ .one-module{position:relative;display:flex;flex-direction:column;min-height:155px;padding:18px;border:1px solid #293b56;border-radius:16px;background:linear-gradient(155deg,#121f33,#0d1727);text-decoration:none;color:#f0f5ff;transition:transform .16s,border-color .16s,box-shadow .16s}
+ .one-module:hover{transform:translateY(-2px);border-color:#6288d6;box-shadow:0 12px 28px #0005}
+ .one-module .module-icon{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:#20395e;color:#a9c7ff;font-weight:850;font-size:15px;margin-bottom:13px}
+ .one-module strong{font-size:15px}.one-module p{font-size:12px;line-height:1.5;color:#a9b8ce;margin:7px 0 13px;flex:1}
+ .one-module .module-open{font-size:11px;color:#91b4ff;font-weight:750}.one-module.planned{border-style:dashed;opacity:.8}.one-module.planned .module-open{color:#c3a978}
+ .one-main-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(270px,1fr);gap:15px;margin:18px 0}
+ .one-panel{background:#101b2b;border:1px solid #29384f;border-radius:17px;padding:20px;min-width:0}.one-panel h2{font-size:16px;margin:0 0 5px}.one-muted{font-size:12px;color:#9eacc2;margin:0 0 16px}
+ .one-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:16px 0}
+ .one-kpi{background:#101b2b;border:1px solid #29384f;border-radius:15px;padding:16px}.one-kpi span{font-size:11px;color:#a5b4c9}.one-kpi strong{display:block;font-size:23px;letter-spacing:-.035em;margin:8px 0 4px;color:#f5f8ff}.one-kpi small{font-size:10px;color:#8fa0b8}
+ .one-bars{height:165px;display:flex;align-items:end;gap:11px;border-bottom:1px solid #30415a;padding:8px 2px 0}.one-bar-col{height:100%;flex:1;display:flex;flex-direction:column;justify-content:end;align-items:center;gap:7px;min-width:0}.one-bar{width:min(32px,75%);min-height:3px;background:linear-gradient(180deg,#80adff,#3b68d6);border-radius:6px 6px 2px 2px}.one-bar-col small{font-size:10px;color:#9eacc2}
+ .one-link{font-size:12px;color:#9dbdff;font-weight:750;text-decoration:none}
+ @media(max-width:760px){.one-main-grid{grid-template-columns:1fr}.one-hero{padding:22px}.one-hero h1{font-size:28px}}
  </style>
- <section class=dash-hero><div><div class=eyebrow style='color:#a9c5ff'>VANMAN BUSINESS OS · WORKSPACE OVERVIEW</div><h1>Good to see you, {{ u.email.split('@')[0] }}.</h1><p>{{ w.name }} · {{ w.role|title }} access · Your business activity at a glance.</p></div><a class='button' href="{{ url_for('vanman_features.plan_center') }}">Plan &amp; usage</a><a class='button secondary' href="{{ url_for('revenue_forecast') }}">Forecast</a></section>
- <div class=dash-grid>
- <article class=dash-kpi><span>Verified revenue</span><strong>KSh {{ '{:,.2f}'.format(stats.revenue_kes) }}</strong><small>Paid and fulfilled orders only</small></article>
- <article class=dash-kpi><span>Paid orders</span><strong>{{ stats.paid_orders }}</strong><small>Of {{ stats.orders }} total orders</small></article>
- <article class=dash-kpi><span>Customers &amp; leads</span><strong>{{ stats.contacts }}</strong><small>CRM workspace records</small></article>
- <article class=dash-kpi><span>Order conversion</span><strong>{{ stats.conversion_rate }}%</strong><small>Paid orders ÷ all orders</small></article>
- <article class=dash-kpi><span>Average paid order</span><strong>KSh {{ '{:,.2f}'.format(stats.average_order_value) }}</strong><small>Verified revenue ÷ paid orders</small></article>
- <article class=dash-kpi><span>Open support</span><strong>{{ stats.tickets }}</strong><small>Workspace support tickets</small></article>
+ <section class=one-hero><div><div class=eyebrow style='color:#a9c5ff'>VANMAN ONE · YOUR BUSINESS, CONNECTED</div><h1>One workspace for {{ w.name }}.</h1><p>Welcome back, {{ u.email.split('@')[0] }}. Manage customers, money, operations, people and business intelligence from one connected platform.</p></div><div class=one-actions><a class=button href="{{ url_for('vanman_features.plan_center') }}">Subscription &amp; access</a><a class='button secondary' href="{{ url_for('vanman_features.business_settings') }}">Business settings</a></div></section>
+ <div class=one-kpis>
+ <article class=one-kpi><span>Verified revenue</span><strong>KSh {{ '{:,.2f}'.format(stats.revenue_kes) }}</strong><small>Confirmed paid and fulfilled orders</small></article>
+ <article class=one-kpi><span>Paid orders</span><strong>{{ stats.paid_orders }}</strong><small>Of {{ stats.orders }} recorded orders</small></article>
+ <article class=one-kpi><span>Customers &amp; leads</span><strong>{{ stats.contacts }}</strong><small>CRM records in this workspace</small></article>
+ <article class=one-kpi><span>Order conversion</span><strong>{{ stats.conversion_rate }}%</strong><small>Paid orders ÷ all orders</small></article>
+ <article class=one-kpi><span>Average paid order</span><strong>KSh {{ '{:,.2f}'.format(stats.average_order_value) }}</strong><small>Verified revenue ÷ paid orders</small></article>
+ <article class=one-kpi><span>Support tickets</span><strong>{{ stats.tickets }}</strong><small>Tickets recorded in this workspace</small></article>
  </div>
- <div class=dash-panels>
- <section class=dash-panel><h2>Revenue performance</h2><p class=dash-sub>Monthly verified revenue · last six months</p><div class=dash-bars>{% for m in trend %}<div class=dash-bar-wrap><div class=dash-bar title="KSh {{ '{:,.2f}'.format(m.revenue) }}" style="height:{{ m.bar }}%"></div><small>{{ m.label }}</small></div>{% endfor %}</div><p class=dash-sub style='margin-top:12px'>Only orders with confirmed successful payment are counted. This is not a forecast.</p></section>
- <section class=dash-panel><h2>Revenue by product</h2><p class=dash-sub>Verified order revenue across the five approved products</p>{% for p in mix %}<div class=dash-product><div><strong>{{ p.name }}</strong><div class=dash-track><div class=dash-fill style="width:{{ p.share }}%"></div></div></div><strong>{{ p.share }}%</strong></div>{% endfor %}{% if not stats.paid_orders %}<p class=dash-sub>No verified product revenue recorded yet.</p>{% endif %}</section>
+ <div class=one-section-head><div><div class=eyebrow>UNIFIED BUSINESS PLATFORM</div><h2>Your business modules</h2><p>Open a specialist workspace. Modules share your organisation's authorised data.</p></div><a class=one-link href="{{ url_for('vanman_suite.hub') }}">All product workspaces →</a></div>
+ <div class=one-module-grid>
+ <a class=one-module href="{{ url_for('crm') }}"><span class=module-icon>CR</span><strong>CRM &amp; Sales</strong><p>Customer records, leads, deals, pipeline and follow-ups.</p><span class=module-open>Open Vanman CRM →</span></a>
+ <a class=one-module href="{{ url_for('vanman_suite.product',slug='profitpilot') }}"><span class=module-icon>FI</span><strong>Finance</strong><p>Financial records, profitability, cash flow and planning tools.</p><span class=module-open>Open ProfitPilot →</span></a>
+ <a class=one-module href="{{ url_for('vanman_suite.product',slug='commercepilot') }}"><span class=module-icon>OP</span><strong>Operations</strong><p>Commerce records, products, stock movements and orders.</p><span class=module-open>Open CommercePilot →</span></a>
+ <a class=one-module href="{{ url_for('vanman_features.team') }}"><span class=module-icon>WF</span><strong>Workforce</strong><p>Workspace members, roles, invitations and team access.</p><span class=module-open>Manage team →</span></a>
+ <a class=one-module href="{{ url_for('vanman_suite.product',slug='workflowgenius') }}"><span class=module-icon>AU</span><strong>Automation</strong><p>Workflow templates, assignments, approvals and run records.</p><span class=module-open>Open WorkflowGenius →</span></a>
+ <a class=one-module href="{{ url_for('vanman_suite.product',slug='supportbot') }}"><span class=module-icon>CO</span><strong>Communication</strong><p>Support inbox, customer issues and service knowledge.</p><span class=module-open>Open SupportBot →</span></a>
+ <a class=one-module href="{{ url_for('vanman_features.business_insights') }}"><span class=module-icon>AN</span><strong>Analytics &amp; Insights</strong><p>Business KPIs, financial formulas and management indicators.</p><span class=module-open>Open business insights →</span></a>
+ <a class=one-module href="{{ url_for('vanman_features.api_keys') }}"><span class=module-icon>CN</span><strong>Connect</strong><p>API credentials, connected apps and developer settings.</p><span class=module-open>Manage integrations →</span></a>
+ <a class=one-module href="{{ url_for('vanman_ai.assistant') }}"><span class=module-icon>AI</span><strong>Maina AI</strong><p>Gemini-powered business assistants for advice and analysis.</p><span class=module-open>Open AI agents →</span></a>
+ <div class="one-module planned"><span class=module-icon>CS</span><strong>CyberShield</strong><p>Website security monitoring is planned as a specialist module. It is not yet available for customer use.</p><span class=module-open>Planned module</span></div>
  </div>
- <div class=heading style='margin-top:26px'><div><div class=eyebrow>YOUR PRODUCT SUITE</div><h2 style='margin:7px 0'>Five products. One workspace.</h2><p class=muted>Open a product to manage its records, workflows and performance.</p></div><a class=dash-link href="{{ url_for('vanman_suite.hub') }}">Product centre →</a></div>
- <div class=dash-products>
- <a class=dash-product-card href="{{ url_for('crm') }}"><div class=eyebrow>01 · CUSTOMER RELATIONSHIPS</div><h3>Vanman CRM</h3><p>Contacts, companies, deals, follow-ups and sales activity.</p></a>
- <a class=dash-product-card href="{{ url_for('vanman_suite.product',slug='workflowgenius') }}"><div class=eyebrow>02 · WORKFLOW MANAGEMENT</div><h3>WorkflowGenius</h3><p>Workflow templates, runs, assignments and approvals.</p></a>
- <a class=dash-product-card href="{{ url_for('vanman_suite.product',slug='commercepilot') }}"><div class=eyebrow>03 · COMMERCE OPERATIONS</div><h3>CommercePilot</h3><p>Products, stock movements, reservations and order records.</p></a>
- <a class=dash-product-card href="{{ url_for('vanman_suite.product',slug='supportbot') }}"><div class=eyebrow>04 · CUSTOMER SUPPORT</div><h3>SupportBot</h3><p>Support tickets, reviewed knowledge and human handoffs.</p></a>
- <a class=dash-product-card href="{{ url_for('vanman_suite.product',slug='profitpilot') }}"><div class=eyebrow>05 · FINANCIAL VISIBILITY</div><h3>ProfitPilot</h3><p>Income, expenses, cash flow and assumption-based forecasts.</p></a>
- </div>
- <section class=dash-panel><div class=heading><div><h2>Recent orders</h2><p class=dash-sub>Latest workspace order activity</p></div><a class=dash-link href="{{ url_for('my_orders') }}">View all →</a></div>{% for o in orders %}<div class=row><div><strong>{{ o.order_number }}</strong><small>{{ o.created_at.strftime('%d %b %Y') }} · KSh {{ '{:,.2f}'.format(o.amount_kes) }}</small></div><span class=status>{{ o.status|replace('_',' ')|title }}</span></div>{% else %}<p class=muted>No orders yet. Explore the five products to get started.</p>{% endfor %}</section>
+ <div class=one-main-grid><section class=one-panel><h2>Revenue performance</h2><p class=one-muted>Monthly verified revenue · last six months</p><div class=one-bars>{% for m in trend %}<div class=one-bar-col><div class=one-bar title="KSh {{ '{:,.2f}'.format(m.revenue) }}" style="height:{{ m.bar }}%"></div><small>{{ m.label }}</small></div>{% endfor %}</div><p class=one-muted style='margin-top:12px'>Only confirmed paid, queued, processing or delivered orders are counted. This is historical activity, not a forecast.</p></section>
+ <section class=one-panel><div style='display:flex;justify-content:space-between;gap:8px;align-items:center'><h2>Revenue by product</h2><a class=one-link href="{{ url_for('analytics') }}">Full analytics →</a></div><p class=one-muted>Verified revenue share across the five approved products</p>{% for p in mix %}<div style='display:grid;grid-template-columns:1fr auto;gap:8px;padding:10px 0;border-bottom:1px solid #29384f;font-size:12px'><div><strong>{{ p.name }}</strong><div style='height:7px;background:#26364d;border-radius:9px;overflow:hidden;margin-top:7px'><div style='height:100%;width:{{ p.share }}%;background:#5685ec;border-radius:9px'></div></div></div><strong>{{ p.share }}%</strong></div>{% endfor %}{% if not stats.paid_orders %}<p class=one-muted>No verified product revenue has been recorded yet.</p>{% endif %}</section></div>
+ <section class=one-panel><div style='display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap'><div><h2>Recent business activity</h2><p class=one-muted>Latest orders recorded in this workspace</p></div><a class=one-link href="{{ url_for('my_orders') }}">View all orders →</a></div>{% for o in orders %}<div class=row><div><strong>{{ o.order_number }}</strong><small>{{ o.created_at.strftime('%d %b %Y') }} · KSh {{ '{:,.2f}'.format(o.amount_kes) }}</small></div><span class=status>{{ o.status|replace('_',' ')|title }}</span></div>{% else %}<p class=one-muted>No orders have been recorded yet. Open a module to start managing your business.</p>{% endfor %}</section>
  """,u=u,w=w,stats=stats,orders=orders,trend=trend,mix=mix)
 
 @app.route("/app/forecast",methods=["GET"])
