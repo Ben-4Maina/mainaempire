@@ -119,7 +119,7 @@ hr{border:0;border-top:1px solid #293b55;margin:22px 0}
 img{max-width:100%;height:auto}
 @media(max-width:760px){.top{position:relative;padding:13px 16px}.wrap{margin:24px auto 34px;padding:0 16px}.heading h1{font-size:29px}.card,.panel,.metric,.auth,.pricing-card,.plan-card{padding:18px}.table{display:block;overflow-x:auto;white-space:nowrap}.nav{gap:3px}.nav .nav-link{font-size:11px;padding:7px 8px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
-/* Always-visible workspace navigation: no hidden dropdowns or horizontal nav scrolling. */
+/* Authenticated navigation lives only in a persistent left sidebar. */
 .workspace-shell .top{position:relative;z-index:60;min-height:76px;padding:13px 28px 13px 286px;justify-content:flex-start;background:#0b1526;border-bottom:1px solid #263750}
 .workspace-shell .brand{white-space:nowrap}
 .workspace-shell .nav{position:fixed;z-index:55;left:0;top:76px;bottom:0;width:258px;max-width:258px;padding:20px 14px 24px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:12px;overflow-y:auto;overflow-x:hidden;flex-wrap:nowrap;background:#0d192b;border-right:1px solid #2a3d58;box-shadow:10px 0 35px #0003}
@@ -135,34 +135,33 @@ img{max-width:100%;height:auto}
 .workspace-shell .wrap{max-width:1440px;margin:30px 32px 44px 286px;padding:0 28px;min-height:76vh}
 .workspace-shell .footer{margin-left:258px}
 @media(max-width:900px){
- .workspace-shell .top{padding:12px 16px;min-height:68px}
- .workspace-shell .nav{position:relative;top:auto;bottom:auto;left:auto;width:100%;max-width:none;max-height:none;padding:12px 14px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:9px;border-right:0;border-bottom:1px solid #2a3d58;box-shadow:none}
- .workspace-shell .nav>.nav-link{grid-column:1/-1}
- .workspace-shell .nav-menu{height:100%}
- .workspace-shell .nav form{margin:0;padding:0;border:0;align-self:end}
- .workspace-shell .wrap{margin:22px auto 34px;padding:0 16px;max-width:100%}
- .workspace-shell .footer{margin-left:0}
+.workspace-shell .top{padding:12px 12px 12px 234px;min-height:68px}
+.workspace-shell .nav{top:68px;width:220px;max-width:220px;padding:14px 10px 18px;gap:8px}
+.workspace-shell .nav>.nav-link{min-height:40px;padding:10px 9px;font-size:11px}
+.workspace-shell .nav-menu{padding:7px}
+.workspace-shell .nav-menu summary{font-size:9px}
+.workspace-shell .nav-dropdown a{font-size:11px;min-height:35px;padding:8px}
+.workspace-shell .wrap{width:calc(100% - 232px);max-width:none;margin:22px 12px 34px 232px;padding:0 8px;min-height:76vh}
+.workspace-shell .footer{margin-left:220px}
+.workspace-shell .heading h1{font-size:26px}
+.workspace-shell .cards,.workspace-shell .metrics{grid-template-columns:1fr}
 }
 @media(max-width:420px){
- .workspace-shell .nav{grid-template-columns:1fr}
- .workspace-shell .nav>.nav-link{grid-column:auto}
+.workspace-shell .top{padding-left:226px}
+.workspace-shell .nav{width:212px;max-width:212px;padding-left:8px;padding-right:8px}
+.workspace-shell .wrap{width:calc(100% - 220px);margin-left:220px;margin-right:8px;padding:0 4px}
+.workspace-shell .footer{margin-left:212px}
 }
-
+/* Public landing and plan pages have no navigation links. */
+.public-shell .nav{display:none!important}
 @media(max-width:760px){
 .public-shell .top{display:block;padding:14px 16px}
-.public-shell .nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;max-width:none;overflow:visible;flex-wrap:wrap;gap:7px;margin-top:12px}
-.public-shell .nav>a{display:flex;align-items:center;justify-content:center;min-height:40px;padding:9px 10px;border:1px solid #2d4565;border-radius:9px;background:#14243a}
-.public-shell .nav>a.button{background:linear-gradient(135deg,#477cf0,#3262d4);border-color:#477cf0}
 .public-shell .hero{padding:36px 0 30px}
 .public-shell .hero h1{font-size:clamp(34px,10vw,52px)}
 .public-shell .wrap{margin:20px auto 28px;padding:0 16px}
 .public-shell .vo-grid,.public-shell .cards,.public-shell .metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
 }
-@media(max-width:420px){
-.public-shell .nav{grid-template-columns:1fr}
-.public-shell .nav>a{justify-content:flex-start}
-}
-</style></head><body class="{% if user %}workspace-shell{% else %}public-shell{% endif %}"><header class=top><a class=brand href="{{ url_for('home') }}"><span>V</span>VANMAN ONE<small>UNIFIED BUSINESS OPERATING SYSTEM</small></a><nav class=nav>{% if user %}
+</style></head><body class="{% if user %}workspace-shell{% else %}public-shell{% endif %}"><header class=top><a class=brand href="{{ url_for('home') }}"><span>V</span>VANMAN ONE<small>UNIFIED BUSINESS OPERATING SYSTEM</small></a><nav class=nav aria-label="Workspace navigation">{% if user %}
 <a class="nav-link" href="{{ url_for('dashboard') }}">Overview</a>
 <a class="nav-link" href="{{ url_for('crm') }}">CRM &amp; Sales</a>
 <a class="nav-link" href="{{ url_for('vanman_suite.product',slug='profitpilot') }}">Finance &amp; Accounting</a>
@@ -180,7 +179,7 @@ img{max-width:100%;height:auto}
 <a class="nav-link" href="{{ url_for('vanman_features.plan_center') }}">Plan &amp; Access</a>
 
 <form class=inline method=post action="{{ url_for('logout') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button>Sign out</button></form>
-{% else %}<a href="{{ url_for('home') }}">Platform</a><a href="{{ url_for('vanman_features.public_plan_comparison') }}">Plans</a><a href="{{ url_for('login') }}">Sign in</a><a class=button href="{{ url_for('signup') }}">Create account</a>{% endif %}</nav></header><main class=wrap>{% for category,msg in messages %}<div class="notice {{ category }}">{{ msg }}</div>{% endfor %}{{ body }}</main><footer class=footer>© {{ year }} Vanman Technologies · Secure business tools</footer></body></html>"""
+{% else %}{% endif %}</nav></header><main class=wrap>{% for category,msg in messages %}<div class="notice {{ category }}">{{ msg }}</div>{% endfor %}{{ body }}</main><footer class=footer>© {{ year }} Vanman Technologies · Secure business tools</footer></body></html>"""
 
 def page(title,body,**ctx):
  user=current_user()
@@ -250,15 +249,16 @@ def current_user():
  except Exception:u=None
  g.v2user=u;return u
 
-def ensure_workspace(user):
+def ensure_workspace(user, workspace_name=None):
  uid=user["id"];name=((user.get("user_metadata") or {}).get("full_name") or user.get("email","").split("@")[0] or "My").strip()
+ organisation=(str(workspace_name or "").strip()[:100] or (name[:90]+" Workspace"))
  with engine().begin() as c:
   c.execute(text("insert into public.v2_profiles(id,full_name) values(cast(:u as uuid),:n) on conflict(id) do nothing"),{"u":uid,"n":name[:120]})
   exists=c.execute(text("select workspace_id from public.v2_workspace_members where user_id=cast(:u as uuid) limit 1"),{"u":uid}).first()
   if not exists:
-   wid=str(uuid4());slug=re.sub(r"[^a-z0-9]+","-",name.lower()).strip("-")[:32] or "workspace"
+   wid=str(uuid4());slug=re.sub(r"[^a-z0-9]+","-",organisation.lower()).strip("-")[:32] or "workspace"
    slug=slug+"-"+secrets.token_hex(3)
-   c.execute(text("insert into public.v2_workspaces(id,name,slug,owner_id) values(cast(:id as uuid),:n,:s,cast(:u as uuid))"),{"id":wid,"n":name[:100]+" Workspace","s":slug,"u":uid})
+   c.execute(text("insert into public.v2_workspaces(id,name,slug,owner_id) values(cast(:id as uuid),:n,:s,cast(:u as uuid))"),{"id":wid,"n":organisation,"s":slug,"u":uid})
    c.execute(text("insert into public.v2_workspace_members(workspace_id,user_id,role) values(cast(:w as uuid),cast(:u as uuid),'owner')"),{"w":wid,"u":uid})
 
 def require_login(fn):
@@ -503,7 +503,20 @@ PUBLIC_PRODUCTS = {
 def home():
  return page("Vanman One | One workspace for your business", """<style>
  .vo{color:#17263d}.vo-hero{padding:clamp(28px,6vw,62px);border-radius:24px;background:radial-gradient(circle at 85% 15%,#477fe866,transparent 30%),linear-gradient(125deg,#091322,#102746 65%,#173b65);color:#f5f8ff;margin:10px 0 32px}.vo-hero h1{font-size:clamp(38px,6vw,66px);line-height:1.04;letter-spacing:-.05em;max-width:820px;margin:14px 0}.vo-hero p{color:#c5d3e7;line-height:1.7;max-width:700px;font-size:17px}.vo-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}.vo-hero .button.secondary{background:#ffffff12;border:1px solid #ffffff36;color:white}.vo-section{padding:26px 0}.vo h2{font-size:clamp(25px,3vw,35px);letter-spacing:-.03em;margin:8px 0}.vo-muted{color:#6b7890;line-height:1.65}.vo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:13px}.vo-card{background:#fff;border:1px solid #e2e8f1;border-radius:16px;padding:19px;box-shadow:0 8px 24px #13294a08;display:flex;flex-direction:column}.vo-card h3{font-size:16px;margin:8px 0}.vo-card p{font-size:12px;color:#718096;line-height:1.6;flex:1}.vo-card a{font-size:12px;color:#315fca;font-weight:800;text-decoration:none}.vo-platform{padding:24px;background:#f3f6fb;border:1px solid #e6ebf3;border-radius:20px}.vo-plan .price{font-size:29px;font-weight:900;margin:10px 0}.vo-plan .price small{font-size:12px;color:#718096}.vo-plan ul{padding-left:18px;font-size:12px;line-height:1.7;color:#53627a;flex:1}.vo-note{font-size:11px;color:#7b8799;line-height:1.65;margin-top:12px}.vo-cta{margin:28px 0;padding:28px;border-radius:20px;background:linear-gradient(120deg,#101d34,#1c3b67);color:#fff;display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap}.vo-cta p{color:#c5d3e7;max-width:650px}@media(max-width:600px){.vo-grid{grid-template-columns:1fr}.vo-hero{padding:25px 20px}}
- </style><main class=vo><section class=vo-hero><div class=eyebrow style="color:#a9c5ff">VANMAN ONE · UNIFIED BUSINESS OPERATING SYSTEM</div><h1>One workspace.<br>Every part of your business.</h1><p>Connect customer relationships, finance, operations, people and business intelligence in one secure operating centre. Give your team one place to organise the work that moves your business forward.</p><div class=vo-actions><a class=button href="{{ url_for('signup') }}">Create your workspace</a><a class="button secondary" href="{{ url_for('vanman_features.public_plan_comparison') }}">View workspace plans</a>{% if user %}<a class="button secondary" href="{{ url_for('dashboard') }}">Open Vanman One</a>{% else %}<a class="button secondary" href="{{ url_for('login') }}">Sign in</a>{% endif %}</div><p style="font-size:12px;margin-top:20px">One account · Organisation-scoped access · Paystack payments · Vanman Intelligence assistance</p></section>
+ /* Client-facing homepage: true black canvas, white text and high-contrast controls. */
+ .public-shell{background:#000!important;color:#fff!important}
+ .public-shell .top,.public-shell .wrap,.public-shell .footer{background:#000!important;color:#fff!important}
+ .public-shell .footer{color:#fff!important;border-top:1px solid #333}
+ .public-shell .vo,.public-shell .vo *{color:#fff}
+ .public-shell .vo-hero,.public-shell .vo-platform,.public-shell .vo-cta{background:#000!important;color:#fff!important;border:1px solid #444}
+ .public-shell .vo-card{background:#000!important;color:#fff!important;border:1px solid #444!important;box-shadow:none}
+ .public-shell .vo-card p,.public-shell .vo-muted,.public-shell .vo-note,.public-shell .vo-plan ul,.public-shell .vo-plan .price small,.public-shell .vo-hero p,.public-shell .vo-cta p{color:#fff!important}
+ .public-shell .vo-card a,.public-shell a{color:#fff!important}
+ .public-shell .vo .button,.public-shell .vo .button.secondary{background:#000!important;color:#fff!important;border:1px solid #fff!important;box-shadow:none}
+ .public-shell .eyebrow,.public-shell .vo-hero .eyebrow,.public-shell .vo-cta .eyebrow{color:#fff!important}
+ .public-shell .vo-plan[style]{border:1px solid #fff!important}
+ @media(max-width:600px){.public-shell .vo-grid{grid-template-columns:1fr}.public-shell .vo-hero{padding:25px 20px}}
+ </style><main class=vo><section class=vo-hero><div class=eyebrow style="color:#a9c5ff">VANMAN ONE · UNIFIED BUSINESS OPERATING SYSTEM</div><h1>Your business.<br>One place to run it.</h1><p>Vanman One helps you manage customers, sales, money, stock, projects, staff and customer support from one secure business workspace. Create your client account, add your company or business name, and organise the work that keeps your business moving.</p><div class=vo-actions><a class=button href="{{ url_for('signup') }}">Create your business workspace</a><a class="button secondary" href="{{ url_for('vanman_features.public_plan_comparison') }}">View workspace plans</a>{% if user %}<a class="button secondary" href="{{ url_for('dashboard') }}">Open Vanman One</a>{% else %}<a class="button secondary" href="{{ url_for('login') }}">Sign in</a>{% endif %}</div><p style="font-size:12px;margin-top:20px">Built for business owners and teams · One secure organisation workspace · Tools shown according to your plan</p></section>
  <section class=vo-section><div class=eyebrow>ONE INTEGRATED BUSINESS PLATFORM</div><h2>Every department. One operating system.</h2><p class=vo-muted>Vanman One brings customer relationships, finance, stock, projects, people, communications and intelligence into one organisation workspace.</p><div class=vo-grid><article class=vo-card><h3>CRM &amp; Sales</h3><p>Lead intelligence, accounts, opportunities, activity timelines and sales stages.</p></article><article class=vo-card><h3>Finance &amp; Accounting</h3><p>Income, expenses, invoices, cash position, profitability and financial planning.</p></article><article class=vo-card><h3>Inventory &amp; Fulfilment</h3><p>Products, warehouses, stock movements, purchasing and order fulfilment.</p></article><article class=vo-card><h3>Projects &amp; Workflows</h3><p>Tasks, project delivery, approvals, process blueprints and automation.</p></article><article class=vo-card><h3>People &amp; Workforce</h3><p>Teams, roles, permissions, assignments and performance visibility.</p></article><article class=vo-card><h3>Support &amp; Communications</h3><p>Customer service, shared timelines, email records and team hand-offs.</p></article><article class=vo-card><h3>Analytics &amp; Growth</h3><p>Live KPIs, conversion, margins, forecasts, growth charts and management reports.</p></article><article class=vo-card><h3>Vanman Intelligence</h3><p>Vanman Intelligence business analysis and controlled workflow assistance.</p></article><article class=vo-card><h3>Connect &amp; Developer</h3><p>API keys, application access and integration management.</p></article><article class=vo-card><h3>CyberShield</h3><p>Planned cybersecurity module; not yet available for customer use.</p></article></div></section>
  <section class=vo-section><div class=vo-platform><div class=eyebrow>CONNECTED BUSINESS CAPABILITIES</div><h2>From daily execution to executive decisions.</h2><p class=vo-muted>Capabilities are surfaced according to workspace plan, role, product entitlements and configured integrations.</p><div class=vo-grid><article class=vo-card><h3>CRM &amp; Sales</h3><p>Contacts, leads, deals and follow-ups.</p></article><article class=vo-card><h3>Finance</h3><p>Income, expenses, cash-flow notes and insights.</p></article><article class=vo-card><h3>Operations</h3><p>Products, stock movements and order workflows.</p></article><article class=vo-card><h3>Workforce</h3><p>Members, roles, invitations and access.</p></article><article class=vo-card><h3>Automation</h3><p>Workflow templates, approvals and run tracking.</p></article><article class=vo-card><h3>Communication</h3><p>Support tickets, knowledge and human hand-offs.</p></article><article class=vo-card><h3>Analytics</h3><p>Business indicators and reports from recorded data.</p></article><article class=vo-card><h3>Connect</h3><p>Developer access and integrations where enabled.</p></article><article class=vo-card><h3>Vanman Intelligence</h3><p>Vanman Intelligence business guidance and analysis.</p></article><article class=vo-card><h3>CyberShield</h3><p>Planned module; not yet available for customer use.</p></article></div></div></section>
  <section class=vo-section><div class=eyebrow>WORKSPACE SUBSCRIPTIONS</div><h2>Choose the level that fits your next stage.</h2><p class=vo-muted>Workspace subscription tiers scale with the size and complexity of your business.</p><div class=vo-grid>
@@ -512,7 +525,7 @@ def home():
  <article class="vo-card vo-plan"><div class=eyebrow>SCALE</div><h3>Operate with visibility</h3><div class=price>KSh 5,000<small> / month</small></div><p class=vo-muted>For established organisations coordinating larger operations.</p><ul><li>Advanced customer and pipeline intelligence</li><li>Consolidated finance and forecasting</li><li>Multi-team operations visibility</li><li>Advanced permissions and reporting</li><li>Specialist AI advisory capabilities</li></ul><a class="button secondary full" href="{{ url_for('signup') }}">Choose Scale</a></article>
  <article class="vo-card vo-plan"><div class=eyebrow>ENTERPRISE</div><h3>Configured for your organisation</h3><div class=price>Custom</div><p class=vo-muted>Tailored capacity, governance, integrations and implementation scope.</p><ul><li>Custom organisation structure</li><li>Agreed integrations and reporting</li><li>Custom permissions and service scope</li><li>Implementation planning</li></ul><a class="button secondary full" href="mailto:vanmanltd052@gmail.com?subject=Vanman%20One%20Enterprise">Contact sales</a></article></div><p class=vo-note>These are proposed Vanman One workspace tiers. They are distinct from legacy individual-product subscriptions and five-product bundle prices. Existing subscriptions and order history remain intact. Checkout migration and entitlement enforcement are not yet connected as a replacement for existing billing; they must be verified before these offers replace existing billing. Feature availability depends on implementation, plan entitlements and provider configuration.</p></section>
  <section class=vo-section><div class=eyebrow>ONE WORKSPACE · FOUR TIERS</div><p class=vo-note>One Vanman One workspace subscription covers platform capabilities included in the selected tier. Existing product-level subscriptions, payment history and access grants remain preserved during billing migration; they are not deleted or silently converted. Feature access remains governed by verified payment and implemented entitlements.</p></section>
-  <section class=vo-cta><div><div class=eyebrow style="color:#a9c5ff">START WITH ONE WORKSPACE</div><h2>Give your business one clear operating centre.</h2><p>Create your account, set up your organisation and open the products available to your workspace.</p></div><a class=button href="{{ url_for('signup') }}">Create your Vanman One account →</a></section></main>""",products=PUBLIC_PRODUCTS.values())
+  <section class=vo-cta><div><div class=eyebrow style="color:#a9c5ff">START WITH ONE WORKSPACE</div><h2>Give your company one clear operating centre.</h2><p>Create your client account, enter your company or business name, and manage your organisation from one place.</p></div><a class=button href="{{ url_for('signup') }}">Create your Vanman One account →</a></section></main>""",products=PUBLIC_PRODUCTS.values())
 
 
 
@@ -522,7 +535,7 @@ def safe_next_path(value):
   return value
  return ""
 
-AUTH="""<section class=auth><div class=eyebrow>ONE VANMAN ACCOUNT</div><h1>{{ 'Create your workspace' if mode=='signup' else 'Welcome back' }}</h1><p>Use the same account to access every division, subsidiary, product and service you are authorised to use. You will not need a separate login for each area.</p><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}"><input type=hidden name=division value="{{ division or '' }}"><input type=hidden name=branch value="{{ branch or '' }}"><input type=hidden name=next value="{{ next_path or '' }}">{% if mode=='signup' %}<label class=field>Full name<input name=full_name required minlength=2></label>{% endif %}<label class=field>Email<input type=email name=email required autocomplete=email></label><label class=field>Password<input type=password name=password required autocomplete="{{ 'new-password' if mode=='signup' else 'current-password' }}" minlength="{{ 12 if mode=='signup' else 1 }}"></label><button class='button full'>{{ 'Create one Vanman account' if mode=='signup' else 'Sign in to Vanman' }}</button></form><p>{% if mode=='signup' %}Already registered? <a href="{{ url_for('login',division=division,branch=branch,next=next_path) }}">Sign in</a>{% else %}New to Vanman? <a href="{{ url_for('signup',division=division,branch=branch,next=next_path) }}">Create account</a>{% endif %}</p></section>"""
+AUTH="""<section class=auth><div class=eyebrow>ONE VANMAN ACCOUNT</div><h1>{{ 'Create your workspace' if mode=='signup' else 'Welcome back' }}</h1><p>Use the same account to access every division, subsidiary, product and service you are authorised to use. You will not need a separate login for each area.</p><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}"><input type=hidden name=division value="{{ division or '' }}"><input type=hidden name=branch value="{{ branch or '' }}"><input type=hidden name=next value="{{ next_path or '' }}">{% if mode=='signup' %}<label class=field>Your full name<input name=full_name required minlength=2 maxlength=120 autocomplete=name></label><label class=field>Company or business name<input name=company_name required minlength=2 maxlength=100 autocomplete=organization placeholder='Enter your registered or trading name'></label>{% endif %}<label class=field>Email<input type=email name=email required autocomplete=email></label><label class=field>Password<input type=password name=password required autocomplete="{{ 'new-password' if mode=='signup' else 'current-password' }}" minlength="{{ 12 if mode=='signup' else 1 }}"></label><button class='button full'>{{ 'Create one Vanman account' if mode=='signup' else 'Sign in to Vanman' }}</button></form><p>{% if mode=='signup' %}Already registered? <a href="{{ url_for('login',division=division,branch=branch,next=next_path) }}">Sign in</a>{% else %}New to Vanman? <a href="{{ url_for('signup',division=division,branch=branch,next=next_path) }}">Create account</a>{% endif %}</p></section>"""
 @app.route("/signup",methods=["GET","POST"])
 def signup():
  next_path=safe_next_path(request.values.get("next",""))
@@ -530,15 +543,15 @@ def signup():
   next_path=safe_next_path(request.form.get("next",""))
   if not configured():flash("The platform's Supabase connection is not configured yet.","error")
   else:
-   email=request.form.get("email","").strip().lower();password=request.form.get("password","");name=request.form.get("full_name","").strip()
-   if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+",email) or len(password)<12 or len(name)<2:flash("Enter a valid email, name and password of at least 12 characters.","error")
+   email=request.form.get("email","").strip().lower();password=request.form.get("password","");name=request.form.get("full_name","").strip();company_name=request.form.get("company_name","").strip()
+   if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+",email) or len(password)<12 or len(name)<2 or not 2<=len(company_name)<=100:flash("Enter your name, a company or business name (2–100 characters), a valid email and a password of at least 12 characters.","error")
    else:
     try:
      d=auth_call("signup",{"email":email,"password":password,"data":{"full_name":name}})
      s=d.get("session") or d
      if s.get("access_token"):
       session.clear();session["access_token"]=s["access_token"];session["refresh_token"]=s.get("refresh_token","");session.permanent=True
-      ensure_workspace(d.get("user") or d)
+      ensure_workspace(d.get("user") or d, company_name)
       if next_path:return redirect(next_path)
       division=(request.form.get("division") or "").strip();branch=(request.form.get("branch") or "").strip()
       if division in ("maina-ai","vanguard-logistics","business-os","marketing","cybershield-ai","subsidiary-portfolio","logistics-delivery","education-technology","international-trade","property-technology","renewable-energy","digital-technology"):
