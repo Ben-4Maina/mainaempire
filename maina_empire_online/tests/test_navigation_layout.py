@@ -51,6 +51,17 @@ class NavigationLayoutTests(unittest.TestCase):
         self.assertIn("@media(max-width:380px)", self.source)
 
 
+    def test_public_homepage_has_tablet_laptop_and_wide_screen_breakpoints(self):
+        self.assertIn("@media(min-width:761px) and (max-width:1199px)", self.source)
+        self.assertIn("@media(min-width:1440px)", self.source)
+        self.assertIn(".public-shell .vo-grid{grid-template-columns:repeat(2,minmax(0,1fr))", self.source)
+
+    def test_workspace_navigation_uses_compact_horizontal_mobile_layout(self):
+        self.assertIn(".workspace-shell .nav{position:relative;inset:auto;width:100%", self.source)
+        self.assertIn(".workspace-shell .nav-menu[open] .nav-dropdown", self.source)
+        self.assertIn(".workspace-shell .wrap{width:auto;max-width:none", self.source)
+        self.assertIn("@media(max-width:360px)", self.source)
+
 if __name__ == "__main__":
     unittest.main()
 
