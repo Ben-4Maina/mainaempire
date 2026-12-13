@@ -1276,6 +1276,7 @@ def analytics():
 def developer():
  u=current_user();w=workspace(u);issued=session.pop("v2_api_key",None)
  if request.method=="POST":
+  if w.get("role") not in ("owner","admin"):abort(403)
   label=request.form.get("label","").strip()
   if len(label)<2:flash("Enter a key label.","error")
   else:
@@ -1503,6 +1504,7 @@ def desk_reply(ticket_id):
 def developer_apps():
  u=current_user();w=workspace(u)
  if request.method=="POST":
+  if w.get("role") not in ("owner","admin"):abort(403)
   name=request.form.get("name","").strip();description=request.form.get("description","").strip()
   if len(name)<2:flash("Enter an application name.","error")
   else:
