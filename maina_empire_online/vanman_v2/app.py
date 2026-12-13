@@ -501,7 +501,7 @@ PUBLIC_PRODUCTS = {
 
 @app.get("/")
 def home():
- return page("Vanman One | Run your business in one place", \"\"\"<style>
+ return page("Vanman One | Run your business in one place", """<style>
  .public-shell .wrap{max-width:1240px!important;width:calc(100% - 48px)!important;margin:22px auto 48px!important;padding:0!important;background:#000!important;color:#fff!important}
  .public-shell .top{background:#000!important;border-bottom:1px solid #242424;padding:18px max(24px,calc((100% - 1240px)/2))!important}
  .public-shell .brand{color:#fff!important}
@@ -602,7 +602,7 @@ def home():
  </section>
  <section class=vo-cta><div><div class=eyebrow>YOUR BUSINESS, CONNECTED</div><h2>Give your company one place to move forward.</h2><p>Create your client account, add your company or business name, and bring your business operations into one workspace.</p></div><a class=button href="{{ url_for('signup') }}">Create your Vanman One account</a></section>
  <p class=vo-footer-note>Vanman One · One workspace for the work that runs your business.</p>
- </main>\"\"\",products=PUBLIC_PRODUCTS.values())
+ </main>""",products=PUBLIC_PRODUCTS.values())
 
 
 
