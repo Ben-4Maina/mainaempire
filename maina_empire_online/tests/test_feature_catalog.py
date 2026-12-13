@@ -2,6 +2,7 @@ import unittest
 
 from vanman_v2.feature_catalog import FEATURES, features_for_tier, tier_includes
 from vanman_v2.ai_assistant import available_agents_for_tier
+from vanman_v2.features import tiered_feature_for_path
 
 
 class VanmanFeatureCatalogTests(unittest.TestCase):
@@ -9,6 +10,14 @@ class VanmanFeatureCatalogTests(unittest.TestCase):
         keys = [item["key"] for item in FEATURES]
         self.assertEqual(len(keys), 50)
         self.assertEqual(len(keys), len(set(keys)))
+
+    def test_advanced_workspace_routes_map_to_their_tiered_features(self):
+        self.assertEqual(tiered_feature_for_path("/app/analytics"), "financial_dashboards")
+        self.assertEqual(tiered_feature_for_path("/app/analytics/business-insights"), "financial_dashboards")
+        self.assertEqual(tiered_feature_for_path("/app/forecast"), "cashflow_scenarios")
+        self.assertEqual(tiered_feature_for_path("/app/developer/apps"), "headless_api")
+        self.assertIsNone(tiered_feature_for_path("/app/crm"))
+        self.assertIsNone(tiered_feature_for_path("/app/developer/keys"))
 
     def test_tier_access_is_cumulative_and_fails_closed(self):
         self.assertTrue(tier_includes("starter", "crm_contacts"))
