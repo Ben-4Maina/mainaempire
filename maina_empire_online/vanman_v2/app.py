@@ -88,6 +88,8 @@ a{color:#91b2ff}
 <a class="nav-link" href="{{ url_for('my_orders') }}">Orders</a>
 <a class="nav-link" href="{{ url_for('vanman_features.plan_center') }}">Plans</a>
 <a class="nav-link" href="{{ url_for('vanman_features.team') }}">Team</a>
+<a class="nav-link" href="{{ url_for('vanman_features.business_settings') }}">Business settings</a>
+<a class="nav-link" href="{{ url_for('vanman_features.api_keys') }}">API keys</a>
 {% if admin %}<a class="nav-link" href="{{ url_for('vanman_features.owner_plan_management') }}">Admin plans</a><a class="nav-link" href="{{ url_for('vanman_features.launch_readiness') }}">Launch status</a>{% endif %}
 <form class=inline method=post action="{{ url_for('logout') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button>Sign out</button></form>{% else %}<a href="{{ url_for('public_products') }}">Products</a><a href="{{ url_for('vanman_features.public_plan_comparison') }}">Plans</a><a href="{{ url_for('login') }}">Sign in</a><a href="{{ url_for('admin_login') }}">Administrator</a><a class=button href="{{ url_for('signup') }}">Create account</a>{% endif %}</nav></header><main class=wrap>{% for category,msg in messages %}<div class="notice {{ category }}">{{ msg }}</div>{% endfor %}{{ body }}</main><footer class=footer>© {{ year }} Vanman Technologies · Secure business tools</footer></body></html>"""
 
