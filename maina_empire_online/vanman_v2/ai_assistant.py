@@ -2,10 +2,46 @@
 import json
 from flask import Blueprint, abort, request
 from sqlalchemy import text
+from vanman_v2.feature_catalog import tier_includes
 
 bp = Blueprint("vanman_ai", __name__)
 
 MAX_QUESTION_CHARS = 1500
+
+AGENT_FEATURES = {
+ "business": "crm_contacts",
+ "sales": "deal_rooms",
+ "support": "churn_warning",
+ "workflow": "workflow_builder",
+ "analytics": "financial_dashboards",
+}
+
+def available_agents_for_tier(plan_key):
+    """Return specialist agents whose minimum subscription tier is met."""
+    return {key: profile for key, profile in AGENT_PROFILES.items()
+            if tier_includes(plan_key, AGENT_FEATURES[key])}
+
+def workspace_has_paid_access(user, workspace_id, user_db, engine):
+    """Check server-side workspace billing or an active legacy product grant."""
+    with user_db(user) as conn:
+        product_paid = bool(conn.execute(text("""
+            select 1 from public.v2_subscriptions s
+            join public.v2_products p on p.id=s.product_id
+            where s.workspace_id=cast(:w as uuid)
+              and p.slug in ('crm','workflowgenius-ai','commercepilot-ai','supportbot-ai','profitpilot-ai')
+              and s.status='active' and (s.starts_at is null or s.starts_at<=now())
+              and (s.ends_at is null or s.ends_at>now()) limit 1
+        """), {"w": workspace_id}).first())
+    with engine().connect() as conn:
+        workspace_paid = bool(conn.execute(text("""
+            select 1 from public.v2_workspace_billing_subscriptions
+            where workspace_id=cast(:w as uuid)
+              and ((status in ('active','non_renewing') and current_period_end>now())
+                or (status='past_due' and grace_ends_at>now()))
+            limit 1
+        """), {"w": workspace_id}).first())
+    return product_paid or workspace_paid
+
 AGENT_PROFILES = {
  "business":{"name":"Business Advisor","description":"Business performance, priorities and owner decisions.","instructions":"Act as a practical business advisor. Identify risks, opportunities and prioritised actions. Never invent revenue or profit."},
  "sales":{"name":"Sales Coach","description":"CRM pipeline, deal movement and follow-up priorities.","instructions":"Act as a sales operations coach. Use aggregate CRM and order metrics only. Suggest ethical follow-up, pipeline hygiene and measurable actions. Do not claim to know individual customers."},
@@ -48,7 +84,7 @@ def build_assistant_brief(question, summary, agent_key="business"):
     if len(question) < 3 or len(question) > MAX_QUESTION_CHARS:
         raise ValueError("Ask a question between 3 and 1,500 characters.")
     if agent_key not in AGENT_PROFILES:
-        raise ValueError("Choose a valid Vanman AI agent.")
+        raise ValueError("Choose a valid Vanman Intelligence agent.")
     profile = AGENT_PROFILES[agent_key]
     safe_summary = {
         "workspace_role": str(summary.get("workspace_role") or "member")[:30],
@@ -110,6 +146,7 @@ def register(app, helpers):
     workspace = helpers["workspace"]
     user_db = helpers["user_db"]
     page = helpers["page"]
+    engine = helpers["engine"]
 
     @bp.route("/app/ai", methods=["GET", "POST"])
     @require_login
@@ -118,15 +155,23 @@ def register(app, helpers):
         w = workspace(user)
         if w.get("role") not in ("owner", "admin", "manager", "member"):
             abort(403)
+        with user_db(user) as conn:
+            plan_key = str(conn.execute(text("select plan_key from public.v2_workspaces where id=cast(:w as uuid)"), {"w": w["id"]}).scalar_one_or_none() or "starter").lower()
+        if plan_key not in ("starter", "growth", "scale", "enterprise"):
+            plan_key = "starter"
+        paid = workspace_has_paid_access(user, w["id"], user_db, engine)
+        agents = available_agents_for_tier(plan_key) if paid else {}
         answer = None
         question = ""
         agent_key = "business"
         if request.method == "POST":
             agent_key = (request.form.get("agent") or "business").strip()
-            if agent_key not in AGENT_PROFILES:
-                agent_key = "business"
             question = (request.form.get("question") or "").strip()
-            if len(question) < 3 or len(question) > MAX_QUESTION_CHARS:
+            if not paid:
+                answer = "Vanman Intelligence requires an active paid workspace or product subscription. Your records remain saved; review Plan & Access to renew."
+            elif agent_key not in agents:
+                answer = "This specialist is available on a higher subscription tier. Your saved records are unchanged."
+            elif len(question) < 3 or len(question) > MAX_QUESTION_CHARS:
                 answer = "Please enter a question between 3 and 1,500 characters."
             else:
                 try:
@@ -160,13 +205,13 @@ def register(app, helpers):
             "Vanman Intelligence",
             """<div class=heading><div><div class=eyebrow>VANMAN · AI WORKSPACE</div>
             <h1>Vanman Intelligence</h1><p class=muted>Choose a Vanman Intelligence specialist for workspace advice and planning.</p></div></div>
-            <section class=panel><h2>Choose your AI agent</h2>
-            <p class=muted>These five specialist agents work from aggregate workspace metrics. They are read-only and do not send messages, edit records, initiate payments or execute workflows.</p>
-            <form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}">
+            <section class=panel><h2>Choose a Vanman Intelligence assistant</h2>
+            <p class=muted>Your {{ plan_key|title }} tier determines which specialists are available. Assistants use aggregate workspace metrics and are read-only; they do not send messages, edit records, initiate payments or execute workflows.</p>
+            {% if not paid %}<p class=notice>Paid access is required. <a href="{{ url_for('vanman_features.plan_center') }}">Review your plan</a>.</p>{% elif not agents %}<p class=notice>No assistants are included in this plan.</p>{% else %}<form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}">
             <label class=field>Specialist agent<select name=agent>{% for key, profile in agents.items() %}<option value="{{ key }}" {% if key == selected_agent %}selected{% endif %}>{{ profile.name }} — {{ profile.description }}</option>{% endfor %}</select></label>
             <label class=field>Your question<textarea name=question rows=4 maxlength=1500
             required placeholder="Summarise my sales pipeline and suggest three next steps.">{{ question }}</textarea></label>
-            <button class=button>Ask Vanman Intelligence</button></form></section>
+            <button class=button>Ask Vanman Intelligence</button></form>{% endif %}</section>
             {% if answer %}<section class=panel><h2>Assistant response</h2>
             <p style="white-space:pre-wrap">{{ answer }}</p></section>{% endif %}
             <section class=panel><h2>What it can help with</h2><ul>
@@ -175,7 +220,7 @@ def register(app, helpers):
             <li>Suggest follow-up priorities and operational improvements.</li>
             <li>Draft plans and checklists for a human to review.</li></ul>
             <p class=brief>All business actions remain under your control and existing workspace permissions.</p></section>""",
-            answer=answer, question=question, agents=AGENT_PROFILES, selected_agent=agent_key,
+            answer=answer, question=question, agents=agents, selected_agent=agent_key, paid=paid, plan_key=plan_key,
         )
 
     app.register_blueprint(bp)
