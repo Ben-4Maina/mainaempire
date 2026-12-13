@@ -32,7 +32,9 @@ class VanmanFeatureCatalogTests(unittest.TestCase):
 
     def test_planned_features_are_not_claimed_as_available(self):
         planned = [item for item in FEATURES if item["status"] == "planned"]
-        self.assertGreaterEqual(len(planned), 40)
+        self.assertGreaterEqual(len(planned), 35)
+        self.assertEqual(next(item for item in FEATURES if item["key"] == "call_copilot")["status"], "available")
+        self.assertEqual(next(item for item in FEATURES if item["key"] == "roleplay_simulator")["status"], "available")
         self.assertTrue(all(item["status"] != "available" for item in planned))
 
     def test_vanman_intelligence_specialists_follow_paid_tiers(self):

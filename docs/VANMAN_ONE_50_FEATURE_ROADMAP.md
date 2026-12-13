@@ -41,10 +41,10 @@ Tier assignments in the feature registry are minimum tiers, cumulative upward. T
 | 20 | Consent-based B2B lead enrichment | Scale | Planned |
 | 21 | Contact change detection and review queue | Scale | Planned |
 | 22 | Deal-room document and approval tracking | Scale | Planned |
-| 23 | Live call objection and competitor co-pilot | Scale | Planned |
+| 23 | Deal preparation and objection negotiation copilot | Scale | Available (coaching; not live-call listening) |
 | 24 | Post-call recap and action suggestions | Growth | Planned |
 | 25 | Executive account briefings | Scale | Planned |
-| 26 | AI sales roleplay and objection practice | Growth | Planned |
+| 26 | AI sales roleplay and objection practice | Growth | Available |
 | 27 | Relationship warmth and decay indicators | Scale | Planned |
 | 28 | Customer health and churn early warning | Scale | Planned |
 | 29 | Feature request to revenue impact links | Scale | Planned |
@@ -100,4 +100,4 @@ A successful Paystack webhook is the source of truth for paid status. Record the
 
 ## Current implementation boundaries
 
-This release adds the tier registry and tier-aware Vanman Intelligence access foundation, plus customer-visible payment history and expiry information. It does not make all 50 features operational. Each planned capability must be delivered in a separate implementation PR with tests and its provider/consent prerequisites before being enabled for customers.
+This release adds the tier registry and tier-aware Vanman Intelligence access foundation, customer-visible payment history and expiry information, and workspace-scoped sales strategy, objection coaching and roleplay. The copilot is read-only and does not perform live call listening or autonomous sales actions. It does not make all 50 features operational. Each planned capability must be delivered in a separate implementation PR with tests and its provider/consent prerequisites before being enabled for customers.
