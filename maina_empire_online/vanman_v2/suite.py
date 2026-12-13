@@ -88,7 +88,7 @@ def inventory_balances(rows):
 
 PRODUCTS = {
     "supportbot": {
-        "name": "SupportBot", "category": "Customer support",
+        "name": "Support & Communications", "category": "Customer experience",
         "summary": "Manage support knowledge, tickets and human handoffs.",
         "types": ["knowledge", "support_ticket", "handoff"],
         "labels": {"knowledge": "Knowledge article", "support_ticket": "Support ticket", "handoff": "Human handoff"},
@@ -96,7 +96,7 @@ PRODUCTS = {
         "note": "Human-reviewed support records. AI replies and public chat are not enabled until grounding and safety tests pass."
     },
     "workflowgenius": {
-        "name": "WorkflowGenius", "category": "Workflow automation",
+        "name": "Projects & Workflows", "category": "Operations",
         "summary": "Document workflow templates, runs and approval steps.",
         "types": ["workflow", "run", "approval"],
         "labels": {"workflow": "Workflow template", "run": "Workflow run", "approval": "Approval step"},
@@ -104,7 +104,7 @@ PRODUCTS = {
         "note": "Records workflow plans and review steps; it does not execute arbitrary code or external actions."
     },
     "commercepilot": {
-        "name": "CommercePilot", "category": "Commerce operations",
+        "name": "Inventory & Fulfilment", "category": "Operations",
         "summary": "Manage product records, stock movements and order records.",
         "types": ["product", "stock_movement", "store_order"],
         "labels": {"product": "Product", "stock_movement": "Stock movement", "store_order": "Store order"},
@@ -112,7 +112,7 @@ PRODUCTS = {
         "note": "Record-based inventory management. Live checkout and transactional stock reservation are not enabled."
     },
     "profitpilot": {
-        "name": "ProfitPilot", "category": "Financial visibility",
+        "name": "Finance & Accounting", "category": "Finance",
         "summary": "Track income, expenses and cash-flow assumptions.",
         "types": ["income", "expense", "forecast"],
         "labels": {"income": "Income", "expense": "Expense", "forecast": "Forecast"},
@@ -147,7 +147,7 @@ def register(app, helpers):
         if not key:
             abort(404)
         p = PRODUCTS[key]
-        return page(p["name"], """<div class=heading><div><div class=eyebrow>VANMAN BUSINESS OS · PRODUCT</div><h1>{{ p.name }}</h1><p class=muted>{{ p.summary }}</p></div><a class='button secondary' href="{{ url_for('public_products') }}">All products</a></div>
+        return page(p["name"], """<div class=heading><div><div class=eyebrow>VANMAN BUSINESS OS · PRODUCT</div><h1>{{ p.name }}</h1><p class=muted>{{ p.summary }}</p></div><a class='button secondary' href="{{ url_for('public_products') }}">Workspace overview</a></div>
         <section class=panel><h2>Product pricing</h2><div class=price>{{ pricing }}</div><p class=muted>We will confirm your plan, usage limits and support before accepting payment. No automatic charge is enabled for this product.</p></section>
         <section class=panel><h2>What this product does</h2><div class=cards>{% for t in p.types %}<article class=card><h3>{{ p.labels[t] }}</h3><p>{{ p.summary }}</p></article>{% endfor %}</div><p class=brief>{{ p.note }}</p><a class=button href="{{ url_for('vanman_suite.product',slug=key) if signed_in else url_for('login',next=url_for('vanman_suite.product',slug=key)) }}">{{ 'Open product workspace' if signed_in else 'Sign in once / open product' }}</a></section>""", p=p, pricing=PUBLIC_PRICING[key], key=key, signed_in=bool(current_user()))
 
@@ -209,13 +209,13 @@ def register(app, helpers):
         .suite-action strong{display:block;margin-bottom:5px}.suite-action small{color:#a8b5c9;line-height:1.5}
         @media(max-width:760px){.suite-hero h1{font-size:25px}}
         </style>
-        <section class=suite-hero><div><div class=eyebrow>{{ p.category }} · BUSINESS CONTROL CENTRE</div><h1>{{ p.name }}</h1><p>{{ p.summary }}</p></div><a class='button secondary' href="{{ url_for('vanman_suite.hub') }}">All products</a></section>
+        <section class=suite-hero><div><div class=eyebrow>{{ p.category }} · BUSINESS CONTROL CENTRE</div><h1>{{ p.name }}</h1><p>{{ p.summary }}</p></div><a class='button secondary' href="{{ url_for('vanman_suite.hub') }}">Workspace overview</a></section>
         {% if slug == 'workflowgenius' %}
         <div class=suite-actions><a class=suite-action href="#create-record"><strong>＋ Build a workflow</strong><small>Document triggers, actions, owners and approvals.</small></a><a class=suite-action href="#records"><strong>Workflow runs</strong><small>Review open, active and completed process records.</small></a><a class=suite-action href="/app/ai"><strong>AI workflow planner</strong><small>Ask Vanman Intelligence to help design a process.</small></a></div>
         {% elif slug == 'commercepilot' %}
         <div class=suite-actions><a class=suite-action href="#create-record"><strong>＋ Add product / stock</strong><small>Maintain catalogue records and stock movements.</small></a><a class=suite-action href="#inventory-balances"><strong>Inventory control</strong><small>Review current SKU balances and movement history.</small></a><a class=suite-action href="/app/crm"><strong>Customer relationships</strong><small>Open CRM to manage buyers and follow-ups.</small></a></div>
         {% elif slug == 'supportbot' %}
-        <div class=suite-actions><a class=suite-action href="#create-record"><strong>＋ Add knowledge / ticket</strong><small>Capture approved answers and customer issues.</small></a><a class=suite-action href="#support-assistant"><strong>Ask SupportBot</strong><small>Get an answer grounded in saved workspace knowledge.</small></a><a class=suite-action href="/app/ai"><strong>Support AI advisor</strong><small>Review service operations with Vanman Intelligence.</small></a></div>
+        <div class=suite-actions><a class=suite-action href="#create-record"><strong>＋ Add knowledge / ticket</strong><small>Capture approved answers and customer issues.</small></a><a class=suite-action href="#support-assistant"><strong>Search support knowledge</strong><small>Get an answer grounded in saved workspace knowledge.</small></a><a class=suite-action href="/app/ai"><strong>Support AI advisor</strong><small>Review service operations with Vanman Intelligence.</small></a></div>
         {% elif slug == 'profitpilot' %}
         <div class=suite-actions><a class=suite-action href="#create-record"><strong>＋ Record income / expense</strong><small>Track financial movements with source notes.</small></a><a class=suite-action href="/app/plan"><strong>Business plan & usage</strong><small>Review subscription status and workspace usage.</small></a><a class=suite-action href="/app/analytics"><strong>Executive analytics</strong><small>Compare verified order performance and trends.</small></a></div>
         {% endif %}
@@ -241,7 +241,7 @@ def register(app, helpers):
         <label class=field>Due date (optional)<input type=date name=due_date></label>
         <button class=button>Save record</button></form></section>
         <section class=panel id=records><h2>{{ p.name }} activity · {{ rows|length }}</h2>{% for r in rows %}<div class=row><div><strong>{{ r.title }}</strong><small>{{ p.labels[r.record_type] }} · {{ r.created_at.strftime('%d %b %Y') }}{% if r.amount_kes is not none %} · KSh {{ '{:,.2f}'.format(r.amount_kes) }}{% endif %}</small><small>{{ r.metadata.get('field_one','') }}{% if r.details %} · {{ r.details }}{% endif %}</small>{% for key,value in r.metadata.items() %}{% if key not in ['field_one','commission_rate','commission_estimate_kes','sku','initial_quantity','quantity_delta','movement'] and value not in [none,'',false] %}<small>{{ key|replace('_',' ')|title }}: {{ value }}</small>{% endif %}{% endfor %}{% if r.metadata.get('commission_estimate_kes') is not none %}<small>Indicative commission estimate: KSh {{ '{:,.2f}'.format(r.metadata.get('commission_estimate_kes')) }} (not deducted)</small>{% endif %}</div><div><span class=status>{{ r.status }}</span><form method=post action="{{ url_for('vanman_suite.update_record_status',slug=slug,record_id=r.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><select name=status aria-label="Update record status"><option value="open" {% if r.status=='open' %}selected{% endif %}>Open</option><option value="in_progress" {% if r.status=='in_progress' %}selected{% endif %}>In progress</option><option value="completed" {% if r.status=='completed' %}selected{% endif %}>Completed</option><option value="cancelled" {% if r.status=='cancelled' %}selected{% endif %}>Cancelled</option></select><button class="button small secondary">Update</button></form></div></div>{% else %}<p class=muted>No records yet. Add your first record using the form.</p>{% endfor %}</section></div>
-        {% if slug == 'commercepilot' %}<section class=panel id=inventory-balances><h2>Inventory balances</h2><p class=muted>Opening stock plus manual movements and store-order reservations. Reservations are transaction-locked within a workspace; external POS, payment and fulfilment integrations are separate.</p>{% for sku,balance in balances.items() %}<div class=row><strong>{{ sku }}</strong><span class=status>{{ balance }}</span></div>{% else %}<p class=muted>Add a product record with a SKU and opening quantity to begin.</p>{% endfor %}</section>{% endif %}{% if slug == 'supportbot' %}<section class=panel id=support-assistant><h2>Ask SupportBot</h2><p class=muted>Answers are grounded only in knowledge articles saved in this workspace. If the knowledge base does not contain the answer, SupportBot will say so rather than inventing a policy.</p><form method=post action="{{ url_for('vanman_suite.ask_supportbot') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Your question<textarea name=question rows=3 maxlength=1000 required placeholder="Ask about an approved product, policy or support procedure"></textarea></label><button class=button>Ask Vanman Intelligence</button></form><form method=post action="{{ url_for('vanman_suite.handoff_supportbot') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Need a person? Describe what you need<textarea name=question rows=2 maxlength=1000 required></textarea></label><button class="button secondary">Create human support ticket</button></form></section>{% endif %}
+        {% if slug == 'commercepilot' %}<section class=panel id=inventory-balances><h2>Inventory balances</h2><p class=muted>Opening stock plus manual movements and store-order reservations. Reservations are transaction-locked within a workspace; external POS, payment and fulfilment integrations are separate.</p>{% for sku,balance in balances.items() %}<div class=row><strong>{{ sku }}</strong><span class=status>{{ balance }}</span></div>{% else %}<p class=muted>Add a product record with a SKU and opening quantity to begin.</p>{% endfor %}</section>{% endif %}{% if slug == 'supportbot' %}<section class=panel id=support-assistant><h2>Search support knowledge</h2><p class=muted>Answers are grounded only in knowledge articles saved in this workspace. If the knowledge base does not contain the answer, Vanman Intelligence will say so rather than inventing a policy.</p><form method=post action="{{ url_for('vanman_suite.ask_supportbot') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Your question<textarea name=question rows=3 maxlength=1000 required placeholder="Ask about an approved product, policy or support procedure"></textarea></label><button class=button>Ask Vanman Intelligence</button></form><form method=post action="{{ url_for('vanman_suite.handoff_supportbot') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Need a person? Describe what you need<textarea name=question rows=2 maxlength=1000 required></textarea></label><button class="button secondary">Create human support ticket</button></form></section>{% endif %}
         <section class='panel warning'><strong>Scope and safety:</strong> {{ p.note }}</section>""", p=p, slug=slug, rows=rows, balances=balances, pricing=PUBLIC_PRICING[slug], workflow_groups=workflow_groups, product_stats=product_stats)
 
     @bp.post("/app/suite/<slug>/records")
@@ -478,7 +478,7 @@ def register(app, helpers):
                              "\nAPPROVED CONTENT: " + str(article.get("details") or "")[:1800])
         answer = None
         if not knowledge:
-            answer = "I don't have approved knowledge articles for this workspace yet, so I can't answer reliably. Add approved articles under SupportBot AI → Create a record → Knowledge article, or create a human support ticket below."
+            answer = "I don't have approved knowledge articles for this workspace yet, so I can't answer reliably. Add approved articles under Support workspace → Create a record → Knowledge article, or create a human support ticket below."
         else:
             brief = (
                 "Answer the customer's question using ONLY the approved workspace knowledge below. "
@@ -491,13 +491,13 @@ def register(app, helpers):
             )
             try:
                 from vanman_v2.worker import generate
-                result = generate("SupportBot AI", brief, timeout=20, max_attempts=1,
+                result = generate("Vanman Intelligence support", brief, timeout=20, max_attempts=1,
                                   max_retry_delay=0, max_output_tokens=1200)
                 answer = result["text"]
             except Exception as exc:
                 app.logger.warning("SupportBot AI request failed (%s)", type(exc).__name__)
                 answer = "SupportBot AI is temporarily unavailable. No answer was generated. Please create a human support ticket."
-        return page("SupportBot AI", """<div class=heading><div><div class=eyebrow>WORKSPACE AI SUPPORT</div><h1>SupportBot answer</h1><p class=muted>Grounded in this workspace's approved knowledge only.</p></div></div><section class=panel><h2>Your question</h2><p>{{ question }}</p><h2>Response</h2><p style="white-space:pre-wrap">{{ answer }}</p></section><section class=panel><h2>Need further help?</h2><form method=post action="{{ url_for('vanman_suite.handoff_supportbot') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><input type=hidden name=question value="{{ question }}"><button class=button>Create human support ticket</button></form><a href="{{ url_for('vanman_suite.product',slug='supportbot') }}">Back to SupportBot workspace</a></section>""", question=question, answer=answer)
+        return page("Vanman Intelligence support", """<div class=heading><div><div class=eyebrow>WORKSPACE AI SUPPORT</div><h1>Support response</h1><p class=muted>Grounded in this workspace's approved knowledge only.</p></div></div><section class=panel><h2>Your question</h2><p>{{ question }}</p><h2>Response</h2><p style="white-space:pre-wrap">{{ answer }}</p></section><section class=panel><h2>Need further help?</h2><form method=post action="{{ url_for('vanman_suite.handoff_supportbot') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><input type=hidden name=question value="{{ question }}"><button class=button>Create human support ticket</button></form><a href="{{ url_for('vanman_suite.product',slug='supportbot') }}">Back to support workspace</a></section>""", question=question, answer=answer)
 
     @bp.post("/app/suite/supportbot/handoff")
     @require_login
@@ -518,7 +518,7 @@ def register(app, helpers):
                 values (cast(:w as uuid), cast(:u as uuid), :n, :s, :d)
                 returning id::text
             """), {"w": w["id"], "u": user["id"], "n": ticket_number,
-                   "s": "SupportBot human handoff", "d": question}).scalar_one()
+                   "s": "Support human handoff", "d": question}).scalar_one()
             conn.execute(text("""
                 insert into public.v2_audit_events
                   (workspace_id, actor_id, action, entity_type, entity_id, metadata)
