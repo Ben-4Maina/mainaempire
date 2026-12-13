@@ -538,7 +538,12 @@ def require_verified_workspace_payment():
  if app.testing:
   return None
  # Keep public pages, billing, and owner controls available before payment.
- if not request.path.startswith("/app") or request.path.startswith("/app/plan"):
+ if (not request.path.startswith("/app")
+     or request.path.startswith("/app/plan")
+     or request.path == "/app/developer/keys"
+     or request.path.startswith("/app/developer/keys/")):
+  # Keep key inspection/revocation available after expiry so an owner can
+  # disable exposed credentials even when paid product access has lapsed.
   return None
  user=current_user()
  if not user or not configured():
