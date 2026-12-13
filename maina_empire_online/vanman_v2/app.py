@@ -1503,14 +1503,16 @@ def public_product_detail(slug):
 
 @app.get("/robots.txt")
 def robots_txt():
- body = "User-agent: *\\nAllow: /\\nDisallow: /app\\nDisallow: /admin\\nDisallow: /login\\nDisallow: /signup\\nDisallow: /payments\\nDisallow: /webhooks\\nSitemap: " + url_for("sitemap_xml", _external=True) + "\\n"
+ body = "User-agent: *\\nAllow: /\\nDisallow: /app\\nDisallow: /admin\\nDisallow: /login\\nDisallow: /signup\\nDisallow: /payments\\nDisallow: /webhooks\\nDisallow: /products\\nSitemap: " + url_for("sitemap_xml", _external=True) + "\\n"
  return app.response_class(body, mimetype="text/plain")
 
 
 @app.get("/sitemap.xml")
 def sitemap_xml():
- urls = [url_for("home", _external=True), url_for("public_products", _external=True)]
- urls.extend(url_for("public_product_detail", slug=slug, _external=True) for slug in PUBLIC_PRODUCTS)
+ urls = [
+  url_for("home", _external=True),
+  url_for("vanman_features.public_plan_comparison", _external=True),
+ ]
  from xml.sax.saxutils import escape
  entries = "".join("<url><loc>" + escape(url) + "</loc></url>" for url in urls)
  xml = '<?xml version="1.0" encoding="UTF-8"?>' + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + entries + "</urlset>"
