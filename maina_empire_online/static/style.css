@@ -390,3 +390,110 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
  .shell .statcard strong{font-size:14px;overflow-wrap:anywhere}
  .shell .pageintro h1{font-size:22px}
 }
+
+
+/* Vanman unified black workspace theme — public, auth, customer and product pages */
+:root{
+  --bg:#080808!important;--panel:#111111!important;--panel2:#181818!important;
+  --line:#303030!important;--text:#f7f7f7!important;--muted:#b8b8b8!important;
+  --ink:#f7f7f7!important;--card-bg:#111111!important;--border:#303030!important;
+  --customer-bg:#080808!important;--customer-card:#111111!important;
+  --customer-line:#303030!important;--customer-ink:#f7f7f7!important;
+  --customer-muted:#b8b8b8!important;--customer-icon-bg:#202020!important;
+  --customer-icon:#f0f0f0!important;
+}
+html{background:#080808!important;color-scheme:dark;scroll-behavior:smooth}
+body{background:#080808!important;color:#f7f7f7!important;overflow-x:hidden}
+body,body p,body li,body dd,body dt,body small,body label,body summary{color:inherit}
+a{color:#b8c8ff}
+a:hover{color:#fff}
+button,input,select,textarea{font:inherit}
+:where(button,a,input,select,textarea,summary,[tabindex]):focus-visible{
+  outline:2px solid #a5b4fc!important;outline-offset:3px!important
+}
+img,svg,video,canvas{max-width:100%;height:auto}
+pre,code{overflow-wrap:anywhere}
+table{max-width:100%}
+.tablewrap,.customer-table-wrap,.vw table,.vw .tablewrap{max-width:100%;overflow-x:auto}
+.card,.product-card,.product-note,.product-panel,.vw-head,.vw-panel,
+.authcard,.customer-home>section,.customer-home .customer-section,
+.customer-home .customer-stat,.customer-home .launch-card{
+  background:#111!important;color:#f7f7f7!important;border-color:#303030!important;
+  box-shadow:none
+}
+.card p,.card li,.product-card p,.product-card li,.product-note p,
+.customer-home .customer-section>p,.customer-home .customer-stat span,
+.customer-home .customer-home small,.customer-home table small,
+.vw .muted,.vw p,.vw label,.vw th,.vw td{
+  color:#c2c2c2!important
+}
+.card h1,.card h2,.card h3,.product-card h2,.product-note h2,
+.customer-home h1,.customer-home h2,.customer-home h3,
+.customer-home .customer-stat strong,.vw h1,.vw h2,.vw h3,
+.authcard h1,.authcard h2{color:#fff!important}
+.note,.product-note,.warningbox{background:#151515!important;color:#ededed!important;border-color:#383838!important}
+.customer-home{color:#f7f7f7!important}
+.customer-home .customer-top{background:linear-gradient(115deg,#111,#202020)!important;color:#fff!important}
+.customer-home .customer-top p,.customer-home .customer-top h1{color:#fff!important}
+.customer-home .customer-top button{background:#fff!important;color:#080808!important}
+.customer-home .customer-section[aria-label="Billing summary"]{background:#151515!important;border-color:#383838!important}
+.customer-home .customer-stat strong{color:#fff!important}
+.customer-home .launch-card{background:#151515!important;color:#fff!important}
+.customer-home .launch-card small,.customer-home .section-heading p,
+.customer-home .customer-section>p{color:#bdbdbd!important}
+.customer-home .subtle-link,.customer-home details summary,
+.customer-home footer a,.customer-home .section-kicker{color:#c7d2fe!important}
+.customer-home table th,.customer-home table td{color:#ededed!important;border-color:#303030!important}
+.customer-home input,.customer-home select,.customer-home textarea,
+.vw input,.vw select,.vw textarea,.authcard input,
+.formgrid input,.formgrid select,.formgrid textarea{
+  background:#090909!important;color:#fff!important;border-color:#444!important;
+  color-scheme:dark
+}
+.customer-home input::placeholder,.customer-home textarea::placeholder,
+.vw input::placeholder,.vw textarea::placeholder,.authcard input::placeholder{
+  color:#999!important
+}
+.vw{color:#f7f7f7!important}
+.vw a{color:#c7d2fe!important}
+.vw .readonly{background:#1c1c1c!important;color:#f7f7f7!important}
+.vw button{background:#e5e7eb!important;color:#080808!important}
+.vw th,.vw td{border-color:#303030!important}
+.authbody{min-height:100vh;background:#080808!important;color:#fff!important}
+.authcard{background:#111!important;border:1px solid #303030!important;color:#fff!important}
+.authcard .muted,.authcard .auth-footnote,.authcard .auth-legal{color:#bdbdbd!important}
+.authcard label{color:#ededed!important}
+.authcard .btn.secondary{background:#1b1b1b!important;color:#fff!important;border-color:#444!important}
+.authcard .auth-brand,.authcard .auth-brand span{color:#fff!important}
+.authcard .auth-divider{color:#aaa!important}
+.authcard .auth-submit,.btn.primary{background:#f1f1f1!important;color:#080808!important;border-color:#f1f1f1!important}
+.authcard .auth-submit:hover,.btn.primary:hover{background:#d8d8d8!important}
+.authcard .password-toggle{background:#222!important;color:#fff!important;border-color:#444!important}
+.alert{border-color:#444!important}
+.alert.success{background:#10251b!important;color:#b9f6ca!important}
+.alert.error{background:#2a1414!important;color:#ffc1c1!important}
+.alert.warning{background:#29210f!important;color:#ffe0a3!important}
+.sidebar{background:#0d0d0d!important;border-color:#303030!important}
+.topbar{background:#101010!important;border-color:#303030!important}
+.content{min-width:0}
+footer{color:#aaa!important;border-color:#303030!important}
+footer a{color:#d1d5db!important}
+@media(max-width:900px){
+  .content{padding:22px 18px!important}
+  .topbar{padding:0 18px!important}
+  .customer-shell{grid-template-columns:minmax(0,1fr)!important;padding:12px!important}
+}
+@media(max-width:560px){
+  .content{padding:16px 12px!important}
+  .topbar{padding:0 12px!important}
+  .profile{gap:6px}
+  .profile form{margin-left:0}
+  .customer-home{padding:12px!important}
+  .customer-home .customer-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .customer-home .launch-grid{grid-template-columns:minmax(0,1fr)!important}
+  .vw{margin:0!important;padding:12px!important}
+  .vw nav{gap:8px}
+  .vw nav a{font-size:13px}
+  .authcard{width:min(100% - 24px,520px)!important;margin:12px auto!important}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
