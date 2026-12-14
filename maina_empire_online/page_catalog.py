@@ -120,6 +120,38 @@ PAGE_CATALOG = [
 ]
 PAGE_BY_SLUG = {page["slug"]: page for page in PAGE_CATALOG}
 
+# Each section gets its own dashboard purpose and useful navigation context.
+# These are labels and navigation links only; live metrics are rendered only
+# when a real, workspace-scoped data source is connected.
+DASHBOARD_SECTIONS = {
+    "Public": ("Explore Vanman", "Explore platform information, products and ways to get started."),
+    "Authentication": ("Account access", "Manage sign-in, registration and account recovery securely."),
+    "Customer workspace": ("Business workspace", "Manage your business profile, subscription, people and workspace activity."),
+    "CRM": ("Customer relationships", "Organise contacts, qualify leads, manage deals and plan follow-ups."),
+    "Business Operations": ("Run daily operations", "Coordinate tasks, workflows, approvals and team execution."),
+    "Desk & Cloud": ("Customer service and commerce", "Manage products, orders, support requests and shared business resources."),
+    "Analytics": ("Understand performance", "Review business performance using verified workspace records and reporting periods."),
+    "Connect & Developer": ("Connect your systems", "Manage integrations, API access, webhooks and developer resources."),
+    "AI Command Centre": ("AI business assistance", "Use Gemini-powered assistance for drafts, summaries and approved business tasks."),
+    "CyberShield AI": ("Website security workspace", "Organise website scans, findings, reports and security settings."),
+    "Administration": ("Platform administration", "Manage authorised platform operations, access, billing and security controls."),
+    "Account and system": ("Account and preferences", "Manage your profile, security, invitations, notifications and account documents."),
+}
+
+def dashboard_context(page, related_pages):
+    """Build honest, page-specific dashboard copy without fabricated metrics."""
+    title, purpose = DASHBOARD_SECTIONS.get(
+        page["section"], ("Workspace dashboard", page["description"])
+    )
+    return {
+        "section_dashboard_title": title,
+        "section_dashboard_purpose": purpose,
+        "dashboard_actions": related_pages[:6],
+        "dashboard_page_count": len([
+            item for item in PAGE_CATALOG if item["section"] == page["section"]
+        ]),
+    }
+
 
 def register_page_catalog(app, current_user, current_customer, render_template):
     """Register the 104 page routes with explicit role-aware access checks."""
@@ -162,7 +194,8 @@ def register_page_catalog(app, current_user, current_customer, render_template):
         pages = visible_pages(nav_access)
         peers = [p for p in pages if p["section"] == page["section"] and p["slug"] != slug]
         return render_template("page_dashboard.html", page=page, pages=pages,
-                               page_groups=group_pages(pages), related_pages=peers[:8], access=nav_access)
+                               page_groups=group_pages(pages), related_pages=peers[:8], access=nav_access,
+                               **dashboard_context(page, peers))
 
 
 def group_pages(pages):
