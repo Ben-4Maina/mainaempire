@@ -6,9 +6,9 @@ from vanman_v2.features import tiered_feature_for_path
 
 
 class VanmanFeatureCatalogTests(unittest.TestCase):
-    def test_catalog_contains_fifty_unique_features(self):
+    def test_catalog_contains_unique_features(self):
         keys = [item["key"] for item in FEATURES]
-        self.assertEqual(len(keys), 50)
+        self.assertEqual(len(keys), 51)
         self.assertEqual(len(keys), len(set(keys)))
 
     def test_advanced_workspace_routes_map_to_their_tiered_features(self):
@@ -16,6 +16,8 @@ class VanmanFeatureCatalogTests(unittest.TestCase):
         self.assertEqual(tiered_feature_for_path("/app/analytics/business-insights"), "financial_dashboards")
         self.assertEqual(tiered_feature_for_path("/app/forecast"), "cashflow_scenarios")
         self.assertEqual(tiered_feature_for_path("/app/developer/apps"), "headless_api")
+        self.assertEqual(tiered_feature_for_path("/app/team"), "team_management")
+        self.assertEqual(tiered_feature_for_path("/app/team/switch"), "team_management")
         self.assertIsNone(tiered_feature_for_path("/app/crm"))
         self.assertIsNone(tiered_feature_for_path("/app/developer/keys"))
 
@@ -45,7 +47,7 @@ class VanmanFeatureCatalogTests(unittest.TestCase):
 
     def test_feature_view_marks_access_without_mutating_registry(self):
         view = features_for_tier("starter")
-        self.assertEqual(len(view), 50)
+        self.assertEqual(len(view), 51)
         self.assertTrue(all("included" in item for item in view))
         self.assertNotIn("included", FEATURES[0])
 
