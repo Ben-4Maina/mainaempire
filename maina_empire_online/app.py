@@ -38,7 +38,8 @@ app.config["SESSION_COOKIE_SECURE"] = (
     or os.environ.get("RENDER", "").lower() == "true"
 )
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)
-app.config["SESSION_REFRESH_EACH_REQUEST"] = False
+# Refresh permanent customer sessions while active; the 30-day lifetime still applies.
+app.config["SESSION_REFRESH_EACH_REQUEST"] = True
 
 db = SQLAlchemy(app)
 
@@ -1115,6 +1116,10 @@ def portal_login():
             session["customer_account_id"] = account.id
             remember = request.form.get("remember_me") == "on"
             session.permanent = remember
+            next_url = request.args.get("next", "")
+            next_parts = urlsplit(next_url)
+            if next_url.startswith("/") and not next_url.startswith("//") and not next_parts.netloc and not next_parts.scheme:
+                return redirect(next_url)
             return redirect(url_for("customer_portal"))
         flash("Email or password is incorrect, or the account is inactive.", "error")
     return render_template("portal_login.html")
