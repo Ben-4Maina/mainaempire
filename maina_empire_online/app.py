@@ -2217,6 +2217,9 @@ app.register_blueprint(business_os)
 from saas_workspace import saas_workspace
 app.register_blueprint(saas_workspace)
 
+from page_catalog import register_page_catalog
+register_page_catalog(app, login_required, current_user, render_template)
+
 with app.app_context():
     db.create_all()
     _sync_configured_admin()
