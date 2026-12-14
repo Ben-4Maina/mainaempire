@@ -131,7 +131,7 @@ def register(app, h):
         <div class=plan-grid>{% for key in plan_order %}{% set plan=plans[key] %}<article class="plan-card {% if key=='growth' %}featured{% endif %}">
         {% if key=='growth' %}<span class=plan-popular>RECOMMENDED FOR GROWING TEAMS</span>{% endif %}
         <div class=eyebrow>{{ plan.position }}</div><h2>{{ plan.name }}</h2><div class=plan-price>{% if plan.price_kes %}KSh {{ '{:,.0f}'.format(plan.price_kes) }} <small>/ month</small>{% else %}Custom{% endif %}</div><p>{{ plan.description }}</p><ul>{% for item in plan.shared %}<li>{{ item }}</li>{% endfor %}</ul>
-        <a class="button {% if key!='growth' %}secondary{% endif %} full" href="{{ url_for('signup') }}">{{ 'Contact Vanman' if key=='enterprise' else 'Create account' }}</a></article>{% endfor %}</div>
+        <a class="button {% if key!='growth' %}secondary{% endif %} full" href="{{ url_for('signup', next='/app/plan?selected_plan=' ~ key) }}">{{ 'Request Enterprise quote' if key=='enterprise' else 'Choose ' ~ plan.name }}</a></article>{% endfor %}</div>
         <section class=plan-matrix><div class=eyebrow>VANMAN ONE CAPABILITY MATRIX</div><h2>Know what is included before you subscribe</h2><p class=muted>Available means the capability is implemented. Planned means it is not yet enabled for customer use. Access is enforced by the server against your paid plan.</p>
         {% for item in feature_catalog %}<div class=row><div><strong>{{ item.name }}</strong><small>{{ item.category }} · {{ item.min_tier|title }} tier · {{ item.status|title }}</small></div><span class=status>{% if item.status != 'available' %}Planned · {{ item.min_tier|title }}+{% else %}Available · {{ item.min_tier|title }}+{% endif %}</span></div>{% endfor %}</section>
         <section class=plan-note><strong>How access works</strong><p>Creating an account does not unlock the business dashboard. Choose a plan, complete payment through Paystack, and wait for Vanman to verify the payment on the server. Your workspace dashboard and plan features unlock only after confirmation. Failed or pending payments do not grant paid access. Your account and business records remain available for billing, security and export.</p><p>Legacy individual product subscriptions, where applicable, grant access only to their purchased product and do not unlock the full workspace dashboard.</p></section>
@@ -186,7 +186,12 @@ def register(app, h):
         plan = get_plan(plan_key)
         feature_catalog = features_for_tier(plan_key)
         billing = dict(billing) if billing else None
+        selected_plan = str(request.args.get("selected_plan") or "").strip().lower()
+        if selected_plan not in ("starter", "growth", "scale", "enterprise"):
+            selected_plan = ""
+        selected_plan_details = get_plan(selected_plan) if selected_plan else None
         return page("My Plan & Features", """<div class=heading><div><div class=eyebrow>YOUR WORKSPACE SUBSCRIPTION</div><h1>My Plan &amp; Features</h1><p class=muted>{{ w.name }} · Your package, active product access and included capabilities.</p></div><span class=role>{{ plan.name }}</span></div>
+        {% if selected_plan_details %}<section class=panel style="border-color:#6d91ff!important"><div class=eyebrow>YOUR SELECTED PLAN</div><h2>{{ selected_plan_details.name }}{% if selected_plan_details.price_kes %} · KSh {{ '{:,.0f}'.format(selected_plan_details.price_kes) }} / month{% else %} · Custom quotation{% endif %}</h2><p class=muted>{% if selected_plan == 'enterprise' %}Your Enterprise selection is saved for this visit. Request a custom quotation; no price or payment will be invented.{% else %}You selected this plan before creating or signing in to your account. Review the details, then continue to secure Paystack checkout below.{% endif %}</p></section>{% endif %}
         <div class=split><section class=panel><div class=eyebrow>CURRENT WORKSPACE PLAN</div><h2>{{ plan.name }}</h2><div class=price>{% if plan.price_kes %}KSh {{ '{:,.0f}'.format(plan.price_kes) }} / month{% else %}Custom agreement{% endif %}</div><p class=muted>{{ plan.description }}</p><a class=button href="{{ url_for('vanman_features.public_plan_comparison') }}">Compare plans</a></section>
         <section class=panel><h2>Workspace usage</h2>{% for label,value in usage.items() %}<div class=row><strong>{{ label }}</strong><span class=status>{{ value }}</span></div>{% endfor %}<p class=brief>These are live record counts, not enforced billing quotas.</p></section></div>
         <section class=panel><div class=eyebrow>WORKSPACE RECURRING BILLING</div><h2>Workspace plan payment</h2>
@@ -194,7 +199,8 @@ def register(app, h):
         {% if billing.grace_ends_at %}<p class=brief>Payment issue grace period ends {{ billing.grace_ends_at.strftime('%d %b %Y, %H:%M') }}. Update the payment method to retain paid access.</p>{% endif %}
         {% if payment_history %}<div class=panel><h3>Confirmed payment history</h3><p class=brief>Each successful payment remains recorded here after paid access expires.</p><div style="overflow-x:auto"><table class=table><thead><tr><th>Paid at (UTC)</th><th>Plan</th><th>Amount</th><th>Reference</th></tr></thead><tbody>{% for payment in payment_history %}<tr><td>{{ payment.paid_at.strftime('%d %b %Y, %H:%M') }}</td><td>{{ payment.plan_key|title }}</td><td>KSh {{ '{:,.2f}'.format(payment.amount_kes) }}</td><td>{{ payment.provider_reference }}</td></tr>{% endfor %}</tbody></table></div></div>{% endif %}
         {% else %}<p class=muted>No paid workspace plan is active. Choose a monthly tier below.</p>{% endif %}
-        <div class=split>{% for key in ['starter','growth','scale'] %}<form method=post action="{{ url_for('vanman_features.workspace_plan_checkout') }}" class=card><input type=hidden name=csrf_token value="{{ csrf_token() }}"><input type=hidden name=plan_key value="{{ key }}"><strong>{{ key|title }}</strong><div class=price>KSh {{ '{:,.0f}'.format(plans[key].price_kes) }} <small>/ month</small></div><button class='button full'>Subscribe with card</button></form>{% endfor %}</div>
+        <div class=split>{% for key in ['starter','growth','scale'] %}<form method=post action="{{ url_for('vanman_features.workspace_plan_checkout') }}" class=card {% if selected_plan == key %}style="border-color:#6d91ff!important;box-shadow:0 0 0 1px #6d91ff!important"{% endif %}><input type=hidden name=csrf_token value="{{ csrf_token() }}"><input type=hidden name=plan_key value="{{ key }}"><strong>{{ key|title }}{% if selected_plan == key %} · SELECTED{% endif %}</strong><div class=price>KSh {{ '{:,.0f}'.format(plans[key].price_kes) }} <small>/ month</small></div><button class='button full'>Continue to Paystack</button></form>{% endfor %}</div>
+        {% if selected_plan == 'enterprise' %}<div class=card><strong>Enterprise quotation</strong><p class=muted>Enterprise pricing and billing terms are agreed after a requirements review. Contact Vanman before payment.</p><a class=button href="mailto:vanmanltd052@gmail.com?subject=Vanman%20Enterprise%20quotation">Request Enterprise quotation</a></div>{% endif %}
         <p class=muted>Recurring billing uses a reusable card authorization through Paystack. M-Pesa remains available for one-time payments/manual renewals. Enterprise is quoted separately. Existing individual product subscriptions are not changed by this workspace plan.</p></section>
         <section class=panel><h2>Existing subscription access records</h2>{% for item in active %}<div class=row><div><strong>Existing module access</strong><small>{{ item.billing_cycle }} · {% if item.ends_at %}valid until {{ item.ends_at.strftime('%d %b %Y') }}{% else %}No expiry recorded{% endif %}</small></div><span class=status>Active</span></div>{% else %}<p class=muted>No active legacy subscription access records are recorded for this workspace.</p>{% endfor %}</section>
         <section class=panel><h2>Features included in {{ plan.name }}</h2><p class=muted>Shared workspace capabilities</p><ul>{% for item in plan.shared %}<li>{{ item }}</li>{% endfor %}</ul></section>
@@ -202,7 +208,7 @@ def register(app, h):
 
         <section class=panel><h2>Additional features assigned to this workspace</h2>{% for item in custom %}<div class=row><div><strong>{{ item.feature_name }}</strong><small>{{ item.product_key|replace('_',' ')|title }} · Added {{ item.created_at.strftime('%d %b %Y') }}</small></div><span class=status>Owner added</span></div>{% else %}<p class=muted>No custom features have been assigned by the Vanman owner.</p>{% endfor %}</section>
         <section class='panel warning'><p class=muted>Workspace-tier product access is enabled only after Paystack's signed confirmation activates the workspace billing record. Individual product subscriptions also continue to grant access. Some advanced capabilities still require their own connected provider.</p></section>
-        """, w=w, plan=plan, usage=usage, active=active, products=PRODUCTS, product_features=product_features, custom=custom, plans=PLANS, billing=billing, payment_history=payment_history, feature_catalog=feature_catalog)
+        """, w=w, plan=plan, usage=usage, active=active, products=PRODUCTS, product_features=product_features, custom=custom, plans=PLANS, billing=billing, payment_history=payment_history, feature_catalog=feature_catalog, selected_plan=selected_plan, selected_plan_details=selected_plan_details)
 
     @bp.post("/app/plan/checkout")
     @require_login
@@ -218,7 +224,7 @@ def register(app, h):
         plan_code = os.getenv("PAYSTACK_PLAN_" + plan_key.upper(), "").strip()
         if not plan_code:
             flash("This monthly plan is not ready for checkout yet. Vanman must configure its Paystack plan code first.", "error")
-            return redirect(url_for("vanman_features.plan_center"))
+            return redirect(url_for("vanman_features.plan_center", selected_plan=plan_key))
         reference = "VWS" + secrets.token_hex(12).upper()
         amount = int(plan["price_kes"])
         with engine().begin() as conn:
@@ -249,7 +255,7 @@ def register(app, h):
                     updated_at=now() where provider_reference=:ref and status='initiated'"""), {"ref": reference})
             current_app.logger.warning("Workspace plan checkout failed ref=%s error=%s", reference, type(exc).__name__)
             flash("Paystack could not start this subscription checkout. No workspace plan was activated.", "error")
-            return redirect(url_for("vanman_features.plan_center"))
+            return redirect(url_for("vanman_features.plan_center", selected_plan=plan_key))
 
     @bp.get("/app/plan/payment-return")
     @require_login

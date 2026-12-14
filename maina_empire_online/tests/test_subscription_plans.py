@@ -78,7 +78,9 @@ class SubscriptionPlanCatalogueTests(unittest.TestCase):
         for value in ("Starter", "Growth", "Scale", "Enterprise",
                       "Customer and company records", "Mutual client deal rooms",
                       "Live margin and discount guardrails",
-                      "Documented self-hosted deployment option"):
+                      "Documented self-hosted deployment option",
+                      "selected_plan%3Dstarter", "selected_plan%3Dgrowth",
+                      "selected_plan%3Dscale", "selected_plan%3Denterprise"):
             self.assertIn(value.encode(), response.data)
         for former_product in ("Vanman CRM", "WorkflowGenius", "CommercePilot",
                                "SupportBot", "ProfitPilot"):
