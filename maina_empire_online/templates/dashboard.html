@@ -1,49 +1,66 @@
 {% extends "base.html" %}
-{% block title %}Business overview · Vanman{% endblock %}
-{% block heading %}Business overview{% endblock %}
+{% block title %}Workspace overview · Vanman One{% endblock %}
+{% block heading %}Workspace overview{% endblock %}
 {% block content %}
-<style>
-.admin-home{--dash-bg:#0d1728;--dash-panel:#111e31;--dash-line:#263750;--dash-muted:#91a3bb;--dash-blue:#6f9cff;color:#edf3fc}
-.admin-hero{position:relative;overflow:hidden;display:flex;justify-content:space-between;align-items:center;gap:24px;flex-wrap:wrap;padding:30px 32px;margin-bottom:20px;border:1px solid #2c4162;border-radius:18px;background:linear-gradient(112deg,#142747 0%,#111e34 58%,#171d3c 100%);box-shadow:0 16px 38px #02081738}
-.admin-hero:after{content:"";position:absolute;width:300px;height:300px;right:9%;top:-210px;border-radius:50%;background:#4d7eff24;filter:blur(5px);pointer-events:none}
-.admin-hero-copy,.admin-hero-actions{position:relative;z-index:1}.admin-hero .eyebrow{color:#9db9ff}.admin-hero h1{font-size:clamp(1.7rem,3vw,2.35rem);letter-spacing:-.04em;margin:10px 0 8px}.admin-hero p{color:#b5c4d9;margin:0;max-width:610px;line-height:1.65}.admin-hero-actions{display:flex;gap:9px;flex-wrap:wrap}
-.admin-home .btn{font-size:12px;padding:11px 15px;border-radius:9px}.admin-home .btn.primary{background:#3268e8;color:#fff;box-shadow:0 6px 18px #3268e844}.admin-home .btn.primary:hover{background:#467af5}.admin-home .btn.secondary{background:#1a2b46;border-color:#3a5275;color:#e5edfa}
-.admin-section-label{font-size:10px;font-weight:800;letter-spacing:.15em;color:#8298b8}.admin-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:0 0 20px}.admin-kpi,.admin-panel{background:linear-gradient(160deg,#142238,#101a2b);border:1px solid var(--dash-line);border-radius:15px;min-width:0;box-shadow:0 8px 24px #02081720}.admin-kpi{padding:18px 19px;position:relative;min-height:132px}.admin-kpi-top{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#a9bad1;font-size:11px;font-weight:650}.kpi-mark{display:grid;place-items:center;width:29px;height:29px;border-radius:9px;background:#20395d;color:#a9c5ff;font-size:15px}.admin-kpi strong{display:block;font:750 clamp(1.15rem,2vw,1.55rem) Manrope,sans-serif;letter-spacing:-.035em;margin:15px 0 5px;overflow-wrap:anywhere;color:#f5f8ff}.admin-kpi small,.admin-home .muted{color:var(--dash-muted);font-size:10px;line-height:1.55}
-.admin-layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(255px,.85fr);gap:16px;align-items:start}.admin-panel{padding:19px;margin-bottom:16px}.admin-panel-head{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:15px}.admin-panel-head h2,.admin-panel h2{font:750 15px Manrope,sans-serif;letter-spacing:-.02em;margin:5px 0 4px;color:#f0f5ff}.admin-panel-head a,.admin-quick a{color:#a9c2ff;text-decoration:none}.admin-panel-head a{font-size:11px;font-weight:700;white-space:nowrap}.admin-panel-head a:hover,.admin-quick a:hover{color:#fff}
-.tablewrap{overflow-x:auto;border:1px solid #253650;border-radius:10px}.admin-panel table{width:100%;min-width:470px;border-collapse:collapse}.admin-panel th{background:#142238;color:#8298b7;font-size:9px;text-align:left;text-transform:uppercase;letter-spacing:.1em;padding:12px 11px;border-bottom:1px solid #2a3b55}.admin-panel td{color:#d8e2f1;padding:13px 11px;border-bottom:1px solid #22334b;font-size:11px}.admin-panel tbody tr:last-child td{border-bottom:0}.admin-panel tbody tr:hover{background:#17263c}.admin-panel td small{display:block;color:#8498b4;font-size:10px;margin-top:4px}.admin-panel td b{font-weight:650}.empty{padding:30px 18px;text-align:center;color:#9aabc2;font-size:12px;line-height:1.6}
-.admin-division{display:flex;align-items:center;gap:12px;padding:12px 2px;border-bottom:1px solid #263750}.admin-division:last-child{border:0;padding-bottom:2px}.divisionicon{display:grid;place-items:center;width:36px;height:36px;flex:0 0 36px;background:#20365b;color:#b7ccff;border:1px solid #304c78;border-radius:10px;font-size:10px;font-weight:850}.admin-division div{min-width:0;flex:1}.admin-division b{font-size:11px;color:#e8effa}.admin-division small{display:block;color:#91a3bb;font-size:10px;margin-top:4px;line-height:1.45}
-.admin-quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:14px}.admin-quick a{display:flex;align-items:center;gap:8px;padding:12px 11px;background:#15243a;border:1px solid #2b405f;border-radius:10px;font-size:11px;line-height:1.35;transition:background .15s,border-color .15s}.admin-quick a:hover{background:#1c3150;border-color:#45669a}
-.admin-integrity{display:flex;gap:11px;align-items:flex-start}.integrity-icon{display:grid;place-items:center;flex:0 0 30px;height:30px;border-radius:9px;background:#163c36;color:#73dfbd}.admin-integrity p{margin:0}.admin-footnote{font-size:10px;color:#8295b0;line-height:1.6;margin:4px 2px 0}
-@media(max-width:980px){.admin-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-layout{grid-template-columns:1fr}}
-@media(max-width:560px){.admin-hero{padding:21px 18px}.admin-hero h1{font-size:1.65rem}.admin-kpis{gap:9px}.admin-kpi{padding:13px;min-height:122px}.admin-kpi strong{font-size:1.12rem}.admin-panel{padding:14px}.admin-quick{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-panel-head{align-items:flex-start}}
-</style>
-<div class="admin-home">
-<section class="admin-hero">
- <div class="admin-hero-copy"><div class="eyebrow">VANMAN ONE · BUSINESS COMMAND CENTRE</div><h1>Welcome back, {{ current_user.username }}</h1><p>Your business at a glance. Review verified financial activity, follow orders and move daily work forward from one workspace.</p></div>
- <div class="admin-hero-actions"><a class="btn primary" href="{{ url_for('orders') }}">＋ Record an order</a>{% if current_user.role == 'admin' %}<a class="btn secondary" href="{{ url_for('customers') }}">View customers</a>{% endif %}</div>
-</section>
-<div class="admin-section-label" style="margin:0 0 11px 2px">WORKSPACE SNAPSHOT</div>
-<section class="admin-kpis" aria-label="Verified business summary">
- <article class="admin-kpi"><div class="admin-kpi-top"><span>Verified revenue</span><span class="kpi-mark">↗</span></div><strong>KES {{ '{:,.2f}'.format(s.gross) }}</strong><small>Payments marked verified</small></article>
- <article class="admin-kpi"><div class="admin-kpi-top"><span>Recorded expenses</span><span class="kpi-mark">−</span></div><strong>KES {{ '{:,.2f}'.format(s.expenses) }}</strong><small>Expenses recorded in Vanman</small></article>
- <article class="admin-kpi"><div class="admin-kpi-top"><span>Net position</span><span class="kpi-mark">＝</span></div><strong>KES {{ '{:,.2f}'.format(s.net) }}</strong><small>Verified revenue less recorded expenses</small></article>
- <article class="admin-kpi"><div class="admin-kpi-top"><span>Awaiting payment review</span><span class="kpi-mark">◷</span></div><strong>{{ s.pending }}</strong><small>{{ s.orders }} orders recorded</small></article>
-</section>
-<div class="admin-layout"><div>
- <section class="admin-panel"><div class="admin-panel-head"><div><div class="admin-section-label">LATEST ACTIVITY</div><h2>Recent orders</h2><div class="muted">Recorded orders and their payment verification state</div></div><a href="{{ url_for('orders') }}">All orders →</a></div>
- {% if recent %}<div class="tablewrap"><table><thead><tr><th>Customer</th><th>Division</th><th>Amount</th><th>Payment status</th></tr></thead><tbody>{% for o in recent %}<tr><td><b>{{ o.customer }}</b><small>{{ o.created_at.strftime('%d %b %Y') }}</small></td><td>{{ o.pillar }}</td><td>KES {{ '{:,.2f}'.format(o.amount_kes) }}</td><td><span class="pill {{ o.payment_status|lower }}">{{ o.payment_status }}</span></td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty">No orders have been recorded yet.<br>New workspace activity will appear here when real records are created.</div>{% endif %}</section>
- <section class="admin-panel"><div class="admin-panel-head"><div><div class="admin-section-label">YOUR ORGANISATION</div><h2>Business divisions</h2><div class="muted">Connected operating areas across Vanman</div></div><a href="{{ url_for('saas_products') }}">Explore →</a></div>
- <div class="admin-division"><span class="divisionicon">AI</span><div><b>Maina-AI</b><small>AI tools, automation and API access</small></div></div>
- <div class="admin-division"><span class="divisionicon">VL</span><div><b>Vanguard Logistics</b><small>Shipment, dispatch and tracking workflows</small></div></div>
- <div class="admin-division"><span class="divisionicon">CS</span><div><b>CyberShield AI</b><small>Website and SME cybersecurity</small></div></div>
- <div class="admin-division"><span class="divisionicon">DC</span><div><b>Desk & Cloud</b><small>Productivity, storage and collaboration</small></div></div>
- <div class="admin-division"><span class="divisionicon">AN</span><div><b>Analytics</b><small>Business insights and reports</small></div></div>
- <div class="admin-division"><span class="divisionicon">CD</span><div><b>Connect & Developer</b><small>Integrations, APIs and webhooks</small></div></div>
- </section>
-</div><aside>
- <section class="admin-panel"><div class="admin-section-label">WORKSPACE SHORTCUTS</div><h2>Quick actions</h2><div class="admin-quick"><a href="{{ url_for('orders') }}">＋ Record order</a><a href="{{ url_for('service_requests') }}">Service requests</a><a href="{{ url_for('delivery_centre') }}">Delivery centre</a><a href="{{ url_for('operations_dashboard') }}">Operations</a><a href="{{ url_for('treasury') }}">Finance</a><a href="{{ url_for('system_check') }}">System status</a></div></section>
- <section class="admin-panel"><div class="admin-section-label">REPORTING STANDARD</div><h2>Reliable business figures</h2><div class="admin-integrity"><span class="integrity-icon">✓</span><p class="muted">Revenue includes only payments marked verified. Net position is an operational calculation, not an audited financial statement or bank balance. Trends appear when enough verified history is available.</p></div></section>
-</aside></div>
-<p class="admin-footnote">This dashboard displays recorded workspace data only. It does not generate sample customers, revenue, orders or activity.</p>
+<div class="vm-dashboard">
+  <section class="vm-welcome">
+    <div class="vm-welcome-copy">
+      <span class="vm-eyebrow">VANMAN ONE <span> / </span> BUSINESS COMMAND CENTRE</span>
+      <h1>Good to see you, {{ current_user.username }}.</h1>
+      <p>Your organisation, finances and daily operations — together in one clear workspace.</p>
+      <div class="vm-welcome-actions">
+        <a class="vm-button vm-button-primary" href="{{ url_for('orders') }}">＋ <span>Record an order</span></a>
+        {% if current_user.role == 'admin' %}<a class="vm-button vm-button-quiet" href="{{ url_for('customers') }}">View customers <span aria-hidden="true">→</span></a>{% endif %}
+      </div>
+    </div>
+    <div class="vm-welcome-art" aria-hidden="true"><div class="vm-art-ring"></div><div class="vm-art-core">V</div><span class="vm-art-label">ONE WORKSPACE<br>CONNECTED OPERATIONS</span></div>
+  </section>
+
+  <div class="vm-section-heading"><div><span class="vm-eyebrow">BUSINESS PERFORMANCE</span><h2>Financial snapshot</h2><p>Based on recorded workspace activity.</p></div><span class="vm-live-note"><i></i> Workspace data</span></div>
+  <section class="vm-metrics" aria-label="Business financial summary">
+    <article class="vm-metric"><div class="vm-metric-head"><span>Verified revenue</span><span class="vm-metric-icon revenue">↗</span></div><strong>KES {{ '{:,.2f}'.format(s.gross) }}</strong><small>Payments marked verified</small></article>
+    <article class="vm-metric"><div class="vm-metric-head"><span>Recorded expenses</span><span class="vm-metric-icon expense">−</span></div><strong>KES {{ '{:,.2f}'.format(s.expenses) }}</strong><small>Expenses recorded in Vanman</small></article>
+    <article class="vm-metric"><div class="vm-metric-head"><span>Net position</span><span class="vm-metric-icon net">＝</span></div><strong>KES {{ '{:,.2f}'.format(s.net) }}</strong><small>Verified revenue less expenses</small></article>
+    <article class="vm-metric"><div class="vm-metric-head"><span>Payment review</span><span class="vm-metric-icon pending">◷</span></div><strong>{{ s.pending }}</strong><small>{{ s.orders }} orders recorded</small></article>
+  </section>
+
+  <div class="vm-main-grid">
+    <div class="vm-primary-column">
+      <section class="vm-card">
+        <div class="vm-card-heading"><div><span class="vm-eyebrow">ORDER MANAGEMENT</span><h2>Recent orders</h2><p>Latest customer activity and payment status.</p></div><a href="{{ url_for('orders') }}" class="vm-card-link">View all orders <span>→</span></a></div>
+        {% if recent %}
+        <div class="vm-table-scroll"><table class="vm-table"><thead><tr><th>Customer</th><th>Division</th><th>Order value</th><th>Payment status</th></tr></thead><tbody>{% for o in recent %}<tr><td><strong>{{ o.customer }}</strong><small>{{ o.created_at.strftime('%d %b %Y') }}</small></td><td>{{ o.pillar }}</td><td class="vm-amount">KES {{ '{:,.2f}'.format(o.amount_kes) }}</td><td><span class="pill {{ o.payment_status|lower }}">{{ o.payment_status }}</span></td></tr>{% endfor %}</tbody></table></div>
+        {% else %}<div class="vm-empty"><span class="vm-empty-icon">▤</span><strong>No orders yet</strong><p>When real orders are recorded, they will appear here with their payment status.</p><a href="{{ url_for('orders') }}">Record your first order →</a></div>{% endif %}
+      </section>
+
+      <section class="vm-card">
+        <div class="vm-card-heading"><div><span class="vm-eyebrow">CONNECTED ECOSYSTEM</span><h2>Business divisions</h2><p>Explore the operating areas within Vanman.</p></div><a href="{{ url_for('saas_products') }}" class="vm-card-link">All products <span>→</span></a></div>
+        <div class="vm-divisions">
+          <a class="vm-division" href="{{ url_for('saas_products') }}"><span class="vm-division-icon blue">AI</span><span><strong>Maina-AI</strong><small>AI tools, automation and API access</small></span><span class="vm-division-arrow">↗</span></a>
+          <a class="vm-division" href="{{ url_for('saas_products') }}"><span class="vm-division-icon teal">VL</span><span><strong>Vanguard Logistics</strong><small>Shipment, dispatch and tracking workflows</small></span><span class="vm-division-arrow">↗</span></a>
+          <a class="vm-division" href="{{ url_for('saas_products') }}"><span class="vm-division-icon violet">CS</span><span><strong>CyberShield AI</strong><small>Website and SME cybersecurity</small></span><span class="vm-division-arrow">↗</span></a>
+          <a class="vm-division" href="{{ url_for('saas_products') }}"><span class="vm-division-icon amber">DC</span><span><strong>Desk & Cloud</strong><small>Productivity, storage and collaboration</small></span><span class="vm-division-arrow">↗</span></a>
+          <a class="vm-division" href="{{ url_for('saas_products') }}"><span class="vm-division-icon rose">AN</span><span><strong>Analytics</strong><small>Business insights and reporting</small></span><span class="vm-division-arrow">↗</span></a>
+          <a class="vm-division" href="{{ url_for('saas_products') }}"><span class="vm-division-icon slate">CD</span><span><strong>Connect & Developer</strong><small>Integrations, APIs and webhooks</small></span><span class="vm-division-arrow">↗</span></a>
+        </div>
+      </section>
+    </div>
+
+    <aside class="vm-side-column">
+      <section class="vm-card">
+        <div class="vm-card-heading compact"><div><span class="vm-eyebrow">GET THINGS DONE</span><h2>Quick actions</h2><p>Common workspace tasks.</p></div></div>
+        <div class="vm-actions">
+          <a href="{{ url_for('orders') }}"><span class="vm-action-icon">＋</span><span><strong>Record an order</strong><small>Add a new customer order</small></span><b>→</b></a>
+          <a href="{{ url_for('service_requests') }}"><span class="vm-action-icon">▤</span><span><strong>Service requests</strong><small>Review incoming work</small></span><b>→</b></a>
+          <a href="{{ url_for('delivery_centre') }}"><span class="vm-action-icon">⇢</span><span><strong>Delivery centre</strong><small>Track work in progress</small></span><b>→</b></a>
+          <a href="{{ url_for('operations_dashboard') }}"><span class="vm-action-icon">⌘</span><span><strong>Operations</strong><small>Manage business activity</small></span><b>→</b></a>
+          <a href="{{ url_for('treasury') }}"><span class="vm-action-icon">▥</span><span><strong>Finance & treasury</strong><small>Review financial records</small></span><b>→</b></a>
+          <a href="{{ url_for('system_check') }}"><span class="vm-action-icon">✓</span><span><strong>System readiness</strong><small>Review service health</small></span><b>→</b></a>
+        </div>
+      </section>
+      <section class="vm-trust-card"><span class="vm-trust-icon">✓</span><div><strong>Clear, accountable reporting</strong><p>Revenue includes only payments marked verified. Net position is an operational calculation, not an audited financial statement or bank balance.</p></div></section>
+    </aside>
+  </div>
+  <p class="vm-data-note">This workspace displays recorded data only. No sample customers, payments, revenue or activity are generated.</p>
 </div>
 {% endblock %}
