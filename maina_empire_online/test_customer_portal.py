@@ -104,6 +104,31 @@ def test_customer_cannot_open_admin_request_page(client):
     assert "/login" in response.headers["Location"]
 
 
+def test_customer_cannot_open_internal_admin_data_pages(client):
+    register(client)
+    for path in ("/dashboard", "/orders", "/expenses", "/marketing", "/subsidiaries",
+                 "/customers", "/treasury", "/export.csv", "/audit", "/api-keys",
+                 "/team", "/admin/operations", "/admin/deliveries"):
+        response = client.get(path, follow_redirects=False)
+        assert response.status_code == 302, path
+        assert "/login" in response.headers["Location"], path
+
+
+def test_staff_cannot_open_administrator_only_business_pages(client):
+    with app.app_context():
+        staff = User(username="limited-staff", role="staff")
+        staff.set_password("AnotherStrongPassword123!")
+        db.session.add(staff)
+        db.session.commit()
+    client.post("/login", data={"username": "limited-staff",
+                                "password": "AnotherStrongPassword123!"})
+    for path in ("/orders", "/expenses", "/marketing", "/subsidiaries",
+                 "/customers", "/treasury", "/export.csv"):
+        response = client.get(path, follow_redirects=False)
+        assert response.status_code == 302, path
+        assert response.headers["Location"].endswith("/dashboard"), path
+
+
 def test_admin_can_review_and_update_customer_request(client):
     with app.app_context():
         admin = User(username="admin", role="admin")
