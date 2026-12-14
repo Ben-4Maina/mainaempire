@@ -125,10 +125,13 @@ def register_page_catalog(app, login_required, current_user, render_template):
     """Register the 104 page routes with explicit role-aware access checks."""
 
     def visible_pages(access):
+        auth_slugs = {"login", "register", "forgot-password", "reset-password"}
         if access == "admin":
-            return [p for p in PAGE_CATALOG if p["access"] in ("public", "admin")]
+            return [p for p in PAGE_CATALOG
+                    if p["access"] in ("public", "admin") and p["slug"] not in auth_slugs]
         if access == "customer":
-            return [p for p in PAGE_CATALOG if p["access"] in ("public", "customer")]
+            return [p for p in PAGE_CATALOG
+                    if p["access"] in ("customer", "public") and p["slug"] not in auth_slugs]
         return [p for p in PAGE_CATALOG if p["access"] == "public"]
 
     @app.get("/pages")
