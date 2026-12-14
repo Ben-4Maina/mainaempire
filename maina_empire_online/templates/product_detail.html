@@ -8,14 +8,14 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body class="product-detail-page">
-  <main class="product-detail">
+  <main class="product-detail detail-wrap">
     <nav class="product-detail-nav" aria-label="Product navigation">
       <a class="product-back-link" href="{{ url_for('saas_products') }}">&#8592; All products</a>
       <span class="product-detail-brand">VANMAN BUSINESS OS</span>
     </nav>
 
     <header class="product-detail-hero">
-      <p class="product-detail-eyebrow">PRODUCT OVERVIEW</p>
+      <p class="product-detail-eyebrow eyebrow">PRODUCT OVERVIEW</p>
       <h1>{{ product.name }}</h1>
       <p class="product-detail-tagline">{{ product.tagline }}</p>
       <p class="product-detail-summary">{{ product.summary }}</p>
@@ -23,7 +23,7 @@
     </header>
 
     <div class="product-detail-grid">
-      <section class="product-detail-card" aria-labelledby="product-capabilities-heading">
+      <section class="product-detail-card detail-card" aria-labelledby="product-capabilities-heading">
         <p class="product-detail-eyebrow">WHAT'S INCLUDED</p>
         <h2 id="product-capabilities-heading">Capabilities</h2>
         <ul class="product-capability-list">
@@ -37,7 +37,7 @@
         </div>
       </section>
 
-      <section class="product-detail-card product-request-card" aria-labelledby="product-request-heading">
+      <section class="product-detail-card detail-card product-request-card" aria-labelledby="product-request-heading">
         <p class="product-detail-eyebrow">NEXT STEP</p>
         <h2 id="product-request-heading">Request product access</h2>
         <p>Tell us what your organisation needs. Our team can review the request and provide the appropriate quotation and onboarding steps.</p>
