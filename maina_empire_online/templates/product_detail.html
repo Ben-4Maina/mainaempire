@@ -1,2 +1,80 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ product.name }} | Vanman</title><link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"><style>.detail-wrap{max-width:900px;margin:2rem auto;padding:1rem}.detail-card{background:var(--card-bg,#fff);border:1px solid var(--border,#dce3ea);border-radius:16px;padding:1.4rem;margin:1rem 0}.detail-card label{display:block;margin:.8rem 0 .3rem}.detail-card input,.detail-card textarea,.detail-card select{width:100%;box-sizing:border-box;padding:.75rem;border:1px solid var(--border,#ccd5df);border-radius:9px}.detail-card textarea{min-height:120px}</style></head><body><main class="detail-wrap"><a href="{{ url_for('saas_products') }}">← All products</a><div class="eyebrow">VANMAN PRODUCT</div><h1>{{ product.name }}</h1><h2>{{ product.tagline }}</h2><p>{{ product.summary }}</p><p><strong>Availability:</strong> {{ product.status }}. Access follows scope and onboarding confirmation.</p><section class="detail-card"><h2>Capabilities</h2><ul>{% for feature in product.features %}<li>{{ feature }}</li>{% endfor %}</ul><p><strong>Scope:</strong> {{ product.scope }}</p></section><section class="detail-card"><h2>Request product access</h2><p>Products can be requested individually or as a combined suite. Submitting this form does not create a paid subscription or activate access.</p>{% for category,message in get_flashed_messages(with_categories=true) %}<p class="alert {{ category }}">{{ message }}</p>{% endfor %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label for="plan">Request type</label><select id="plan" name="plan"><option>Individual product</option><option>Combined Vanman Complete Suite</option><option>Enterprise / team deployment</option></select><label for="company">Organisation (optional)</label><input id="company" name="company" maxlength="160" value="{{ customer.organization if customer else '' }}"><label for="needs">What do you need this product to do?</label><textarea id="needs" name="needs" required minlength="10" maxlength="1500" placeholder="Describe your business needs and desired features."></textarea><button class="btn primary" type="submit">Request access / quotation</button></form>{% if not customer %}<p>Already have an account? <a href="{{ url_for('portal_login') }}">Sign in</a>. New to Vanman? <a href="{{ url_for('portal_register') }}">Create an account</a>.</p>{% endif %}</section></main></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080c12">
+  <title>{{ product.name }} | Vanman Business OS</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="product-detail-page">
+  <main class="product-detail">
+    <nav class="product-detail-nav" aria-label="Product navigation">
+      <a class="product-back-link" href="{{ url_for('saas_products') }}">&#8592; All products</a>
+      <span class="product-detail-brand">VANMAN BUSINESS OS</span>
+    </nav>
+
+    <header class="product-detail-hero">
+      <p class="product-detail-eyebrow">PRODUCT OVERVIEW</p>
+      <h1>{{ product.name }}</h1>
+      <p class="product-detail-tagline">{{ product.tagline }}</p>
+      <p class="product-detail-summary">{{ product.summary }}</p>
+      <p class="product-detail-availability"><strong>Availability:</strong> {{ product.status }}. Access follows scope and onboarding confirmation.</p>
+    </header>
+
+    <div class="product-detail-grid">
+      <section class="product-detail-card" aria-labelledby="product-capabilities-heading">
+        <p class="product-detail-eyebrow">WHAT'S INCLUDED</p>
+        <h2 id="product-capabilities-heading">Capabilities</h2>
+        <ul class="product-capability-list">
+          {% for feature in product.features %}
+          <li>{{ feature }}</li>
+          {% endfor %}
+        </ul>
+        <div class="product-scope">
+          <h3>Delivery scope</h3>
+          <p>{{ product.scope }}</p>
+        </div>
+      </section>
+
+      <section class="product-detail-card product-request-card" aria-labelledby="product-request-heading">
+        <p class="product-detail-eyebrow">NEXT STEP</p>
+        <h2 id="product-request-heading">Request product access</h2>
+        <p>Tell us what your organisation needs. Our team can review the request and provide the appropriate quotation and onboarding steps.</p>
+        <p class="product-request-notice">Submitting this request does not create a paid subscription, process a payment, or activate product access.</p>
+
+        {% for category, message in get_flashed_messages(with_categories=true) %}
+        <p class="alert {{ category }}" role="status">{{ message }}</p>
+        {% endfor %}
+
+        <form class="product-request-form" method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+          <label for="plan">Request type</label>
+          <select id="plan" name="plan">
+            <option>Individual product</option>
+            <option>Combined Vanman Complete Suite</option>
+            <option>Enterprise / team deployment</option>
+          </select>
+
+          <label for="company">Organisation (optional)</label>
+          <input id="company" name="company" maxlength="160" value="{{ customer.organization if customer else '' }}" autocomplete="organization">
+
+          <label for="needs">What do you need this product to do?</label>
+          <textarea id="needs" name="needs" required minlength="10" maxlength="1500" placeholder="Describe your business needs and desired features."></textarea>
+
+          <button class="btn primary product-request-submit" type="submit">Request access / quotation</button>
+        </form>
+
+        {% if not customer %}
+        <div class="product-account-links">
+          <p>Already have an account? <a href="{{ url_for('portal_login') }}">Sign in</a>.</p>
+          <p>New to Vanman? <a href="{{ url_for('portal_register') }}">Create an account</a>.</p>
+        </div>
+        {% endif %}
+      </section>
+    </div>
+    <footer class="product-detail-footer">Vanman Business OS <span>Business management, connected.</span></footer>
+  </main>
+</body>
+</html>
