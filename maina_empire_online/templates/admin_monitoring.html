@@ -3,6 +3,21 @@
 {% block heading %}System monitoring{% endblock %}
 {% block content %}
 <style>
+.monitor{max-width:1450px;padding:clamp(14px,2.5vw,30px)}
+.monitor>p:first-child{line-height:1.7;color:#a9b9c7}
+.monitor-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+.monitor-card,.monitor-panel{background:linear-gradient(155deg,#121e29,#0d151e);border:1px solid #2b3d4e;border-radius:15px;box-shadow:0 12px 30px #0003}
+.monitor-card{padding:20px}.monitor-card strong{font-size:clamp(25px,3vw,34px);letter-spacing:-.04em;color:#72e9b9}
+.monitor-panel{padding:clamp(16px,2vw,24px);margin:16px 0}
+.monitor-panel h2{font-size:18px;letter-spacing:-.025em}
+.monitor .muted{color:#9fb0bd}.monitor th{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#8fa69d}
+.monitor td,.monitor th{border-color:#293a49;padding:13px 10px}
+.monitor td{color:#dce7e2;font-size:12px}
+.monitor .status{color:#72e9b9}.monitor a{color:#75e9bb}
+@media(max-width:850px){.monitor-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.monitor{padding:12px}.monitor-grid{gap:8px}.monitor-card{padding:13px}.monitor-panel{padding:13px}}
+</style>
+<style>
 .monitor{max-width:1250px;margin:0 auto}.monitor-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:1rem;margin:1rem 0}.monitor-card{background:var(--card-bg,#fff);border:1px solid var(--border,#dce3ea);border-radius:14px;padding:1rem}.monitor-card strong{display:block;font-size:1.65rem;margin:.35rem 0}.monitor-panel{background:var(--card-bg,#fff);border:1px solid var(--border,#dce3ea);border-radius:14px;padding:1rem;margin:1rem 0;overflow-x:auto}.monitor table{width:100%;border-collapse:collapse}.monitor td,.monitor th{text-align:left;padding:.7rem;border-bottom:1px solid var(--border,#dce3ea);vertical-align:top}.monitor .muted{color:var(--muted,#667085);font-size:.88rem}.monitor .status{font-weight:700}
 </style>
 <main class="monitor">
