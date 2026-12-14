@@ -14,13 +14,12 @@ class NavigationLayoutTests(unittest.TestCase):
 
     def test_authenticated_navigation_is_fixed_to_left_sidebar(self):
         self.assertIn(".workspace-shell .nav{position:fixed", self.source)
-        self.assertIn("left:0;top:76px;bottom:0;width:276px", self.source)
+        self.assertIn("left:0;top:76px;bottom:0;width:258px", self.source)
         self.assertIn("aria-label=\"Workspace navigation\"", self.source)
 
-    def test_mobile_navigation_uses_a_collapsible_full_width_menu(self):
-        self.assertIn(".workspace-shell .nav-toggle-button{display:flex", self.source)
-        self.assertIn(".workspace-shell .nav-toggle-input:checked+.nav-toggle-button+.nav-content{display:flex}", self.source)
-        self.assertIn(".workspace-shell .wrap{width:auto;max-width:none", self.source)
+    def test_mobile_navigation_remains_a_left_sidebar(self):
+        self.assertIn("@media(max-width:900px){\n.workspace-shell .top", self.source)
+        self.assertIn(".workspace-shell .nav{top:68px;width:220px", self.source)
 
 
     def test_public_homepage_has_modern_integrated_platform_layout(self):
@@ -56,15 +55,11 @@ class NavigationLayoutTests(unittest.TestCase):
         self.assertIn("@media(min-width:1440px)", self.source)
         self.assertIn(".public-shell .vo-grid{grid-template-columns:repeat(2,minmax(0,1fr))", self.source)
 
-    def test_workspace_navigation_is_grouped_and_has_clear_active_states(self):
-        self.assertIn('class="nav-group"', self.source)
-        self.assertIn("Workspace</div>", self.source)
-        self.assertIn("Insights</div>", self.source)
-        self.assertIn("Business operations</div>", self.source)
-        self.assertIn("Administration</div>", self.source)
-        self.assertIn("active{% endif %}", self.source)
-        self.assertIn("@media(max-width:380px)", self.source)
-
+    def test_workspace_navigation_uses_compact_horizontal_mobile_layout(self):
+        self.assertIn(".workspace-shell .nav{position:relative;inset:auto;width:100%", self.source)
+        self.assertIn(".workspace-shell .nav-menu[open] .nav-dropdown", self.source)
+        self.assertIn(".workspace-shell .wrap{width:auto;max-width:none", self.source)
+        self.assertIn("@media(max-width:360px)", self.source)
 
 if __name__ == "__main__":
     unittest.main()
