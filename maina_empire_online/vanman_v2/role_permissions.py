@@ -93,8 +93,10 @@ def permission_for_route(path, method="GET"):
             write = str(method or "GET").upper() not in ("GET", "HEAD", "OPTIONS")
             # Team invitation is an administrative action; role changes and
             # membership removal are owner-only at their route handlers.
-            if resource == "team" and write and value == "/app/team":
-                return "team.invite"
+            if resource == "team":
+                if write and value == "/app/team":
+                    return "team.invite"
+                return "team.view"
             return resource + (".write" if write else ".read")
     return None
 
