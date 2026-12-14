@@ -21,3 +21,12 @@ def test_required_product_families_are_in_catalog():
     assert {"CRM", "Business Operations", "Desk & Cloud", "Analytics",
             "Connect & Developer", "AI Command Centre", "CyberShield AI",
             "Administration"} <= sections
+
+
+def test_page_access_groups_have_expected_boundaries():
+    public = [p for p in PAGE_CATALOG if p["access"] == "public"]
+    customer = [p for p in PAGE_CATALOG if p["access"] == "customer"]
+    admin = [p for p in PAGE_CATALOG if p["access"] == "admin"]
+    assert len(public) == 13
+    assert len(customer) == 74
+    assert len(admin) == 17
