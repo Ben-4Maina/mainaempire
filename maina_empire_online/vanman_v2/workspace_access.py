@@ -49,15 +49,31 @@ def plan_includes(required_plan, active_plan):
     return PLAN_ORDER.index(active) >= PLAN_ORDER.index(required)
 
 
+PRODUCT_MINIMUM_PLANS = {
+    "crm": "starter",
+    "profitpilot-ai": "starter",
+    "commercepilot-ai": "growth",
+    "workflowgenius-ai": "growth",
+    "supportbot-ai": "growth",
+    "desk-cloud": "growth",
+    "connect-developer": "scale",
+}
+
+
+def minimum_plan_for_product(product_key):
+    """Minimum workspace tier for a product; unknown products fail closed."""
+    return PRODUCT_MINIMUM_PLANS.get(str(product_key or "").strip().lower())
+
 def dashboard_modules_for_plan(plan_key):
     """Describe the customer navigation without advertising unfinished features."""
     modules = (
-        ("crm", "CRM & Sales", "starter", "Customer records, leads and sales pipeline", "/crm"),
-        ("finance", "Finance", "starter", "Income, expenses and financial records", "/suite/profitpilot"),
-        ("inventory", "Inventory & Operations", "growth", "Products, stock and operational records", "/suite/commercepilot"),
-        ("automation", "AI & Automation", "growth", "Workflow templates and process automation", "/suite/workflowgenius"),
-        ("support", "Customer Support", "growth", "Support tickets and service knowledge", "/suite/supportbot"),
+        ("crm", "CRM & Sales", "starter", "Customer records, leads and sales pipeline", "/app/crm"),
+        ("finance", "Finance", "starter", "Income, expenses and financial records", "/app/suite/profitpilot"),
+        ("inventory", "Inventory & Operations", "growth", "Products, stock and operational records", "/app/suite/commercepilot"),
+        ("automation", "AI & Automation", "growth", "Workflow templates and process automation", "/app/suite/workflowgenius"),
+        ("support", "Customer Support", "growth", "Support tickets and service knowledge", "/app/suite/supportbot"),
         ("analytics", "Analytics", "growth", "Business insights and financial dashboards", "/app/analytics/business-insights"),
+        ("team", "Team Management", "growth", "Invitations, team roles and workspace permissions", "/app/team"),
         ("connect", "Connect & Developer", "scale", "API credentials and connected systems", "/app/developer/keys"),
     )
     active = str(plan_key or "").strip().lower()
