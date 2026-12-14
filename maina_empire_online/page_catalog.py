@@ -161,7 +161,7 @@ def register_page_catalog(app, current_user, current_customer, render_template):
         nav_access = "admin" if access == "admin" else ("customer" if access == "customer" else "public")
         pages = visible_pages(nav_access)
         peers = [p for p in pages if p["section"] == page["section"] and p["slug"] != slug]
-        return render_template("catalog_page.html", page=page, pages=pages,
+        return render_template("page_dashboard.html", page=page, pages=pages,
                                page_groups=group_pages(pages), related_pages=peers[:8], access=nav_access)
 
 
