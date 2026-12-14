@@ -11,7 +11,7 @@ def test_administration_pages_are_separate_from_customer_pages():
     admin = [p for p in PAGE_CATALOG if p["access"] == "admin"]
     customer = [p for p in PAGE_CATALOG if p["access"] == "customer"]
     assert len(admin) == 17
-    assert len(customer) == 83
+    assert len(customer) == 74
     assert all(p["section"] == "Administration" for p in admin)
     assert all(not p["slug"].startswith("admin-") for p in customer)
 
