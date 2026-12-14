@@ -105,7 +105,7 @@ def permission_for_route(path, method="GET"):
 
 def assignable_roles(actor_role):
     actor = str(actor_role or "").strip().lower()
-    choices = ("admin", "manager", "accountant", "sales", "support", "employee", "viewer")
+    choices = ("manager", "accountant", "sales", "support", "employee", "viewer", "admin")
     if actor == "owner":
         return choices
     if actor == "admin":
