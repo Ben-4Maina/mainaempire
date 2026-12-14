@@ -105,21 +105,34 @@ def register(app, h):
     @bp.get("/plans")
     def public_plan_comparison():
         return page("Vanman Business OS plans", """<style>
-        .plan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin:24px 0}
-        .plan-card{background:#fff;border:1px solid #e3e9f3;border-radius:18px;padding:22px;box-shadow:0 8px 26px #172b4d0a}
-        .plan-card.featured{border:2px solid #5576df}
-        .plan-price{font-size:30px;font-weight:850;letter-spacing:-.04em;margin:12px 0}
-        .plan-card ul{padding-left:19px;color:#52617a;line-height:1.65}
-        .plan-product{border-top:1px solid #edf0f5;padding:16px 0}
-        .plan-product h3{margin:0 0 7px}.plan-product ul{margin:6px 0;color:#59677e;line-height:1.65}
+        .plan-intro{max-width:760px}
+        .plan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:16px;margin:26px 0 30px;align-items:stretch}
+        .plan-card{position:relative;display:flex;flex-direction:column;min-width:0;background:linear-gradient(155deg,#121e30,#0b1320);border:1px solid #2a3a53;border-radius:18px;padding:23px;color:#f3f7ff;box-shadow:0 16px 38px #0004}
+        .plan-card.featured{border:1px solid #6d91ff;box-shadow:0 16px 42px #285bd633;transform:translateY(-4px)}
+        .plan-popular{display:inline-flex;align-self:flex-start;border:1px solid #6d91ff;background:#1b3157;color:#cbdcff;border-radius:999px;padding:5px 9px;font-size:10px;font-weight:850;letter-spacing:.08em;margin-bottom:12px}
+        .plan-card h2{font-size:23px;letter-spacing:-.035em;margin:7px 0}
+        .plan-card .eyebrow{color:#91b4ff}
+        .plan-price{font-size:clamp(27px,3vw,34px);font-weight:850;letter-spacing:-.045em;margin:12px 0;color:#fff}
+        .plan-price small{font-size:12px;font-weight:600;letter-spacing:0;color:#9eacc2}
+        .plan-card p{color:#aebbd0;line-height:1.6;min-height:72px}
+        .plan-card ul{padding-left:19px;color:#c7d2e4;line-height:1.75;margin:8px 0 22px;flex:1}
+        .plan-card li::marker{color:#79a6ff}
+        .plan-card .button{display:flex;justify-content:center;align-items:center;min-height:46px}
+        .plan-card .button.secondary{background:#16243a;color:#e7efff;border:1px solid #3b4e6c}
+        .plan-matrix{background:#0d1726;border:1px solid #273750;border-radius:17px;padding:20px;margin:20px 0}
+        .plan-matrix .row{border-bottom:1px solid #243249;padding:12px 0}
+        .plan-matrix .row:last-child{border-bottom:0}
+        .plan-note{background:#101b2c;border:1px solid #31425d;border-radius:14px;padding:17px;color:#c3d0e4;margin-top:18px}
+        @media(max-width:720px){.plan-card.featured{transform:none}.plan-card p{min-height:0}}
         </style>
-        <div class=heading><div><div class=eyebrow>VANMAN BUSINESS OS · SUBSCRIPTION PLANS</div><h1>Choose the operating level that fits your business</h1><p class=muted>Four clear tiers. One connected business workspace with capabilities that unlock by subscription level.</p></div></div>
+        <div class=heading><div class=plan-intro><div class=eyebrow>VANMAN BUSINESS OS · SUBSCRIPTION PLANS</div><h1>Choose the operating level that fits your business</h1><p class=muted>One connected workspace. Clear plan boundaries. Upgrade as your organisation and operating needs grow.</p></div></div>
         <div class=plan-grid>{% for key in plan_order %}{% set plan=plans[key] %}<article class="plan-card {% if key=='growth' %}featured{% endif %}">
-        <div class=eyebrow>{{ plan.position }}</div><h2>{{ plan.name }}</h2><div class=plan-price>{% if plan.price_kes %}KSh {{ '{:,.0f}'.format(plan.price_kes) }}<span class=muted style='font-size:13px;font-weight:500'> / month</span>{% else %}Custom{% endif %}</div><p class=muted>{{ plan.description }}</p><ul>{% for item in plan.shared %}<li>{{ item }}</li>{% endfor %}</ul>
-        <a class="button {% if key!='growth' %}secondary{% endif %} full" href="{{ url_for('signup') }}">Get started</a></article>{% endfor %}</div>
-        <section class=panel><div class=eyebrow>VANMAN ONE CAPABILITY MATRIX</div><h2>One platform. Features unlock as your business grows.</h2><p class=muted>Included means available in the tier where the feature is already implemented. Planned features are clearly marked and are not active yet.</p>
-        {% for item in feature_catalog %}<div class=row><div><strong>{{ item.name }}</strong><small>{{ item.category }} · {{ item.min_tier|title }} tier · {{ item.status|title }}</small></div><span class=status>{% if item.status != 'available' %}Planned · from {{ item.min_tier|title }}{% else %}Included from {{ item.min_tier|title }}{% endif %}</span></div>{% endfor %}</section>
-        <section class='panel warning'><h2>Subscription and access clarity</h2><p class=muted>Workspace tiers grant access to the five approved product workspaces only after Paystack's signed webhook confirms payment. Individual product subscriptions remain valid access grants. Analytics, API and external integrations remain subject to their own entitlement and provider requirements.</p></section>
+        {% if key=='growth' %}<span class=plan-popular>RECOMMENDED FOR GROWING TEAMS</span>{% endif %}
+        <div class=eyebrow>{{ plan.position }}</div><h2>{{ plan.name }}</h2><div class=plan-price>{% if plan.price_kes %}KSh {{ '{:,.0f}'.format(plan.price_kes) }} <small>/ month</small>{% else %}Custom{% endif %}</div><p>{{ plan.description }}</p><ul>{% for item in plan.shared %}<li>{{ item }}</li>{% endfor %}</ul>
+        <a class="button {% if key!='growth' %}secondary{% endif %} full" href="{{ url_for('signup') }}">{{ 'Contact Vanman' if key=='enterprise' else 'Create account' }}</a></article>{% endfor %}</div>
+        <section class=plan-matrix><div class=eyebrow>VANMAN ONE CAPABILITY MATRIX</div><h2>Know what is included before you subscribe</h2><p class=muted>Available means the capability is implemented. Planned means it is not yet enabled for customer use. Access is enforced by the server against your paid plan.</p>
+        {% for item in feature_catalog %}<div class=row><div><strong>{{ item.name }}</strong><small>{{ item.category }} · {{ item.min_tier|title }} tier · {{ item.status|title }}</small></div><span class=status>{% if item.status != 'available' %}Planned · {{ item.min_tier|title }}+{% else %}Available · {{ item.min_tier|title }}+{% endif %}</span></div>{% endfor %}</section>
+        <section class=plan-note><strong>How access works</strong><p>Creating an account does not unlock the business dashboard. Choose a plan, complete payment through Paystack, and wait for Vanman to verify the payment on the server. Your workspace dashboard and plan features unlock only after confirmation. Failed or pending payments do not grant paid access. Your account and business records remain available for billing, security and export.</p><p>Legacy individual product subscriptions, where applicable, grant access only to their purchased product and do not unlock the full workspace dashboard.</p></section>
         """, plans=PLANS, plan_order=PLAN_ORDER, products=PRODUCTS, product_features=product_features, feature_catalog=FEATURES)
 
     @bp.get("/app/plan")
