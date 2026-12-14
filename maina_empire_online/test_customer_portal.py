@@ -827,35 +827,15 @@ def test_automatic_delivery_stays_disabled_by_default(client, monkeypatch):
 
 
 
-def test_page_catalog_requires_a_real_customer_session_and_allows_customer_pages(client):
-    response = client.get("/pages/crm-overview", follow_redirects=False)
-    assert response.status_code == 302
-    assert "/portal/login" in response.headers["Location"]
+def test_removed_page_catalog_routes_are_not_registered(client):
+    """The retired generic catalogue must not remain as a parallel site map."""
+    assert client.get("/pages").status_code == 404
+    assert client.get("/pages/crm-overview").status_code == 404
 
+
+def test_removed_admin_catalog_routes_are_not_registered(client):
+    """Admin catalogue slugs are retired; real admin routes remain the entry points."""
     register(client)
-    response = client.get("/pages/crm-overview")
-    assert response.status_code == 200
-    assert b"CRM overview" in response.data
-    index = client.get("/pages")
-    assert index.status_code == 200
-    assert b"CRM overview" in index.data
-    assert b"Administrator command centre" not in index.data
+    assert client.get("/pages/admin-payments").status_code == 404
 
 
-def test_page_catalog_admin_pages_remain_admin_only(client):
-    register(client)
-    response = client.get("/pages/admin-payments", follow_redirects=False)
-    assert response.status_code == 302
-    assert "/login" in response.headers["Location"]
-
-    client.post("/portal/logout")
-    with app.app_context():
-        admin = User(username="catalog-admin", role="admin")
-        admin.set_password("AnotherStrongPassword123!")
-        db.session.add(admin)
-        db.session.commit()
-    client.post("/login", data={"username": "catalog-admin",
-                                "password": "AnotherStrongPassword123!"})
-    response = client.get("/pages/admin-payments")
-    assert response.status_code == 200
-    assert b"Payments" in response.data

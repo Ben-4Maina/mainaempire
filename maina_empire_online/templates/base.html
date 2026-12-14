@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{% block title %}Vanman{% endblock %}</title><link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}"><link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head><body><a class="skip-link" href="#main-content">Skip to main content</a><div class="shell"><aside class="sidebar"><a class="brand" href="{{ url_for('dashboard') }}"><span class="brandmark">V</span><span>VANMAN<small>UNIFIED COMMAND CENTRE</small></span></a><nav aria-label="Main navigation">
 <div class="navlabel">ADMIN WORKSPACE</div>
 <a href="{{ url_for('dashboard') }}">▦ <span>Overview</span></a>
-<a href="{{ url_for('page_catalog_index') }}">▤ <span>104-page directory</span></a>
+<a href="{{ url_for('saas_products') }}">▤ <span>Products & divisions</span></a>
 {% if current_user.role == 'admin' %}
 <a href="{{ url_for('orders') }}">⇄ <span>Orders & payments</span></a>
 <a href="{{ url_for('customers') }}">♙ <span>Customers</span></a>
