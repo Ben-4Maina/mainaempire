@@ -564,3 +564,41 @@ table td{color:#dce5ed;border-color:#223241}
  .span2{grid-column:auto}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}}
+
+/* Product detail page — scoped styles; request form behavior remains server-rendered. */
+.product-detail-page{min-height:100vh;background:#080c12;color:#f3f7fb}
+.product-detail{width:min(1120px,100% - 36px);margin:0 auto;padding:26px 0 18px}
+.product-detail-nav{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 0 22px;border-bottom:1px solid #263545}
+.product-back-link{color:#a9c8ff;text-decoration:none;font-size:13px;font-weight:700}
+.product-back-link:hover{text-decoration:underline}
+.product-detail-brand{color:#9aaabd;font-size:10px;font-weight:800;letter-spacing:.16em}
+.product-detail-hero{padding:46px 0 28px;max-width:850px}
+.product-detail-eyebrow{margin:0 0 12px;color:#65dfb2;font-size:10px;font-weight:800;letter-spacing:.16em}
+.product-detail-hero h1{margin:0 0 12px;color:#f5f8ff;font:800 clamp(32px,5vw,52px)/1.08 Manrope,system-ui,sans-serif;letter-spacing:-.045em}
+.product-detail-tagline{margin:0 0 12px;color:#d9e6f4;font-size:19px;font-weight:700;line-height:1.5}
+.product-detail-summary,.product-detail-availability{color:#adbdce;font-size:14px;line-height:1.8}
+.product-detail-availability{margin-top:18px;padding:12px 15px;border:1px solid #2b4650;border-radius:10px;background:#101d25}
+.product-detail-availability strong{color:#e7f2fa}
+.product-detail-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,.9fr);gap:18px;align-items:start}
+.product-detail-card{min-width:0;padding:clamp(18px,3vw,28px);border:1px solid #293b4c;border-radius:16px;background:linear-gradient(155deg,#121d28,#0e151e);box-shadow:0 12px 32px #0003}
+.product-detail-card h2{margin:0 0 18px;color:#f5f8ff;font:700 21px Manrope,system-ui,sans-serif}
+.product-capability-list{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.product-capability-list li{position:relative;padding:10px 12px 10px 34px;border:1px solid #26394a;border-radius:9px;background:#0b141d;color:#d6e2ed;line-height:1.55}
+.product-capability-list li:before{content:"✓";position:absolute;left:12px;color:#65dfb2;font-weight:900}
+.product-scope{margin-top:22px;padding-top:18px;border-top:1px solid #293b4c}
+.product-scope h3{margin:0 0 8px;color:#eaf2fa;font-size:14px}
+.product-scope p,.product-request-card>p{color:#adbdce;font-size:13px;line-height:1.7}
+.product-request-notice{padding:12px;border:1px solid #5a4a2b;border-radius:9px;background:#211d14;color:#f1d99b!important}
+.product-request-form{display:grid;gap:9px;margin-top:18px}
+.product-request-form label{margin-top:7px;color:#dce7f2;font-size:12px;font-weight:700}
+.product-request-form input,.product-request-form select,.product-request-form textarea{width:100%;min-width:0;box-sizing:border-box;padding:12px;border:1px solid #3a4d60;border-radius:9px;background:#080f17;color:#f3f7fb;font:inherit}
+.product-request-form textarea{min-height:130px;resize:vertical}
+.product-request-form input:focus-visible,.product-request-form select:focus-visible,.product-request-form textarea:focus-visible{outline:2px solid #65dfb2;outline-offset:2px}
+.product-request-submit{width:100%;min-height:46px;margin-top:8px}
+.product-account-links{margin-top:18px;padding-top:14px;border-top:1px solid #293b4c}
+.product-account-links p{margin:7px 0;color:#aebdcd;font-size:12px}
+.product-account-links a{color:#9dc1ff;font-weight:700}
+.product-detail-footer{display:flex;justify-content:space-between;gap:12px;margin-top:28px;padding:18px 0;border-top:1px solid #263545;color:#c5d1de;font-size:11px}
+.product-detail-footer span{color:#8496aa}
+@media(max-width:760px){.product-detail{width:min(100% - 26px,1120px);padding-top:16px}.product-detail-grid{grid-template-columns:1fr}.product-detail-hero{padding-top:34px}.product-detail-brand{font-size:9px}.product-detail-footer{flex-direction:column}}
+@media(prefers-reduced-motion:reduce){.product-detail-page *{scroll-behavior:auto!important;transition:none!important}}
