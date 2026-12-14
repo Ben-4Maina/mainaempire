@@ -15,6 +15,7 @@ FEATURES = [
  {"key":"support_tickets","name":"Support tickets and knowledge records","min_tier":"starter","status":"available","category":"Service"},
  {"key":"project_records","name":"Project and task records","min_tier":"starter","status":"planned","category":"Operations"},
  {"key":"activity_timeline","name":"Unified contact and deal timeline","min_tier":"growth","status":"available","category":"CRM"},
+ {"key":"team_management","name":"Team invitations and workspace roles","min_tier":"growth","status":"available","category":"Team"},
  {"key":"email_calendar_sync","name":"Opt-in email and calendar sync","min_tier":"growth","status":"planned","category":"Communications"},
  {"key":"click_to_call","name":"Consent-based browser click-to-call","min_tier":"growth","status":"planned","category":"Communications"},
  {"key":"whatsapp_threads","name":"WhatsApp, SMS and voice-note threads","min_tier":"growth","status":"planned","category":"Communications"},
