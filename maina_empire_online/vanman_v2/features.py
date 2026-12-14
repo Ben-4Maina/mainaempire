@@ -208,7 +208,7 @@ def register(app, h):
 
         <section class=panel><h2>Additional features assigned to this workspace</h2>{% for item in custom %}<div class=row><div><strong>{{ item.feature_name }}</strong><small>{{ item.product_key|replace('_',' ')|title }} · Added {{ item.created_at.strftime('%d %b %Y') }}</small></div><span class=status>Owner added</span></div>{% else %}<p class=muted>No custom features have been assigned by the Vanman owner.</p>{% endfor %}</section>
         <section class='panel warning'><p class=muted>Workspace-tier product access is enabled only after Paystack's signed confirmation activates the workspace billing record. Individual product subscriptions also continue to grant access. Some advanced capabilities still require their own connected provider.</p></section>
-        """, w=w, plan=plan, usage=usage, active=active, products=PRODUCTS, product_features=product_features, custom=custom, plans=PLANS, billing=billing, payment_history=payment_history, feature_catalog=feature_catalog)
+        """, w=w, plan=plan, usage=usage, active=active, products=PRODUCTS, product_features=product_features, custom=custom, plans=PLANS, billing=billing, payment_history=payment_history, feature_catalog=feature_catalog, selected_plan=selected_plan, selected_plan_details=selected_plan_details)
 
     @bp.post("/app/plan/checkout")
     @require_login
