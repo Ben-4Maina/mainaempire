@@ -3,7 +3,7 @@
 This catalog replaces the old page navigation without deleting existing business
 routes, records, integrations, authentication, or payment handlers.
 """
-from flask import abort, redirect, request, session, url_for
+from flask import abort, redirect, request, url_for
 
 # (number, slug, title, section, access)
 _RAW_PAGES = [
@@ -121,7 +121,7 @@ PAGE_CATALOG = [
 PAGE_BY_SLUG = {page["slug"]: page for page in PAGE_CATALOG}
 
 
-def register_page_catalog(app, login_required, current_user, render_template):
+def register_page_catalog(app, current_user, current_customer, render_template):
     """Register the 104 page routes with explicit role-aware access checks."""
 
     def visible_pages(access):
@@ -136,7 +136,7 @@ def register_page_catalog(app, login_required, current_user, render_template):
 
     @app.get("/pages")
     def page_catalog_index():
-        if session.get("customer_account_id"):
+        if current_customer():
             access = "customer"
         elif getattr(current_user, "is_authenticated", False) and getattr(current_user, "role", "") == "admin":
             access = "admin"
@@ -151,7 +151,7 @@ def register_page_catalog(app, login_required, current_user, render_template):
         if page is None:
             abort(404)
         access = page["access"]
-        if access == "customer" and not session.get("customer_account_id"):
+        if access == "customer" and not current_customer():
             return redirect(url_for("portal_login", next=request.path))
         if access == "admin":
             if not getattr(current_user, "is_authenticated", False):
