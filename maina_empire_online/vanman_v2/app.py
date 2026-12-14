@@ -846,12 +846,12 @@ def enforce_workspace_role_permissions():
   return None
  try:
   w=workspace(user)
-  if role_has_permission(w.get("role"),permission):
-   return None
-  abort(403)
  except Exception:
   app.logger.exception("Workspace role permission check failed")
   return ("Workspace permissions could not be verified. Please try again.",503)
+ if role_has_permission(w.get("role"),permission):
+  return None
+ abort(403)
 
 
 @app.get("/app")
