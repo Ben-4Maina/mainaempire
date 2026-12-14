@@ -122,6 +122,8 @@ class SubscriptionPlanCatalogueTests(unittest.TestCase):
             self.assertNotIn(former_product, page)
         for tier in ("STARTER", "GROWTH", "SCALE", "ENTERPRISE"):
             self.assertIn(tier, page)
+        self.assertIn("View plan &amp; pay with Paystack", page)
+        self.assertIn("Pay securely with Paystack", page)
         self.assertNotIn("KSh 3,500", page)
         self.assertNotIn("KSh 9,000", page)
         self.assertNotIn("KSh 18,000", page)
