@@ -62,7 +62,7 @@ class NavigationLayoutTests(unittest.TestCase):
         self.assertIn("Insights</div>", self.source)
         self.assertIn("Business operations</div>", self.source)
         self.assertIn("Administration</div>", self.source)
-        self.assertIn("aria-current=page", self.source)
+        self.assertIn("active{% endif %}", self.source)
         self.assertIn("@media(max-width:380px)", self.source)
 
 
