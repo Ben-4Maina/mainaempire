@@ -1964,6 +1964,9 @@ def developer_apps():
   apps=[dict(x) for x in conn.execute(text("select id::text,name,description,active,created_at from public.v2_developer_apps where workspace_id=cast(:w as uuid) order by created_at desc"),{"w":w["id"]}).mappings()]
  return page("Developer Apps","""<div class=heading><div><div class=eyebrow>CONNECT & DEVELOPER</div><h1>Connected applications</h1></div></div><div class=split><section class=panel><h2>Register an application</h2>{% if can_manage %}<form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Application name<input name=name required></label><label class=field>Description<textarea name=description rows=3></textarea></label><button class=button>Create app</button></form>{% else %}<p class=muted>Only workspace owners and admins can register applications.</p>{% endif %}</section><section class=panel><h2>Your apps</h2>{% for a in apps %}<div class=row><div><strong>{{ a.name }}</strong><small>{{ a.description }}</small></div><span class=status>{{ 'Active' if a.active else 'Paused' }}</span></div>{% else %}<p class=muted>No applications registered.</p>{% endfor %}</section></div>""",apps=apps,can_manage=w.get("role") in ("owner","admin"))
 
+from vanman_v2.account import register as register_vanman_account
+register_vanman_account(app, globals())
+
 from vanman_v2.features import register as register_vanman_features
 register_vanman_features(app, globals())
 from vanman_v2.integrations import register as register_vanman_integrations
