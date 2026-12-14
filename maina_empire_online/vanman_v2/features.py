@@ -21,6 +21,7 @@ from sqlalchemy import text
 from vanman_v2.entitlements import product_key_for_suite_path, workspace_billing_grants_access
 from vanman_v2.feature_catalog import FEATURE_BY_KEY, features_for_tier, tier_includes
 from vanman_v2.workspace_access import minimum_plan_for_product, plan_includes
+from vanman_v2.role_permissions import ROLE_LABELS, assignable_roles, role_has_permission
 
 bp = Blueprint("vanman_features", __name__)
 
@@ -59,6 +60,7 @@ def product_gate_for_path(path):
 
 TIERED_ROUTE_FEATURES = {
     "/app/analytics": "financial_dashboards",
+    "/app/team": "team_management",
     "/app/forecast": "cashflow_scenarios",
     "/app/developer": "headless_api",
     "/app/developer/apps": "headless_api",
@@ -516,12 +518,12 @@ def register(app, h):
         user = current_user()
         w = workspace(user)
         if request.method == "POST":
-            if w["role"] not in ("owner", "manager"):
+            if not role_has_permission(w["role"], "team.invite"):
                 abort(403)
             email = request.form.get("email", "").strip().lower()
             role = request.form.get("role", "member")
-            if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email) or role not in ("member", "manager"):
-                flash("Enter a valid email and team role.", "error")
+            if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email) or role not in assignable_roles(w["role"]):
+                flash("Choose a valid email and a role you are authorised to invite.", "error")
                 return redirect(url_for("vanman_features.team"))
             token = secrets.token_urlsafe(32)
             with engine().begin() as conn:
@@ -561,7 +563,50 @@ def register(app, h):
                 join public.v2_workspace_members m on m.workspace_id=w.id
                 where m.user_id=cast(:u as uuid) order by m.created_at
             """), {"u": user["id"]}).mappings()]
-        return page("Team", """<div class=heading><div><div class=eyebrow>WORKSPACE ACCESS</div><h1>Team & permissions</h1><p class=muted>Invite teammates as members or managers. Invitations expire after seven days.</p></div></div>{% if invite_link %}<section class='panel warning'><h2>Invitation link</h2><p>Copy and send this link to the invited person. They must sign in using the invited email address.</p><div class=keybox>{{ invite_link }}</div></section>{% endif %}<div class=split><section class=panel><h2>Invite a teammate</h2>{% if can_manage %}<form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Email address<input type=email name=email required></label><label class=field>Role<select name=role><option value=member>Member</option><option value=manager>Manager</option></select></label><button class=button>Create invitation</button></form>{% else %}<p class=muted>Only workspace owners and managers can invite teammates.</p>{% endif %}</section><section class=panel><h2>Members · {{ members|length }}</h2>{% for m in members %}<div class=row><div><strong>{{ m.email }}</strong><small>{{ m.created_at.strftime('%d %b %Y') }}</small></div><span class=status>{{ m.role }}</span></div>{% endfor %}<h2>Pending invitations</h2>{% for i in invites %}<div class=row><div><strong>{{ i.email }}</strong><small>Expires {{ i.expires_at.strftime('%d %b %Y') }}</small></div><span class=status>{{ i.role }}</span></div>{% else %}<p class=muted>No pending invitations.</p>{% endfor %}</section></div><section class=panel><h2>Your workspaces</h2>{% for x in workspaces %}<form method=post action="{{ url_for('vanman_features.switch_workspace') }}" class=row><input type=hidden name=csrf_token value="{{ csrf_token() }}"><input type=hidden name=workspace_id value="{{ x.id }}"><div><strong>{{ x.name }}</strong><small>{{ x.role }}</small></div><button class='button small secondary'>Switch workspace</button></form>{% endfor %}</section>""", invite_link=invite_link, members=members, invites=invites, can_manage=w["role"] in ("owner","manager"), workspaces=workspaces)
+        return page("Team", """<div class=heading><div><div class=eyebrow>WORKSPACE ACCESS</div><h1>Team & permissions</h1><p class=muted>Invite teammates as members or managers. Invitations expire after seven days.</p></div></div>{% if invite_link %}<section class='panel warning'><h2>Invitation link</h2><p>Copy and send this link to the invited person. They must sign in using the invited email address.</p><div class=keybox>{{ invite_link }}</div></section>{% endif %}<div class=split><section class=panel><h2>Invite a teammate</h2>{% if can_manage %}<form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Email address<input type=email name=email required></label><label class=field>Role<select name=role required>{% for role in role_options %}<option value="{{ role }}">{{ role_labels.get(role,role|title) }}</option>{% endfor %}</select></label><button class=button>Create invitation</button></form>{% else %}<p class=muted>Only workspace owners and administrators can invite teammates.</p>{% endif %}</section><section class=panel><h2>Members · {{ members|length }}</h2>{% for m in members %}<div class=row><div><strong>{{ m.email }}</strong><small>{{ role_labels.get(m.role,m.role|title) }} · {{ m.created_at.strftime('%d %b %Y') }}</small></div>{% if can_manage_roles and m.role!='owner' and m.user_id!=current_user_id %}<div class=inline><form method=post action="{{ url_for('vanman_features.update_member_role',member_id=m.user_id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><select name=role aria-label="Role for {{ m.email }}">{% for role in role_options %}<option value="{{ role }}" {% if role==m.role %}selected{% endif %}>{{ role_labels.get(role,role|title) }}</option>{% endfor %}</select><button class='button small secondary'>Save role</button></form><form method=post action="{{ url_for('vanman_features.remove_member',member_id=m.user_id) }}" onsubmit="return confirm('Remove this member from the workspace?')"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button class='button small secondary'>Remove</button></form></div>{% endif %}</div>{% endfor %}<h2>Pending invitations</h2>{% for i in invites %}<div class=row><div><strong>{{ i.email }}</strong><small>Expires {{ i.expires_at.strftime('%d %b %Y') }}</small></div><span class=status>{{ i.role }}</span></div>{% else %}<p class=muted>No pending invitations.</p>{% endfor %}</section></div><section class=panel><h2>Your workspaces</h2>{% for x in workspaces %}<form method=post action="{{ url_for('vanman_features.switch_workspace') }}" class=row><input type=hidden name=csrf_token value="{{ csrf_token() }}"><input type=hidden name=workspace_id value="{{ x.id }}"><div><strong>{{ x.name }}</strong><small>{{ x.role }}</small></div><button class='button small secondary'>Switch workspace</button></form>{% endfor %}</section>""", invite_link=invite_link, members=members, invites=invites, can_manage=role_has_permission(w["role"], "team.invite"), can_manage_roles=w["role"]=="owner", role_options=assignable_roles(w["role"]), role_labels=ROLE_LABELS, current_user_id=user["id"], workspaces=workspaces)
+
+    @bp.post("/app/team/<member_id>/role")
+    @require_login
+    def update_member_role(member_id):
+        user = current_user()
+        w = workspace(user)
+        if w["role"] != "owner":
+            abort(403)
+        role = str(request.form.get("role") or "").strip().lower()
+        if role not in assignable_roles("owner"):
+            abort(400)
+        with engine().begin() as conn:
+            target = conn.execute(text("""
+                select role from public.v2_workspace_members
+                where workspace_id=cast(:w as uuid) and user_id=cast(:u as uuid)
+            """), {"w": w["id"], "u": member_id}).mappings().first()
+            if not target or target["role"] == "owner":
+                abort(404)
+            conn.execute(text("""
+                update public.v2_workspace_members set role=:role
+                where workspace_id=cast(:w as uuid) and user_id=cast(:u as uuid)
+                  and role <> 'owner'
+            """), {"w": w["id"], "u": member_id, "role": role})
+        flash("Workspace member role updated.", "success")
+        return redirect(url_for("vanman_features.team"))
+
+    @bp.post("/app/team/<member_id>/remove")
+    @require_login
+    def remove_member(member_id):
+        user = current_user()
+        w = workspace(user)
+        if w["role"] != "owner" or str(member_id) == str(user["id"]):
+            abort(403)
+        with engine().begin() as conn:
+            result = conn.execute(text("""
+                delete from public.v2_workspace_members
+                where workspace_id=cast(:w as uuid) and user_id=cast(:u as uuid)
+                  and role <> 'owner'
+            """), {"w": w["id"], "u": member_id})
+        if result.rowcount != 1:
+            abort(404)
+        flash("Member removed from this workspace. Their Vanman account and other workspace memberships remain intact.", "success")
+        return redirect(url_for("vanman_features.team"))
 
     @bp.post("/app/team/switch")
     @require_login
