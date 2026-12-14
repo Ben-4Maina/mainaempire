@@ -176,6 +176,7 @@ img{max-width:100%;height:auto}
 <a class="nav-link" href="/app/files">Files &amp; Documents</a>
 <a class="nav-link" href="{{ url_for('developer_apps') }}">Connect &amp; Developer</a>
 <a class="nav-link" href="{{ url_for('vanman_features.business_settings') }}">Business Settings</a>
+<a class="nav-link" href="{{ url_for('vanman_account.account_home') }}">Account &amp; Security</a>
 <a class="nav-link" href="{{ url_for('vanman_features.plan_center') }}">Plan &amp; Access</a>
 
 <form class=inline method=post action="{{ url_for('logout') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button>Sign out</button></form>
