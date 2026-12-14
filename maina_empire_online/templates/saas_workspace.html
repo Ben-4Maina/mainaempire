@@ -19,8 +19,35 @@ body{background:#080b10!important;color:#edf3fc!important}
 .vw table th,.vw table td{border-color:#2a394d!important}
 .vw .readonly{background:#17283b!important;color:#dcecff!important}
 @media(max-width:650px){.vw{padding:.7rem}.vw-head,.vw-panel{padding:.9rem}.vw nav a{flex:1 1 calc(50% - .55rem);justify-content:center}}
+</style>
+<style>
+/* Vanman customer workspace v2 presentation */
+.vw{max-width:1480px;margin:0 auto;padding:clamp(14px,2.5vw,32px);color:#f2f7fb}
+.vw-head{position:relative;overflow:hidden;padding:clamp(20px,3vw,34px);border:1px solid #2c4a40;border-radius:18px;background:radial-gradient(ellipse at 88% 0,#1b674a55,transparent 42%),linear-gradient(120deg,#13231e,#101a24)}
+.vw-head h1{font-size:clamp(26px,4vw,38px);letter-spacing:-.045em;margin:12px 0 8px}
+.vw-head .eyebrow{color:#70e9b9;letter-spacing:.15em;font-weight:800}
+.vw-head>p{color:#b2c4bd}
+.vw-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:16px 0}
+.vw-grid>.vw-panel{padding:20px;min-width:0;position:relative}
+.vw-stat{font-size:clamp(24px,3vw,32px);font-weight:800;letter-spacing:-.04em;color:#75e9bb;margin-bottom:7px}
+.vw-panel{padding:22px;border-radius:15px;background:linear-gradient(155deg,#121e29,#0d151e);border:1px solid #2b3c4c;box-shadow:0 12px 30px #0003}
+.vw-panel h2{font-size:19px;letter-spacing:-.025em;margin-bottom:8px}
+.vw-panel h3{font-size:14px;color:#eff7f4}
+.vw nav{gap:8px;margin-top:22px}
+.vw nav a{padding:10px 13px;border-radius:9px;border:1px solid #354b5a;background:#17252f;color:#e6f4ed;font-size:12px;font-weight:750}
+.vw nav a:hover{border-color:#4b9d78;background:#18372b}
+.vw form{gap:10px}
+.vw button{background:#35d6a0!important;color:#06271e!important;border:1px solid #35d6a0!important;border-radius:9px;font-weight:800}
+.vw table{min-width:560px}
+.vw th{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#8fa69d}
+.vw td{color:#dbe7e2}
+.vw details{margin-top:7px}
+.vw summary{cursor:pointer;color:#75e9bb;font-size:12px}
+.vw .readonly{border:1px solid #6c5b32;background:#2c2719!important;color:#f2d995!important}
+@media(max-width:900px){.vw-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.vw{padding:10px}.vw-head{padding:18px}.vw-panel{padding:15px}.vw-grid{gap:8px}.vw-grid>.vw-panel{padding:13px}.vw nav a{flex:1 1 calc(50% - 8px);justify-content:center}.vw .two{grid-template-columns:1fr}}
 </style></head><body class="{{ 'role-viewer' if membership.role=='viewer' else '' }}"><main class="vw">
-<div class="vw-head"><a href="{{ url_for('customer_portal') }}">← Customer portal</a><p class="eyebrow">VANMAN BUSINESS CLOUD</p><h1>{{ workspace.name }}</h1><p>Private workspace · Your role: <strong>{{ membership.role|title }}</strong></p>
+<div class="vw-head"><a href="{{ url_for('customer_portal') }}">← Customer portal</a><p class="eyebrow">VANMAN BUSINESS OS</p><h1>{{ workspace.name }}</h1><p>Private workspace · Your role: <strong>{{ membership.role|title }}</strong></p>
 {% if workspace_memberships|length > 1 %}<form class="workspace-switch" method="post" action="{{ url_for('saas_workspace.workspace_switch') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label for="workspace-choice">Switch organisation</label><select id="workspace-choice" name="workspace_id" onchange="this.form.submit()">{% for wm in workspace_memberships %}<option value="{{ wm.workspace_id }}" {% if wm.workspace_id==workspace.id %}selected{% endif %}>{{ wm.workspace.name if wm.workspace else 'Workspace ' ~ wm.workspace_id }}</option>{% endfor %}</select><button type="submit">Switch</button></form>{% endif %}<nav><a href="{{ url_for('customer_product_hub') }}">My products</a><a href="#crm">CRM & Flow</a><a href="#desk">Desk</a><a href="#cloud">Cloud</a><a href="{{ url_for('saas_workspace.workspace_analytics') }}">Analytics</a><a href="#developer">Developer</a><a href="#team">Team & access</a></nav></div>
 {% if membership.role=='viewer' %}<p class="readonly">You have read-only access to this workspace. Ask an owner or administrator to make changes.</p>{% endif %}<div class="vw-grid"><div class="vw-panel"><div class="vw-stat">{{ contacts }}</div><div>CRM contacts</div></div><div class="vw-panel"><div class="vw-stat">{{ tasks_due }}</div><div>Open follow-up tasks</div></div><div class="vw-panel"><div class="vw-stat">{{ open_tickets }}</div><div>Open support tickets</div></div><div class="vw-panel"><div class="vw-stat">{{ documents|length }}</div><div>Private documents</div></div></div>
 <section id="crm" class="vw-panel"><h2>Vanman CRM & Flow</h2><p class="muted">Workspace-owned contacts, sales stages and follow-up tasks.</p><div class="two"><form method="post" action="{{ url_for('saas_workspace.crm_add_contact') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><h3>Add contact</h3><input name="name" required maxlength="160" placeholder="Contact name"><input name="company" maxlength="160" placeholder="Company"><input name="email" type="email" placeholder="Email"><input name="phone" placeholder="Phone"><select name="stage"><option>LEAD</option><option>QUALIFIED</option><option>PROPOSAL</option><option>CUSTOMER</option><option>LOST</option></select><textarea name="notes" maxlength="1000" placeholder="Notes"></textarea><button>Save contact</button></form>
