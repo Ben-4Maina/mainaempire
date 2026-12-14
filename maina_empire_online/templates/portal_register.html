@@ -1,8 +1,24 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#f4f7fb"><title>Create account | Vanman</title><link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}"><link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#f4f7fb"><title>Create account | Vanman</title><link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}"><link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"><style>
+.authbody{min-height:100vh;background:radial-gradient(ellipse at 85% 12%,#174c3b55,transparent 36%),#080c12!important;color:#f3f7fb!important;padding:28px 14px}
+.authcard{background:linear-gradient(155deg,#121e29,#0d151e)!important;border:1px solid #2a3c4c!important;border-radius:20px!important;box-shadow:0 24px 80px #0007!important;color:#f3f7fb!important}
+.authcard h1{color:#f6fbff!important;letter-spacing:-.04em}
+.authcard .muted,.auth-footnote,.auth-legal{color:#a5b5c4!important}
+.auth-brand{color:#f4fbff!important}
+.auth-brand small{color:#80a493!important}
+.auth-eyebrow{color:#54dfae!important;letter-spacing:.16em}
+.auth-form label{color:#d6e2eb!important}
+.auth-form input{background:#09121a!important;border:1px solid #35495a!important;color:#f5f9fc!important}
+.auth-form input:focus{border-color:#45dca9!important;box-shadow:0 0 0 3px #45dca933!important}
+.auth-submit{background:#35d6a0!important;color:#06271e!important}
+.auth-secondary{background:#172532!important;border-color:#354b5c!important;color:#eff7fb!important}
+.password-hint,.password-match{font-size:12px;color:#9dafbd}
+.password-match.is-match{color:#68e6b4}.password-match.is-mismatch{color:#ff9b9b}
+@media(max-width:560px){.authbody{padding:10px}.authcard{padding:22px 17px!important}.auth-form-grid{grid-template-columns:1fr}.auth-span-two{grid-column:auto}}
+</style></head>
 <body class="authbody"><main class="authcard authcard-wide">
-<a class="auth-brand" href="/" aria-label="Vanman home"><span class="brandmark">V</span><span>VANMAN<small>BUSINESS TECHNOLOGY</small></span></a>
-<div class="auth-eyebrow">CUSTOMER REGISTRATION</div><h1>Create your account</h1><p class="muted">One secure account to request services and track progress.</p>
+<a class="auth-brand" href="/" aria-label="Vanman home"><span class="brandmark">V</span><span>VANMAN<small>BUSINESS OPERATING SYSTEM</small></span></a>
+<div class="auth-eyebrow">SET UP YOUR VANMAN ACCOUNT</div><h1>Create your account</h1><p class="muted">Create your Vanman account to manage your organisation, subscriptions and business tools in one place.</p>
 {% for category, message in get_flashed_messages(with_categories=true) %}<div class="alert {{ category }}" role="status">{{ message }}</div>{% endfor %}
 <form method="post" class="auth-form" id="register-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <div class="auth-form-grid"><div class="auth-span-two"><label for="name">Full name</label><input id="name" name="name" required maxlength="160" autocomplete="name" placeholder="Your full name"></div>
@@ -15,7 +31,7 @@
 <button class="btn primary full auth-submit" type="submit">Create account <span aria-hidden="true">→</span></button></form>
 <div class="auth-divider"><span>Already have an account?</span></div><a class="btn secondary full auth-secondary" href="{{ url_for('portal_login') }}">Sign in</a>
 <p class="auth-footnote">Administrator access is separate. <a href="{{ url_for('login') }}">Administrator sign-in</a></p>
-<p class="auth-legal">By creating an account, you agree to use Vanman services responsibly.</p></main>
+<p class="auth-legal">Your organisation's workspace and business records are private to its authorised members.</p></main>
 <script>
 document.querySelectorAll('[data-toggle-password]').forEach(function(button){button.addEventListener('click',function(){var field=document.getElementById(button.dataset.togglePassword);var visible=field.type==='password';field.type=visible?'text':'password';button.textContent=visible?'Hide':'Show';button.setAttribute('aria-label',visible?'Hide password':'Show password');});});
 var password=document.getElementById('password'),confirm=document.getElementById('confirm'),match=document.getElementById('password-match');
