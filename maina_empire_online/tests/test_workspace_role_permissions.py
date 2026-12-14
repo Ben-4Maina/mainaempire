@@ -36,6 +36,9 @@ class WorkspaceRolePermissionTests(unittest.TestCase):
         self.assertEqual(permission_for_route("/app/crm/contacts", "GET"), "crm.read")
         self.assertEqual(permission_for_route("/app/crm/contacts", "POST"), "crm.write")
         self.assertEqual(permission_for_route("/app/team", "POST"), "team.invite")
+        self.assertEqual(permission_for_route("/app/team/switch", "POST"), "team.view")
+        self.assertEqual(permission_for_route("/app/business-settings", "GET"), "workspace.view")
+        self.assertEqual(permission_for_route("/app/business-settings", "POST"), "workspace.manage")
         self.assertEqual(permission_for_route("/app/suite/profitpilot", "GET"), "finance.read")
         self.assertIsNone(permission_for_route("/app/account/export", "GET"))
 
