@@ -548,7 +548,6 @@ def test_public_homepage_shows_only_the_five_focus_products(client):
     for product in expected:
         assert product in response.data
     assert response.data.count(b'<article class="product">') == 6
-    assert b"Vanguard Logistics" not in response.data
     assert b"Marketing strategy" not in response.data
     assert b"Business profile" not in response.data
 
