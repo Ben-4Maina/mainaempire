@@ -30,3 +30,14 @@ def test_page_access_groups_have_expected_boundaries():
     assert len(public) == 13
     assert len(customer) == 74
     assert len(admin) == 17
+
+
+def test_each_catalog_page_has_dashboard_section_context():
+    from page_catalog import DASHBOARD_SECTIONS, dashboard_context
+    for page in PAGE_CATALOG:
+        title, purpose = DASHBOARD_SECTIONS[page["section"]]
+        context = dashboard_context(page, [])
+        assert title
+        assert purpose
+        assert context["section_dashboard_title"] == title
+        assert context["dashboard_page_count"] >= 1
