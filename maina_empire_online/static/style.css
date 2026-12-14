@@ -497,3 +497,70 @@ footer a{color:#d1d5db!important}
   .authcard{width:min(100% - 24px,520px)!important;margin:12px auto!important}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+
+/* Vanman Business OS — unified 2026 design system */
+:root{
+  color-scheme:dark;
+  --bg:#080c12;--panel:#101821;--panel2:#151f2b;--line:#263545;
+  --text:#f3f7fb;--muted:#9aaabd;--mint:#35d6a0;--blue:#78aaff;
+  --accent:#35d6a0;--accent-strong:#18b985;--surface-raised:#182432;
+  --focus-ring:0 0 0 3px #35d6a055;
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:Inter,"DM Sans",system-ui,sans-serif}
+::selection{background:#35d6a055;color:#fff}
+a{transition:color .16s ease,background-color .16s ease,border-color .16s ease}
+button,.btn,input,select,textarea{font:inherit}
+:focus-visible{outline:0;box-shadow:var(--focus-ring);border-color:var(--accent)!important}
+.sidebar{background:#0b121a;border-color:var(--line)}
+.brandmark{background:linear-gradient(145deg,#54edb9,#168d70);color:#06251c;box-shadow:0 8px 25px #24cda322}
+.brand small{letter-spacing:.14em}
+.sidebar nav a{border:1px solid transparent;transition:all .16s ease}
+.sidebar nav a:hover,.sidebar nav a:focus-visible{background:#14251f;border-color:#245542;color:#f4fff9}
+.sidebar nav a[aria-current=page]{background:#143329;border-color:#28664f;color:#70edbd}
+.topbar{background:#0c141d;border-color:var(--line)}
+.content{width:100%}
+.statcard,.panel,.admin-kpi,.admin-panel,.vw-panel,.monitor-card,.monitor-panel{
+  background:linear-gradient(160deg,#121d28,#0f1721);
+  border-color:#293b4c;box-shadow:0 10px 28px #0002
+}
+.welcome{background:radial-gradient(ellipse at 85% 10%,#1c654b55,transparent 42%),linear-gradient(115deg,#14251f,#101a25);border-color:#285b49}
+.btn.primary,.primary{background:var(--accent);color:#06271e;border-color:var(--accent);font-weight:800}
+.btn.primary:hover,.primary:hover{background:#65e9b9;color:#05251c}
+.btn.secondary,.secondary{background:#172330;color:#e5edf5;border-color:#35485b}
+.textlink,.panelhead a,.admin-panel-head a{color:#66e8b8}
+.formgrid input,.formgrid select,.formgrid textarea,.authcard input,
+.vw input,.vw select,.vw textarea{background:#0a1119;border-color:#34485a;color:#f3f7fb}
+table th{color:#9aabbd;border-color:#2b3b4b}
+table td{color:#dce5ed;border-color:#223241}
+.pill.verified{background:#12392d;color:#78edbd}
+.statusdot{background:#42dda9;box-shadow:0 0 0 4px #42dda91b}
+.alert{border-radius:10px}
+.skip-link{position:absolute;left:-9999px;top:8px;z-index:1000;background:#fff;color:#111;padding:10px 14px;border-radius:8px}
+.skip-link:focus{left:8px}
+@media(max-width:900px){
+ .sidebar{width:218px;padding:20px 12px}
+ .topbar{padding:0 22px}
+ .content{padding:24px 22px}
+}
+@media(max-width:680px){
+ .shell{display:block}
+ .sidebar{width:100%;padding:12px 14px;border-right:0;border-bottom:1px solid var(--line)}
+ .sidebar .brand{margin-bottom:10px}
+ .sidebar nav{display:flex;gap:6px;overflow-x:auto;padding-bottom:5px;white-space:nowrap}
+ .sidebar nav .navlabel,.sidebar nav .nav-restricted{display:none}
+ .sidebar nav a{flex:0 0 auto;padding:9px 11px;font-size:12px}
+ .sidebottom{display:none}
+ .topbar{height:auto;min-height:64px;padding:12px 16px;gap:12px}
+ .profile{gap:7px}.profile>span:nth-child(2){display:none}
+ .content{padding:18px 14px}
+ footer{padding:14px}
+ footer span{float:none;display:block;margin-top:7px}
+ .welcome,.pageintro{align-items:flex-start;flex-direction:column}
+ .statgrid,.admin-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .twocol,.admin-layout{grid-template-columns:1fr}
+ .formgrid{grid-template-columns:1fr}
+ .span2{grid-column:auto}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}}
