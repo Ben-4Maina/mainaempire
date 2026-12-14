@@ -60,6 +60,7 @@ def product_gate_for_path(path):
 
 TIERED_ROUTE_FEATURES = {
     "/app/analytics": "financial_dashboards",
+    "/app/team": "team_management",
     "/app/forecast": "cashflow_scenarios",
     "/app/developer": "headless_api",
     "/app/developer/apps": "headless_api",
