@@ -20,6 +20,7 @@ from sqlalchemy import text
 
 from vanman_v2.entitlements import product_key_for_suite_path, workspace_billing_grants_access
 from vanman_v2.feature_catalog import FEATURE_BY_KEY, features_for_tier, tier_includes
+from vanman_v2.workspace_access import minimum_plan_for_product, plan_includes
 
 bp = Blueprint("vanman_features", __name__)
 
@@ -443,6 +444,11 @@ def register(app, h):
             if not has_entitlement(user, slug):
                 flash("This workspace feature needs an active Vanman One subscription.", "error")
                 return redirect(url_for("vanman_features.subscriptions"))
+            active_tier = paid_workspace_plan(user)
+            minimum_tier = minimum_plan_for_product(slug)
+            if active_tier and minimum_tier and not plan_includes(minimum_tier, active_tier):
+                flash("This module is included from the " + minimum_tier.title() + " plan. Upgrade to unlock it.", "error")
+                return redirect(url_for("vanman_features.plan_center"))
         except Exception:
             current_app.logger.exception("Entitlement check failed")
             return ("Subscription access could not be verified. Please try again.", 503)

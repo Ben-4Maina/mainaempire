@@ -9,6 +9,7 @@ from flask_wtf.csrf import CSRFProtect
 from markupsafe import Markup
 from sqlalchemy import create_engine,text
 from sqlalchemy.engine import Engine
+from vanman_v2.workspace_access import (workspace_billing_is_valid, route_exempt_from_workspace_plan, dashboard_modules_for_plan)
 
 app=Flask(__name__)
 
@@ -796,18 +797,11 @@ def logout():session.clear();return redirect(url_for("home"))
 
 @app.before_request
 def require_verified_workspace_payment():
- # Unit/integration tests exercise route permissions with isolated fake schemas;
- # billing migrations are verified separately in the billing integration suite.
- # Never weaken the production gate: this bypass applies only when Flask TESTING is enabled.
+ # Unit/integration tests use isolated fake schemas; production always checks
+ # the server-only billing ledger before allowing the general customer app.
  if app.testing:
   return None
- # Keep public pages, billing, and owner controls available before payment.
- if (not request.path.startswith("/app")
-     or request.path.startswith("/app/plan")
-     or request.path == "/app/developer/keys"
-     or request.path.startswith("/app/developer/keys/")):
-  # Keep key inspection/revocation available after expiry so an owner can
-  # disable exposed credentials even when paid product access has lapsed.
+ if not request.path.startswith("/app") or route_exempt_from_workspace_plan(request.path):
   return None
  user=current_user()
  if not user or not configured():
@@ -817,42 +811,37 @@ def require_verified_workspace_payment():
   return None
  try:
   w=workspace(user)
-  # Billing and entitlement ledgers are deliberately server-only (RLS enabled,
-  # no client policies). Read them with the privileged server connection only
-  # after workspace(user) has verified this user is a member of this workspace.
+  # Only a paid workspace-tier record unlocks the general workspace dashboard.
+  # Legacy individual product subscriptions are handled separately by the
+  # product-specific entitlement gate and cannot unlock the whole application.
   with engine().connect() as c:
-   paid=c.execute(text("""select
-      exists(
-       select 1 from public.v2_workspace_billing_subscriptions
-       where workspace_id=cast(:w as uuid)
-         and ((status in ('active','non_renewing') and current_period_end>now())
-           or (status='past_due' and grace_ends_at>now()))
-      )
-      or exists(
-       select 1 from public.v2_subscriptions s
-       join public.v2_products p on p.id=s.product_id
-       where s.workspace_id=cast(:w as uuid)
-         and p.slug in ('crm','workflowgenius-ai','commercepilot-ai','supportbot-ai','profitpilot-ai')
-         and s.status='active'
-         and (s.starts_at is null or s.starts_at<=now())
-         and (s.ends_at is null or s.ends_at>now())
-      )"""),{"w":w["id"]}).scalar_one()
-  if paid:
+   billing=c.execute(text("""select plan_key,status,
+       (current_period_end is not null and current_period_end>now()) as period_valid,
+       (grace_ends_at is not null and grace_ends_at>now()) as grace_valid
+      from public.v2_workspace_billing_subscriptions
+      where workspace_id=cast(:w as uuid)"""),{"w":w["id"]}).mappings().first()
+  if billing and workspace_billing_is_valid(
+      billing["status"],billing["period_valid"],billing["grace_valid"]):
    return None
-  flash("Your monthly paid period has ended or payment is not confirmed. Your business records remain saved. Renew your Vanman One plan to restore paid access.","error")
+  flash("A confirmed Starter, Growth or Scale workspace subscription is required to open the business dashboard. Your records are preserved; choose or renew a plan to continue.","error")
   return redirect(url_for("vanman_features.plan_center"))
  except Exception:
-  app.logger.exception("Verified-payment access gate could not verify workspace billing")
-  return ("We could not verify your payment status. Product access remains locked until billing can be checked. Please try again shortly.",503)
+  app.logger.exception("Verified workspace-plan access check failed")
+  return ("We could not verify your workspace subscription. Dashboard access remains locked until billing can be checked. Please try again shortly.",503)
 
 
 @app.get("/app")
 @require_login
 def dashboard():
  u=current_user();w=workspace(u)
+ with engine().connect() as billing_conn:
+  plan_key=str(billing_conn.execute(text("""select plan_key from public.v2_workspace_billing_subscriptions
+   where workspace_id=cast(:w as uuid) and ((status in ('active','non_renewing') and current_period_end>now())
+     or (status='past_due' and grace_ends_at>now()))"""),{"w":w["id"]}).scalar_one_or_none() or "").lower()
+ if plan_key not in ("starter","growth","scale","enterprise"):
+  abort(503)
+ dashboard_modules=dashboard_modules_for_plan(plan_key)
  with user_db(u) as c:
-  plan_key=str(c.execute(text("select plan_key from public.v2_workspaces where id=cast(:w as uuid)"),{"w":w["id"]}).scalar_one_or_none() or "starter").lower()
-  if plan_key not in ("starter","growth","scale","enterprise"):plan_key="starter"
   stats={k:c.execute(text(q),{"w":w["id"]}).scalar_one() for k,q in {
    "orders":"select count(*) from public.v2_service_orders where workspace_id=cast(:w as uuid)",
    "paid_orders":"select count(*) from public.v2_service_orders where workspace_id=cast(:w as uuid) and status in ('paid','queued','processing','delivered')",
@@ -898,7 +887,7 @@ def dashboard():
  .one-module:hover{transform:translateY(-2px);border-color:#6288d6;box-shadow:0 12px 28px #0005}
  .one-module .module-icon{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:#20395e;color:#a9c7ff;font-weight:850;font-size:15px;margin-bottom:13px}
  .one-module strong{font-size:15px}.one-module p{font-size:12px;line-height:1.5;color:#a9b8ce;margin:7px 0 13px;flex:1}
- .one-module .module-open{font-size:11px;color:#91b4ff;font-weight:750}.one-module.planned{border-style:dashed;opacity:.8}.one-module.planned .module-open{color:#c3a978}
+ .one-module .module-open{font-size:11px;color:#91b4ff;font-weight:750}.one-module.planned{border-style:dashed;opacity:.8}.one-module.planned .module-open{color:#c3a978}.one-module.locked{border-style:dashed;border-color:#7a6337;background:linear-gradient(155deg,#211c15,#111722)}.one-module.locked .module-open{color:#e8c77e}.one-lock{display:inline-flex;align-items:center;gap:5px;font-size:10px;color:#e8c77e;border:1px solid #79633c;border-radius:999px;padding:4px 8px;width:max-content;margin-bottom:10px}
  .one-main-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(270px,1fr);gap:15px;margin:18px 0}
  .one-panel{background:#101b2b;border:1px solid #29384f;border-radius:17px;padding:20px;min-width:0}.one-panel h2{font-size:16px;margin:0 0 5px}.one-muted{font-size:12px;color:#9eacc2;margin:0 0 16px}
  .one-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:16px 0}
@@ -920,22 +909,16 @@ def dashboard():
  <article class=one-kpi><span>Deals won</span><strong>{{ stats.won_deals }}</strong><small>CRM deals marked won</small></article>
  </div>
  <div class=one-section-head><div><div class=eyebrow>UNIFIED BUSINESS PLATFORM</div><h2>Your business modules</h2><p>Open a specialist workspace. Modules share your organisation's authorised data.</p></div><a class=one-link href="{{ url_for('vanman_suite.hub') }}">All product workspaces →</a></div>
- <div class=one-module-grid>
- <a class=one-module href="{{ url_for('crm') }}"><span class=module-icon>CR</span><strong>CRM &amp; Sales</strong><p>Customer records, leads, deals, pipeline and follow-ups.</p><span class=module-open>Open CRM &amp; Sales →</span></a>
- <a class=one-module href="{{ url_for('vanman_suite.product',slug='profitpilot') }}"><span class=module-icon>FI</span><strong>Finance</strong><p>Financial records, profitability, cash flow and planning tools.</p><span class=module-open>Open Finance →</span></a>
- <a class=one-module href="{{ url_for('vanman_suite.product',slug='commercepilot') }}"><span class=module-icon>OP</span><strong>Operations</strong><p>Commerce records, products, stock movements and orders.</p><span class=module-open>Open Inventory →</span></a>
- <a class=one-module href="{{ url_for('vanman_features.team') }}"><span class=module-icon>WF</span><strong>Workforce</strong><p>Workspace members, roles, invitations and team access.</p><span class=module-open>Manage team →</span></a>
- <a class=one-module href="{{ url_for('vanman_suite.product',slug='workflowgenius') }}"><span class=module-icon>AU</span><strong>Automation</strong><p>Workflow templates, assignments, approvals and run records.</p><span class=module-open>Open Workflows →</span></a>
- <a class=one-module href="{{ url_for('vanman_suite.product',slug='supportbot') }}"><span class=module-icon>CO</span><strong>Communication</strong><p>Support inbox, customer issues and service knowledge.</p><span class=module-open>Open Support →</span></a>
- <a class=one-module href="{{ url_for('vanman_features.business_insights') }}"><span class=module-icon>AN</span><strong>Analytics &amp; Insights</strong><p>Business KPIs, financial formulas and management indicators.</p><span class=module-open>Open business insights →</span></a>
- <a class=one-module href="{{ url_for('vanman_features.api_keys') }}"><span class=module-icon>CN</span><strong>Connect</strong><p>API credentials, connected apps and developer settings.</p><span class=module-open>Manage integrations →</span></a>
- <a class=one-module href="{{ url_for('vanman_ai.assistant') }}"><span class=module-icon>AI</span><strong>Vanman Intelligence</strong><p>Vanman Intelligence assistants for advice and analysis.</p><span class=module-open>Open AI agents →</span></a>
+ <div class=one-module-grid>{% for module in dashboard_modules %}
+ {% if module.included %}<a class=one-module href="{{ module.href }}"><span class=module-icon>{{ module.key[:2]|upper }}</span><strong>{{ module.label }}</strong><p>{{ module.description }}</p><span class=module-open>Open {{ module.label }} →</span></a>
+ {% else %}<a class="one-module locked" href="{{ url_for('vanman_features.plan_center') }}"><span class=one-lock>LOCKED · {{ module.minimum_plan|title }}+</span><strong>{{ module.label }}</strong><p>{{ module.description }}</p><span class=module-open>Upgrade to {{ module.minimum_plan|title }} →</span></a>{% endif %}
+ {% endfor %}
  <div class="one-module planned"><span class=module-icon>CS</span><strong>CyberShield</strong><p>Website security monitoring is planned as a specialist module. It is not yet available for customer use.</p><span class=module-open>Planned module</span></div>
  </div>
  <div class=one-main-grid><section class=one-panel><h2>Revenue performance</h2><p class=one-muted>Monthly verified revenue · last six months</p><div class=one-bars>{% for m in trend %}<div class=one-bar-col><div class=one-bar title="KSh {{ '{:,.2f}'.format(m.revenue) }}" style="height:{{ m.bar }}%"></div><small>{{ m.label }}</small></div>{% endfor %}</div><p class=one-muted style='margin-top:12px'>Only confirmed paid, queued, processing or delivered orders are counted. This is historical activity, not a forecast.</p></section>
  <section class=one-panel><div style='display:flex;justify-content:space-between;gap:8px;align-items:center'><h2>Finance overview</h2><a class=one-link href="{{ url_for('vanman_features.business_insights') }}">Financial analysis →</a></div><p class=one-muted>Recorded income and expenses. Management records are not audited accounts.</p><div style='display:flex;align-items:center;gap:20px;flex-wrap:wrap'><div style='width:145px;height:145px;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#4f8cf5 0 {{ income_share }}%,#e59b62 {{ income_share }}% 100%)'><div style='width:88px;height:88px;border-radius:50%;background:#101b2b;display:grid;place-items:center;text-align:center;color:#fff;font-size:11px'><strong>KSh {{ '{:,.0f}'.format(stats.net_recorded_result) }}</strong><br>Net result</div></div><div style='flex:1;min-width:180px;font-size:12px;color:#cbd6e6'><p>Recorded income <strong style='float:right'>KSh {{ '{:,.2f}'.format(stats.finance_income) }}</strong></p><p>Recorded expenses <strong style='float:right'>KSh {{ '{:,.2f}'.format(stats.finance_expenses) }}</strong></p><p>Net recorded result <strong style='float:right'>KSh {{ '{:,.2f}'.format(stats.net_recorded_result) }}</strong></p><p>Open pipeline <strong style='float:right'>KSh {{ '{:,.2f}'.format(stats.pipeline_value) }}</strong></p></div></div>{% if not finance_total %}<p class=one-muted>No income or expense entries recorded yet; the chart will populate as records are added.</p>{% endif %}</section></div>
  <section class=one-panel><div style='display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap'><div><h2>Recent business activity</h2><p class=one-muted>Latest orders recorded in this workspace</p></div><a class=one-link href="{{ url_for('my_orders') }}">View all orders →</a></div>{% for o in orders %}<div class=row><div><strong>{{ o.order_number }}</strong><small>{{ o.created_at.strftime('%d %b %Y') }} · KSh {{ '{:,.2f}'.format(o.amount_kes) }}</small></div><span class=status>{{ o.status|replace('_',' ')|title }}</span></div>{% else %}<p class=one-muted>No orders have been recorded yet. Open a module to start managing your business.</p>{% endfor %}</section>
- """,u=u,w=w,stats=stats,orders=orders,trend=trend,mix=mix,plan_key=plan_key,finance_total=finance_total,income_share=income_share)
+ """,u=u,w=w,stats=stats,orders=orders,trend=trend,mix=mix,plan_key=plan_key,dashboard_modules=dashboard_modules,finance_total=finance_total,income_share=income_share)
 
 @app.route("/app/forecast",methods=["GET"])
 @require_login
