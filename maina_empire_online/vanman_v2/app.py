@@ -1605,6 +1605,11 @@ def admin():
    "paid_payments":"select count(*) from public.v2_payment_transactions where status='success'",
    "pending_payments":"select count(*) from public.v2_payment_transactions where status in ('initiated','pending')",
    "failed_payments":"select count(*) from public.v2_payment_transactions where status='failed'",
+   "active_subscribers":"select count(*) from public.v2_workspace_billing_subscriptions where ((status in ('active','non_renewing') and current_period_end>now()) or (status='past_due' and grace_ends_at>now()))",
+   "workspace_plan_revenue_kes":"select coalesce(sum(amount_kes),0) from public.v2_workspace_billing_checkouts where paid_at is not null",
+   "pending_workspace_payments":"select count(*) from public.v2_workspace_billing_checkouts where status in ('initiated','pending')",
+   "open_support_tickets":"select count(*) from public.v2_desk_tickets where lower(status) not in ('resolved','closed')",
+   "webhook_attention":"select count(*) from public.v2_webhook_events where signature_verified=false or processed_at is null",
    "queued_deliveries":"select count(*) from public.v2_delivery_jobs where status='queued'",
    "processing_deliveries":"select count(*) from public.v2_delivery_jobs where status='processing'",
    "manual_review_deliveries":"select count(*) from public.v2_delivery_jobs where status='manual_review'",
@@ -1618,9 +1623,35 @@ def admin():
   delivery_rows=[dict(x) for x in c.execute(text("""select j.status,j.attempts,j.error_message,j.updated_at,o.order_number,p.name product
    from public.v2_delivery_jobs j join public.v2_service_orders o on o.id=j.order_id
    join public.v2_products p on p.id=o.product_id order by j.updated_at desc limit 10""")).mappings()]
+  plan_distribution=[dict(x) for x in c.execute(text("""select plan_key,count(*)::int subscribers
+   from public.v2_workspace_billing_subscriptions
+   where ((status in ('active','non_renewing') and current_period_end>now())
+      or (status='past_due' and grace_ends_at>now()))
+   group by plan_key order by plan_key""")).mappings()]
+  customer_growth=[dict(x) for x in c.execute(text("""select to_char(month_start,'Mon YYYY') label,
+   count(w.id)::int workspaces from generate_series(date_trunc('month',now())-interval '5 months',
+   date_trunc('month',now()),interval '1 month') month_start
+   left join public.v2_workspaces w on date_trunc('month',w.created_at)=month_start
+   group by month_start order by month_start""")).mappings()]
+  recent_activity=[dict(x) for x in c.execute(text("""select action,entity_type,created_at
+   from public.v2_audit_events order by created_at desc limit 12""")).mappings()]
+  webhook_rows=[dict(x) for x in c.execute(text("""select provider,event_type,signature_verified,processed_at,created_at
+   from public.v2_webhook_events order by created_at desc limit 10""")).mappings()]
+ system_health={
+  "Database connection":True,
+  "Paystack secret":bool(os.getenv("PAYSTACK_SECRET_KEY","").strip()),
+  "Paystack webhook secret":bool(os.getenv("PAYSTACK_WEBHOOK_SECRET","").strip()),
+  "Gemini AI":bool(os.getenv("GEMINI_API_KEY","").strip()),
+  "Brevo email":email_configured,
+ }
  worker_enabled=os.getenv("VANMAN_INLINE_DELIVERY_WORKER","").strip()=="1"
  return page("Platform admin","""<div class=heading><div><div class=eyebrow>VANMAN PLATFORM CONTROL</div><h1>Administrator console</h1><p class=muted>Private operations overview · signed in as {{ admin_email }}</p></div><a class="button secondary small" href="{{ url_for('vanman_approval_queue') }}">Automation approvals</a><form method=post action="{{ url_for('admin_run_delivery_once') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button class="button small">Process one queued delivery</button></form></div>
 <div class=metrics>{% for k,v in stats.items() %}<div class=metric><span>{{ k|replace('_',' ')|title }}</span><strong>{{ v }}</strong></div>{% endfor %}<div class=metric><span>Inline delivery worker</span><strong>{{ 'Enabled' if worker_enabled else 'Disabled' }}</strong><small>Flag only; startup is confirmed in service logs</small></div></div>
+<div class=split><section class=panel><h2>Active subscription distribution</h2>{% for p in plan_distribution %}<div class=row><div><strong>{{ p.plan_key|title }}</strong><small>Verified active workspace plans</small></div><span class=status>{{ p.subscribers }}</span></div>{% else %}<p class=muted>No active workspace subscriptions recorded.</p>{% endfor %}</section>
+<section class=panel><h2>System and integration health</h2>{% for label,healthy in system_health.items() %}<div class=row><strong>{{ label }}</strong><span class=status>{{ 'Configured' if healthy else 'Needs attention' }}</span></div>{% endfor %}<p class=brief>Configuration checks confirm environment variables and database connectivity, not end-to-end provider delivery.</p></section></div>
+<div class=split><section class=panel><h2>Customer workspace growth</h2><p class=muted>New workspaces created per month, based on recorded timestamps.</p>{% for month in customer_growth %}<div class=row><strong>{{ month.label }}</strong><span class=status>{{ month.workspaces }}</span></div>{% else %}<p class=muted>No workspace history available.</p>{% endfor %}</section>
+<section class=panel><h2>Recent platform activity</h2>{% for event in recent_activity %}<div class=row><div><strong>{{ event.action|replace('_',' ')|title }}</strong><small>{{ event.entity_type|title }} · {{ event.created_at }}</small></div></div>{% else %}<p class=muted>No audit activity recorded.</p>{% endfor %}</section></div>
+<section class=panel><h2>Webhook monitoring</h2><p class=muted>Only event metadata is displayed here; raw webhook payloads are not exposed in the dashboard.</p>{% for event in webhook_rows %}<div class=row><div><strong>{{ event.provider|title }} · {{ event.event_type }}</strong><small>{{ event.created_at }} · {% if event.processed_at %}Processed{% else %}Not processed{% endif %}</small></div><span class=status>{{ 'Signature verified' if event.signature_verified else 'Review required' }}</span></div>{% else %}<p class=muted>No webhook events recorded.</p>{% endfor %}</section>
 <section class=panel><h2>Recent service delivery jobs</h2><div style=overflow-x:auto><table class=table><thead><tr><th>Order</th><th>Product</th><th>Status</th><th>Attempts</th><th>Last error</th><th>Updated</th></tr></thead><tbody>{% for job in delivery_rows %}<tr><td>{{ job.order_number }}</td><td>{{ job.product }}</td><td>{{ job.status }}</td><td>{{ job.attempts }}</td><td>{{ job.error_message or '—' }}</td><td>{{ job.updated_at }}</td></tr>{% else %}<tr><td colspan=6>No delivery jobs recorded.</td></tr>{% endfor %}</tbody></table></div><p class=muted>Jobs are created only after verified payment. A configuration flag does not prove a job has been delivered.</p></section>
 <section class=panel><div class=heading><div><div class=eyebrow>TRANSACTIONAL EMAIL</div><h2>Brevo email operations</h2></div><span class=role>{{ 'Configured' if email_configured else 'Needs configuration' }}</span></div>
 <p class=muted>{% if email_configured %}Brevo API key and sender address are present in the server environment. This does not by itself prove successful delivery.{% else %}Add BREVO_API_KEY and BREVO_SENDER_EMAIL in Render to enable transactional email sending.{% endif %}</p>
@@ -1629,7 +1660,7 @@ def admin():
 <form method=post action="{{ url_for('admin_test_email') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><p class=muted>A test message will be queued to your administrator email: <strong>{{ admin_email }}</strong>.</p><button class=button {% if not email_configured %}disabled{% endif %}>Queue test email to me</button></form>
 <h3>Recent email activity</h3><div style=overflow-x:auto><table class=table><thead><tr><th>Recipient</th><th>Subject</th><th>Status</th><th>Attempts</th><th>Last error</th></tr></thead><tbody>{% for e in email_rows %}<tr><td>{{ e.recipient_email }}</td><td>{{ e.subject }}</td><td>{{ e.status }}</td><td>{{ e.attempts }}</td><td>{{ e.last_error or '—' }}</td></tr>{% else %}<tr><td colspan=5>No email activity yet.</td></tr>{% endfor %}</tbody></table></div></section>
 <section class=panel><h2>Product pricing &amp; billing</h2>{% for p in products %}<form class=row method=post action="{{ url_for('set_price',pid=p.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><div><strong>{{ p.name }}</strong><small>{{ p.delivery_mode }}</small></div><input type=number name=price min=0 step=.01 value="{{ p.price_kes or '' }}" placeholder=Price required><select name=billing_model><option value=contact_sales {% if p.billing_model=='contact_sales' %}selected{% endif %}>Quote first</option><option value=one_time {% if p.billing_model=='one_time' %}selected{% endif %}>One-time / lifetime</option><option value=monthly {% if p.billing_model=='monthly' %}selected{% endif %}>Monthly access · manual renewal</option><option value=annual {% if p.billing_model=='annual' %}selected{% endif %}>Annual access · manual renewal</option></select><button class='button small'>Save</button></form>{% endfor %}</section>
-<section class=panel><h2>Recent orders · quote requests</h2>{% for o in orders %}<form class=row method=post action="{{ url_for('quote',oid=o.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><div><strong>{{ o.order_number }} · {{ o.product }}</strong><small>{{ o.status }}</small></div><input type=number name=amount min=.01 step=.01 value="{{ o.amount_kes if o.amount_kes else '' }}" placeholder=Quote required><button class='button small'>Set quote</button></form>{% else %}<p class=muted>No orders yet.</p>{% endfor %}</section>""",stats=stats,products=products,orders=orders,email_rows=email_rows,email_configured=email_configured,delivery_rows=delivery_rows,worker_enabled=worker_enabled,admin_email=current_user().get("email",""))
+<section class=panel><h2>Recent orders · quote requests</h2>{% for o in orders %}<form class=row method=post action="{{ url_for('quote',oid=o.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><div><strong>{{ o.order_number }} · {{ o.product }}</strong><small>{{ o.status }}</small></div><input type=number name=amount min=.01 step=.01 value="{{ o.amount_kes if o.amount_kes else '' }}" placeholder=Quote required><button class='button small'>Set quote</button></form>{% else %}<p class=muted>No orders yet.</p>{% endfor %}</section>""",stats=stats,products=products,orders=orders,email_rows=email_rows,email_configured=email_configured,delivery_rows=delivery_rows,worker_enabled=worker_enabled,admin_email=current_user().get("email",""),plan_distribution=plan_distribution,customer_growth=customer_growth,recent_activity=recent_activity,webhook_rows=webhook_rows,system_health=system_health)
 
 
 @app.post("/admin/email/check")
