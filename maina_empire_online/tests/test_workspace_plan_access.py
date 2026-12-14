@@ -2,6 +2,7 @@ import unittest
 
 from vanman_v2.workspace_access import (
     dashboard_modules_for_plan,
+    minimum_plan_for_product,
     plan_includes,
     route_exempt_from_workspace_plan,
     workspace_billing_is_valid,
@@ -33,6 +34,15 @@ class WorkspacePlanAccessTests(unittest.TestCase):
         self.assertTrue(plan_includes("growth", "scale"))
         self.assertFalse(plan_includes("scale", "growth"))
         self.assertFalse(plan_includes("growth", "unknown"))
+
+    def test_product_routes_have_distinct_workspace_plan_minimums(self):
+        self.assertEqual(minimum_plan_for_product("crm"), "starter")
+        self.assertEqual(minimum_plan_for_product("profitpilot-ai"), "starter")
+        self.assertEqual(minimum_plan_for_product("commercepilot-ai"), "growth")
+        self.assertEqual(minimum_plan_for_product("workflowgenius-ai"), "growth")
+        self.assertEqual(minimum_plan_for_product("supportbot-ai"), "growth")
+        self.assertEqual(minimum_plan_for_product("connect-developer"), "scale")
+        self.assertIsNone(minimum_plan_for_product("unknown"))
 
     def test_dashboard_modules_have_plan_specific_access(self):
         starter = {x["key"]: x["included"] for x in dashboard_modules_for_plan("starter")}
