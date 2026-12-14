@@ -2,6 +2,23 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ workspace.name }} · Vanman Workspace</title><link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 <style>
 .vw{max-width:1180px;margin:2rem auto;padding:1rem;color:var(--text,#172033)}.vw a{color:var(--accent,#3157d5)}.vw-head,.vw-panel{background:var(--card-bg,#fff);border:1px solid var(--border,#dce3ea);border-radius:16px;padding:1.1rem;margin:1rem 0}.vw-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem}.vw-stat{font-size:1.8rem;font-weight:700}.vw form{display:grid;gap:.55rem;margin:.7rem 0}.vw input,.vw select,.vw textarea{width:100%;padding:.7rem;border:1px solid var(--border,#ccd5df);border-radius:8px;background:var(--card-bg,#fff);color:inherit}.vw button{padding:.65rem .9rem;border:0;border-radius:8px;background:#2448b8;color:white;cursor:pointer}.vw table{width:100%;border-collapse:collapse}.vw th,.vw td{text-align:left;padding:.65rem;border-bottom:1px solid var(--border,#dce3ea);vertical-align:top}.vw .muted{opacity:.7}.vw nav{display:flex;gap:.8rem;flex-wrap:wrap}.vw section{scroll-margin-top:1rem}.vw .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1rem}.role-viewer form:not(.workspace-switch){display:none}.vw .readonly{padding:.8rem;border-radius:10px;background:#eef3ff;color:#18356d}
+
+/* Customer workspace: consistent black command-centre theme */
+body{background:#080b10!important;color:#edf3fc!important}
+.vw{max-width:1500px;color:#edf3fc!important;padding:1.25rem}
+.vw-head,.vw-panel{background:#101722!important;border:1px solid #273447!important;color:#edf3fc!important;box-shadow:0 10px 30px #0005}
+.vw-head h1,.vw h2,.vw h3,.vw strong,.vw label,.vw td,.vw th{color:#f5f8ff}
+.vw p,.vw .muted{color:#aab8cb!important}
+.vw a{color:#8bc4ff}
+.vw nav{display:flex;gap:.55rem;flex-wrap:wrap;margin-top:1rem}
+.vw nav a{display:inline-flex;align-items:center;padding:.62rem .85rem;border:1px solid #33445c;border-radius:9px;background:#172334;color:#e8f1ff;text-decoration:none;font-weight:700}
+.vw nav a:hover{background:#20334a;border-color:#6ba8ff}
+.vw input,.vw select,.vw textarea{background:#0a111c!important;color:#f3f7ff!important;border:1px solid #394b63!important}
+.vw input::placeholder,.vw textarea::placeholder{color:#8293aa}
+.vw button{background:#2869ad!important;color:#fff!important;border:1px solid #4389cf!important}
+.vw table th,.vw table td{border-color:#2a394d!important}
+.vw .readonly{background:#17283b!important;color:#dcecff!important}
+@media(max-width:650px){.vw{padding:.7rem}.vw-head,.vw-panel{padding:.9rem}.vw nav a{flex:1 1 calc(50% - .55rem);justify-content:center}}
 </style></head><body class="{{ 'role-viewer' if membership.role=='viewer' else '' }}"><main class="vw">
 <div class="vw-head"><a href="{{ url_for('customer_portal') }}">← Customer portal</a><p class="eyebrow">VANMAN BUSINESS CLOUD</p><h1>{{ workspace.name }}</h1><p>Private workspace · Your role: <strong>{{ membership.role|title }}</strong></p>
 {% if workspace_memberships|length > 1 %}<form class="workspace-switch" method="post" action="{{ url_for('saas_workspace.workspace_switch') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label for="workspace-choice">Switch organisation</label><select id="workspace-choice" name="workspace_id" onchange="this.form.submit()">{% for wm in workspace_memberships %}<option value="{{ wm.workspace_id }}" {% if wm.workspace_id==workspace.id %}selected{% endif %}>{{ wm.workspace.name if wm.workspace else 'Workspace ' ~ wm.workspace_id }}</option>{% endfor %}</select><button type="submit">Switch</button></form>{% endif %}<nav><a href="#crm">CRM & Flow</a><a href="#desk">Desk</a><a href="#cloud">Cloud</a><a href="{{ url_for('saas_workspace.workspace_analytics') }}">Analytics</a><a href="#developer">Developer</a><a href="#team">Team & access</a></nav></div>

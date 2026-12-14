@@ -582,7 +582,7 @@ def dashboard():
     return render_template("dashboard.html", s=s, recent=recent)
 
 @app.route("/orders", methods=["GET","POST"])
-@login_required
+@admin_required
 def orders():
     if request.method == "POST":
         try:
@@ -626,7 +626,7 @@ def cancel_order(item_id):
     flash("Order cancelled.", "success"); return redirect(url_for("orders"))
 
 @app.route("/expenses", methods=["GET","POST"])
-@login_required
+@admin_required
 def expenses():
     if request.method == "POST":
         try:
@@ -644,7 +644,7 @@ def expenses():
     return render_template("expenses.html", items=Expense.query.order_by(Expense.spent_on.desc()).limit(200).all())
 
 @app.route("/marketing", methods=["GET","POST"])
-@login_required
+@admin_required
 def marketing():
     if request.method == "POST":
         try:
@@ -660,7 +660,7 @@ def marketing():
     return render_template("marketing.html", items=Outreach.query.order_by(Outreach.logged_at.desc()).limit(200).all())
 
 @app.route("/subsidiaries", methods=["GET","POST"])
-@login_required
+@admin_required
 def subsidiaries():
     if request.method == "POST":
         code = request.form.get("code","").strip().upper()
@@ -677,7 +677,7 @@ def subsidiaries():
     return render_template("subsidiaries.html", items=Subsidiary.query.order_by(Subsidiary.created_at.desc()).all())
 
 @app.route("/customers", methods=["GET","POST"])
-@login_required
+@admin_required
 def customers():
     if request.method == "POST":
         name = request.form.get("name","").strip()
@@ -691,7 +691,7 @@ def customers():
     return render_template("customers.html", items=Customer.query.order_by(Customer.created_at.desc()).all())
 
 @app.route("/treasury")
-@login_required
+@admin_required
 def treasury():
     return render_template("treasury.html", s=summary())
 
@@ -752,7 +752,7 @@ def audit_page():
     return render_template("audit.html", items=AuditLog.query.order_by(AuditLog.created_at.desc()).limit(300).all())
 
 @app.route("/export.csv")
-@login_required
+@admin_required
 def export_csv():
     output = io.StringIO(); writer = csv.writer(output)
     writer.writerow(["Order ID","Division","Subsidiary","Customer","Email","Amount KES","Recorded cost KES","Payment status","Created UTC"])
