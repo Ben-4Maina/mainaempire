@@ -287,6 +287,12 @@ body.customer-dark .customer-premium .premium-product.coming-soon{background:#10
 <div class="customer-stat"><span>Outstanding quotes</span><strong>KSh {{ "{:,.0f}".format(outstanding_total) }}</strong></div>
 <div class="customer-stat"><span>Unread support replies</span><strong>{{ unread_chat_messages }}</strong></div>
 </section>
+<section class="customer-section" aria-label="Workspace subscription status">
+<h2>Your workspace subscription</h2>
+<p><strong>Subscription status: Not linked to this customer portal</strong></p>
+<p>Your paid service quotations below are separate from a recurring Vanman Business OS workspace subscription. This portal currently cannot confirm a workspace plan, renewal date or recurring billing status, so it will not display a guessed plan.</p>
+<p><a class="btn secondary" href="{{ url_for('customer_product_hub') }}">View product access and requests</a></p>
+</section>
 <section class="customer-section" aria-label="Billing summary">
 <h2>Your billing overview</h2>
 <p><strong>KSh {{ "{:,.2f}".format(paid_total) }}</strong> in quotations recorded as paid.</p>
