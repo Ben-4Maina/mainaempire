@@ -97,6 +97,8 @@ def permission_for_route(path, method="GET"):
                 if write and value == "/app/team":
                     return "team.invite"
                 return "team.view"
+            if resource == "workspace":
+                return "workspace.manage" if write else "workspace.view"
             return resource + (".write" if write else ".read")
     return None
 
