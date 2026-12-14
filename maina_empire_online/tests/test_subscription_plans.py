@@ -126,6 +126,8 @@ class SubscriptionPlanCatalogueTests(unittest.TestCase):
         self.assertNotIn("KSh 9,000", page)
         self.assertNotIn("KSh 18,000", page)
         self.assertIn("Existing product-level subscriptions", page)
+        self.assertIn("PAYSTACK PAYMENT REQUIRED BEFORE DASHBOARD ACCESS", page)
+        self.assertIn("continue to Paystack", page)
         self.assertNotIn("Maina AI", page)
         self.assertNotIn("Gemini", page)
 
