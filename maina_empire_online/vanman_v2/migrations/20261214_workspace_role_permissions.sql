@@ -16,7 +16,7 @@ alter table public.v2_workspace_invites
 alter table public.v2_workspace_invites
     add constraint v2_workspace_invites_role_check
     check (role = any (array[
-        'manager','accountant','sales','support','employee','viewer','member'
+        'admin','manager','accountant','sales','support','employee','viewer','member'
     ]::text[]));
 
 commit;
