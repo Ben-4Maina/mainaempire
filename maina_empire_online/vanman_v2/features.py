@@ -224,7 +224,7 @@ def register(app, h):
         plan_code = os.getenv("PAYSTACK_PLAN_" + plan_key.upper(), "").strip()
         if not plan_code:
             flash("This monthly plan is not ready for checkout yet. Vanman must configure its Paystack plan code first.", "error")
-            return redirect(url_for("vanman_features.plan_center"))
+            return redirect(url_for("vanman_features.plan_center", selected_plan=plan_key))
         reference = "VWS" + secrets.token_hex(12).upper()
         amount = int(plan["price_kes"])
         with engine().begin() as conn:
@@ -255,7 +255,7 @@ def register(app, h):
                     updated_at=now() where provider_reference=:ref and status='initiated'"""), {"ref": reference})
             current_app.logger.warning("Workspace plan checkout failed ref=%s error=%s", reference, type(exc).__name__)
             flash("Paystack could not start this subscription checkout. No workspace plan was activated.", "error")
-            return redirect(url_for("vanman_features.plan_center"))
+            return redirect(url_for("vanman_features.plan_center", selected_plan=plan_key))
 
     @bp.get("/app/plan/payment-return")
     @require_login
