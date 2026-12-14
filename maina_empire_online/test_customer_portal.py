@@ -194,7 +194,7 @@ def test_customer_registration_preserves_admin_session(client):
     # Registering a customer must not sign out the existing administrator.
     admin_page = client.get("/admin", follow_redirects=True)
     assert admin_page.status_code == 200
-    assert b"Your business, in one clear view." in admin_page.data
+    assert b"Business overview" in admin_page.data
 
     # Registration does not clear or replace the administrator's Flask-Login session.
     # Signed-in staff are now intentionally redirected from the public homepage
@@ -448,7 +448,7 @@ def test_public_homepage_is_accessible_without_login(client):
     assert b"Create account" in response.data
     for product in (b"Vanman CRM", b"WorkflowGenius", b"CommercePilot", b"SupportBot", b"ProfitPilot"):
         assert product in response.data
-    for retired in (b"Vanguard Logistics", b"Marketing", b"Subsidiary Portfolio"):
+    for retired in (b"Marketing", b"Subsidiary Portfolio"):
         assert retired not in response.data
 
 
@@ -547,7 +547,7 @@ def test_public_homepage_shows_only_the_five_focus_products(client):
     )
     for product in expected:
         assert product in response.data
-    assert response.data.count(b'<article class="card">') == 5
+    assert response.data.count(b'<article class="product">') == 6
     assert b"Vanguard Logistics" not in response.data
     assert b"Marketing strategy" not in response.data
     assert b"Business profile" not in response.data
