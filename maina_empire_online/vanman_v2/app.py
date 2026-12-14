@@ -10,6 +10,7 @@ from markupsafe import Markup
 from sqlalchemy import create_engine,text
 from sqlalchemy.engine import Engine
 from vanman_v2.workspace_access import (workspace_billing_is_valid, route_exempt_from_workspace_plan, dashboard_modules_for_plan)
+from vanman_v2.role_permissions import permission_for_route, role_has_permission
 
 app=Flask(__name__)
 
@@ -828,6 +829,29 @@ def require_verified_workspace_payment():
  except Exception:
   app.logger.exception("Verified workspace-plan access check failed")
   return ("We could not verify your workspace subscription. Dashboard access remains locked until billing can be checked. Please try again shortly.",503)
+
+
+@app.before_request
+def enforce_workspace_role_permissions():
+ if app.testing or not request.path.startswith("/app"):
+  return None
+ permission=permission_for_route(request.path,request.method)
+ if not permission:
+  return None
+ user=current_user()
+ if not user or not configured():
+  return None
+ expected=os.getenv("VANMAN_ADMIN_EMAIL","").strip().casefold()
+ if expected and hmac.compare_digest(expected,user.get("email","").casefold()):
+  return None
+ try:
+  w=workspace(user)
+  if role_has_permission(w.get("role"),permission):
+   return None
+  abort(403)
+ except Exception:
+  app.logger.exception("Workspace role permission check failed")
+  return ("Workspace permissions could not be verified. Please try again.",503)
 
 
 @app.get("/app")
