@@ -124,83 +124,64 @@ img{max-width:100%;height:auto}
 /* Authenticated navigation lives only in a persistent left sidebar. */
 .workspace-shell .top{position:relative;z-index:60;min-height:76px;padding:13px 28px 13px 286px;justify-content:flex-start;background:#0b1526;border-bottom:1px solid #263750}
 .workspace-shell .brand{white-space:nowrap}
-.workspace-shell .nav{position:fixed;z-index:55;left:0;top:76px;bottom:0;width:276px;max-width:276px;padding:18px 14px 22px;display:flex;flex-direction:column;align-items:stretch;gap:14px;overflow-y:auto;overflow-x:hidden;background:#0b1422;border-right:1px solid #26364c;box-shadow:8px 0 28px #0002}
-.workspace-shell .nav-toggle-input,.workspace-shell .nav-toggle-button{display:none}
-.workspace-shell .nav-content{display:flex;flex-direction:column;gap:14px;min-height:100%}
-.workspace-shell .nav-group{padding:0 0 12px;border-bottom:1px solid #26364c}
-.workspace-shell .nav-label{padding:2px 10px 8px;color:#8296b3;font-size:10px;font-weight:800;letter-spacing:.13em;text-transform:uppercase}
-.workspace-shell .nav-link{display:flex;align-items:center;min-height:39px;margin:2px 0;padding:9px 11px;border:1px solid transparent;border-radius:9px;color:#dbe5f2;text-decoration:none;font-size:12px;font-weight:600;transition:background .16s ease,border-color .16s ease,color .16s ease}
-.workspace-shell .nav-link:hover{background:#172a41;border-color:#2b4563;color:#fff}
-.workspace-shell .nav-link.active{background:#203b5a;border-color:#3d638d;color:#fff;font-weight:750;box-shadow:inset 3px 0 0 #9cc8ff}
-.workspace-shell .nav form{margin-top:auto;padding-top:12px;border-top:1px solid #26364c}
-.workspace-shell .nav form button{width:100%;min-height:42px;text-align:left;padding:10px 12px;color:#ffced3;background:#321e29;border:1px solid #633747;border-radius:9px}
-.workspace-shell .wrap{max-width:1440px;margin:30px 32px 44px 304px;padding:0 28px;min-height:76vh}
-.workspace-shell .footer{margin-left:276px}
-@media(max-width:900px) and (min-width:761px){
-.workspace-shell .nav{width:236px;max-width:236px;padding:15px 10px}
-.workspace-shell .nav-link{font-size:11px;min-height:37px;padding:8px 9px}
-.workspace-shell .wrap{width:calc(100% - 260px);max-width:none;margin:22px 12px 34px 248px;padding:0 8px}
-.workspace-shell .footer{margin-left:236px}
+.workspace-shell .nav{position:fixed;z-index:55;left:0;top:76px;bottom:0;width:258px;max-width:258px;padding:20px 14px 24px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:12px;overflow-y:auto;overflow-x:hidden;flex-wrap:nowrap;background:#0d192b;border-right:1px solid #2a3d58;box-shadow:10px 0 35px #0003}
+.workspace-shell .nav>.nav-link{width:100%;justify-content:flex-start;padding:12px 13px;min-height:44px;border-radius:10px;background:#172943;border:1px solid #2d4565;color:#f0f5ff;font-size:13px}
+.workspace-shell .nav-menu{display:block;width:100%;padding:9px 8px 7px;border:1px solid #263b56;border-radius:12px;background:#111f33}
+.workspace-shell .nav-menu summary{display:block;padding:4px 7px 9px;color:#8eaddd;font-size:10px;font-weight:850;letter-spacing:.12em;cursor:default}
+.workspace-shell .nav-menu summary:after{content:"";display:none}
+.workspace-shell .nav-dropdown{position:static;display:block;min-width:0;max-height:none;overflow:visible;padding:0;background:transparent!important;border:0!important;border-radius:0;box-shadow:none}
+.workspace-shell .nav-dropdown a{display:flex;align-items:center;min-height:39px;margin:2px 0;padding:9px 10px;border-radius:8px;color:#dce7f7!important;font-size:12px;font-weight:600}
+.workspace-shell .nav-dropdown a:hover{background:#203653}
+.workspace-shell .nav form{margin-top:auto;padding-top:12px;border-top:1px solid #2a3d58}
+.workspace-shell .nav form button{width:100%;min-height:42px;text-align:left;padding:10px 12px;color:#ffced3;background:#351e2a;border:1px solid #663444;border-radius:9px}
+.workspace-shell .wrap{max-width:1440px;margin:30px 32px 44px 286px;padding:0 28px;min-height:76vh}
+.workspace-shell .footer{margin-left:258px}
+@media(max-width:900px){
+.workspace-shell .top{padding:12px 12px 12px 234px;min-height:68px}
+.workspace-shell .nav{top:68px;width:220px;max-width:220px;padding:14px 10px 18px;gap:8px}
+.workspace-shell .nav>.nav-link{min-height:40px;padding:10px 9px;font-size:11px}
+.workspace-shell .nav-menu{padding:7px}
+.workspace-shell .nav-menu summary{font-size:9px}
+.workspace-shell .nav-dropdown a{font-size:11px;min-height:35px;padding:8px}
+.workspace-shell .wrap{width:calc(100% - 232px);max-width:none;margin:22px 12px 34px 232px;padding:0 8px;min-height:76vh}
+.workspace-shell .footer{margin-left:220px}
 .workspace-shell .heading h1{font-size:26px}
 .workspace-shell .cards,.workspace-shell .metrics{grid-template-columns:1fr}
 }
+@media(max-width:420px){
+.workspace-shell .top{padding-left:226px}
+.workspace-shell .nav{width:212px;max-width:212px;padding-left:8px;padding-right:8px}
+.workspace-shell .wrap{width:calc(100% - 220px);margin-left:220px;margin-right:8px;padding:0 4px}
+.workspace-shell .footer{margin-left:212px}
+}
+/* Public landing and plan pages have no navigation links. */
+.public-shell .nav{display:none!important}
 @media(max-width:760px){
-.workspace-shell .top{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 16px;min-height:0}
-.workspace-shell .nav{position:relative;inset:auto;order:3;width:100%;max-width:none;padding:0;border:0;background:transparent;box-shadow:none;overflow:visible}
-.workspace-shell .nav-toggle-input{position:absolute;opacity:0;pointer-events:none;display:block}
-.workspace-shell .nav-toggle-button{display:flex;align-items:center;justify-content:space-between;min-height:42px;padding:10px 13px;border:1px solid #344b67;border-radius:10px;background:#122238;color:#f2f6fc;font-size:13px;font-weight:750;cursor:pointer}
-.workspace-shell .nav-toggle-button:after{content:"＋";font-size:17px;color:#a9c6e8}
-.workspace-shell .nav-toggle-input:checked+.nav-toggle-button:after{content:"−"}
-.workspace-shell .nav-content{display:none;position:absolute;z-index:80;top:48px;left:0;right:0;max-height:min(72vh,620px);overflow-y:auto;padding:14px;background:#0b1422;border:1px solid #30445e;border-radius:13px;box-shadow:0 18px 45px #0008}
-.workspace-shell .nav-toggle-input:checked+.nav-toggle-button+.nav-content{display:flex}
-.workspace-shell .nav-group{padding-bottom:9px}
-.workspace-shell .nav-label{padding:4px 9px 6px}
-.workspace-shell .nav-link{min-height:40px;font-size:13px}
-.workspace-shell .wrap{width:auto;max-width:none;margin:22px 16px 34px;padding:0;min-height:70vh}
-.workspace-shell .footer{margin:0;padding:18px 16px}
-.workspace-shell .cards,.workspace-shell .metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
 .public-shell .top{display:block;padding:14px 16px}
 .public-shell .hero{padding:36px 0 30px}
 .public-shell .hero h1{font-size:clamp(34px,10vw,52px)}
 .public-shell .wrap{margin:20px auto 28px;padding:0 16px}
 .public-shell .vo-grid,.public-shell .cards,.public-shell .metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
 }
-@media(max-width:380px){
-.workspace-shell .top{padding:10px 12px}
-.workspace-shell .brand{font-size:14px}
-.workspace-shell .wrap{margin:18px 12px 28px}
-}
-.public-shell .nav{display:none!important}
 </style></head><body class="{% if user %}workspace-shell{% else %}public-shell{% endif %}"><header class=top><a class=brand href="{{ url_for('home') }}"><span>V</span>VANMAN ONE<small>UNIFIED BUSINESS OPERATING SYSTEM</small></a><nav class=nav aria-label="Workspace navigation">{% if user %}
-<input class="nav-toggle-input" type="checkbox" id="workspace-nav-toggle">
-<label class="nav-toggle-button" for="workspace-nav-toggle">Menu <span>Navigate your workspace</span></label>
-<div class="nav-content">
-<div class="nav-group"><div class="nav-label">Workspace</div>
-<a class="nav-link{% if request.path == url_for('dashboard') %} active{% endif %}" href="{{ url_for('dashboard') }}">Overview</a>
-<a class="nav-link{% if request.path == url_for('crm') %} active{% endif %}" href="{{ url_for('crm') }}">CRM &amp; Sales</a>
-<a class="nav-link{% if request.path == url_for('vanman_suite.product',slug='profitpilot') %} active{% endif %}" href="{{ url_for('vanman_suite.product',slug='profitpilot') }}">Finance &amp; Accounting</a>
-<a class="nav-link{% if request.path == url_for('vanman_suite.product',slug='commercepilot') %} active{% endif %}" href="{{ url_for('vanman_suite.product',slug='commercepilot') }}">Inventory &amp; Fulfilment</a>
-<a class="nav-link{% if request.path == url_for('vanman_suite.product',slug='workflowgenius') %} active{% endif %}" href="{{ url_for('vanman_suite.product',slug='workflowgenius') }}">Projects &amp; Workflows</a>
-<a class="nav-link{% if request.path == url_for('vanman_suite.product',slug='supportbot') %} active{% endif %}" href="{{ url_for('vanman_suite.product',slug='supportbot') }}">Support &amp; Communications</a>
-</div>
-<div class="nav-group"><div class="nav-label">Insights</div>
-<a class="nav-link{% if request.path == url_for('vanman_features.business_insights') %} active{% endif %}" href="{{ url_for('vanman_features.business_insights') }}">Analytics &amp; Growth</a>
-<a class="nav-link{% if request.path == url_for('revenue_forecast') %} active{% endif %}" href="{{ url_for('revenue_forecast') }}">Forecasts</a>
-<a class="nav-link{% if request.path == url_for('vanman_ai.assistant') %} active{% endif %}" href="{{ url_for('vanman_ai.assistant') }}">Vanman Intelligence</a>
-</div>
-<div class="nav-group"><div class="nav-label">Business operations</div>
-<a class="nav-link{% if request.path == url_for('vanman_features.team') %} active{% endif %}" href="{{ url_for('vanman_features.team') }}">People &amp; Permissions</a>
-<a class="nav-link{% if request.path == url_for('my_orders') %} active{% endif %}" href="{{ url_for('my_orders') }}">Orders &amp; Invoices</a>
-<a class="nav-link{% if request.path == '/app/files' %} active{% endif %}" href="/app/files">Files &amp; Documents</a>
-<a class="nav-link{% if request.path == url_for('developer_apps') %} active{% endif %}" href="{{ url_for('developer_apps') }}">Connect &amp; Developer</a>
-</div>
-<div class="nav-group"><div class="nav-label">Administration</div>
-<a class="nav-link{% if request.path == url_for('vanman_features.business_settings') %} active{% endif %}" href="{{ url_for('vanman_features.business_settings') }}">Business Settings</a>
-<a class="nav-link{% if request.path == url_for('vanman_account.account_home') %} active{% endif %}" href="{{ url_for('vanman_account.account_home') }}">Account &amp; Security</a>
-<a class="nav-link{% if request.path == url_for('vanman_features.plan_center') %} active{% endif %}" href="{{ url_for('vanman_features.plan_center') }}">Plan &amp; Access</a>
-</div>
+<a class="nav-link" href="{{ url_for('dashboard') }}">Overview</a>
+<a class="nav-link" href="{{ url_for('crm') }}">CRM &amp; Sales</a>
+<a class="nav-link" href="{{ url_for('vanman_suite.product',slug='profitpilot') }}">Finance &amp; Accounting</a>
+<a class="nav-link" href="{{ url_for('vanman_suite.product',slug='commercepilot') }}">Inventory &amp; Fulfilment</a>
+<a class="nav-link" href="{{ url_for('vanman_suite.product',slug='workflowgenius') }}">Projects &amp; Workflows</a>
+<a class="nav-link" href="{{ url_for('vanman_suite.product',slug='supportbot') }}">Support &amp; Communications</a>
+<a class="nav-link" href="{{ url_for('vanman_features.business_insights') }}">Analytics &amp; Growth</a>
+<a class="nav-link" href="{{ url_for('revenue_forecast') }}">Forecasts</a>
+<a class="nav-link" href="{{ url_for('vanman_ai.assistant') }}">Vanman Intelligence</a>
+<a class="nav-link" href="{{ url_for('vanman_features.team') }}">People &amp; Permissions</a>
+<a class="nav-link" href="{{ url_for('my_orders') }}">Orders &amp; Invoices</a>
+<a class="nav-link" href="/app/files">Files &amp; Documents</a>
+<a class="nav-link" href="{{ url_for('developer_apps') }}">Connect &amp; Developer</a>
+<a class="nav-link" href="{{ url_for('vanman_features.business_settings') }}">Business Settings</a>
+<a class="nav-link" href="{{ url_for('vanman_account.account_home') }}">Account &amp; Security</a>
+<a class="nav-link" href="{{ url_for('vanman_features.plan_center') }}">Plan &amp; Access</a>
+
 <form class=inline method=post action="{{ url_for('logout') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button>Sign out</button></form>
-</div>
 {% else %}{% endif %}</nav></header><main class=wrap>{% for category,msg in messages %}<div class="notice {{ category }}">{{ msg }}</div>{% endfor %}{{ body }}</main><footer class=footer>© {{ year }} Vanman Technologies · Secure business tools</footer></body></html>"""
 
 def page(title,body,**ctx):
