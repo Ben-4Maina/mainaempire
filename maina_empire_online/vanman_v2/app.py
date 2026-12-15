@@ -1353,6 +1353,22 @@ def validate_crm_next_step(form):
  return {"title":title,"due_at":due_at,"note":note}
 
 
+def crm_email_exists(conn, workspace_id, email, exclude_id=None):
+ """Check for a duplicate email inside one workspace, excluding the edited contact."""
+ email = str(email or "").strip().lower()
+ if not email:
+  return False
+ lock_key = "vanman-crm-email:" + str(workspace_id) + ":" + email
+ conn.execute(text("select pg_advisory_xact_lock(hashtextextended(:lock_key, 0))"),
+              {"lock_key": lock_key})
+ return bool(conn.execute(text("""
+  select 1 from public.v2_crm_contacts
+   where workspace_id=cast(:w as uuid) and lower(email)=:email
+     and (cast(:exclude_id as uuid) is null or id<>cast(:exclude_id as uuid))
+   limit 1
+ """), {"w":workspace_id,"email":email,"exclude_id":exclude_id}).first())
+
+
 CRM_CONTACT_STATUSES = ("lead", "qualified", "customer", "inactive")
 
 
@@ -1385,6 +1401,9 @@ def crm():
    flash(str(exc),"error")
   else:
    with user_db(u) as c:
+    if data["email"] and crm_email_exists(c, w["id"], data["email"]):
+     flash("A contact with that email already exists in this workspace.","error")
+     return redirect(url_for("crm"))
     contact_id=c.execute(text("""insert into public.v2_crm_contacts
      (workspace_id,owner_id,name,email,phone,company,status,notes)
      values(cast(:w as uuid),cast(:u as uuid),:name,:email,:phone,:company,:status,:notes)
@@ -1443,6 +1462,9 @@ def crm_contact_edit(contact_id):
     {"id":contact_id,"w":w["id"]}).mappings().first()
    if not current:abort(404)
    if current["owner_id"]!=u["id"]:abort(403)
+   if data["email"] and crm_email_exists(c, w["id"], data["email"], exclude_id=contact_id):
+    flash("A contact with that email already exists in this workspace.","error")
+    return redirect(url_for("crm_contact_edit",contact_id=contact_id))
    changed=c.execute(text("""update public.v2_crm_contacts set name=:name,email=:email,phone=:phone,
     company=:company,status=:status,notes=:notes,updated_at=now()
     where id=cast(:id as uuid) and workspace_id=cast(:w as uuid) returning id"""),

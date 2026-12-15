@@ -1,11 +1,29 @@
 """Tests for the Vanman CRM first commercial workflow slice."""
 import unittest
 
-from vanman_v2.app import app, validate_crm_contact, CRM_CONTACT_STATUSES, workspace_can_write
+from vanman_v2.app import app, validate_crm_contact, CRM_CONTACT_STATUSES, workspace_can_write, crm_email_exists
 from vanman_v2.features import product_gate_for_path
 
 
 class VanmanCRMProductTests(unittest.TestCase):
+    def test_duplicate_email_check_is_workspace_scoped_and_supports_edit_exclusion(self):
+        class FakeResult:
+            def first(self):
+                return {"exists": 1}
+        class FakeConnection:
+            def __init__(self):
+                self.calls = []
+            def execute(self, statement, params):
+                self.calls.append((str(statement), params))
+                return FakeResult() if "select 1 from public.v2_crm_contacts" in str(statement) else FakeResult()
+        conn = FakeConnection()
+        self.assertTrue(crm_email_exists(conn, "workspace-1", " USER@example.com "))
+        self.assertEqual(conn.calls[-1][1]["email"], "user@example.com")
+        self.assertIsNone(conn.calls[-1][1]["exclude_id"])
+        self.assertTrue(crm_email_exists(conn, "workspace-1", "user@example.com", exclude_id="contact-1"))
+        self.assertEqual(conn.calls[-1][1]["exclude_id"], "contact-1")
+        self.assertFalse(crm_email_exists(conn, "workspace-1", ""))
+
     def test_contact_validation_normalizes_valid_data(self):
         result = validate_crm_contact({
             "name": "  Amina Wanjiku  ",
