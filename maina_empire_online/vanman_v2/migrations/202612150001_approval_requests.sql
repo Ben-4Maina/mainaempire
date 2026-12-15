@@ -60,6 +60,7 @@ create policy v2_approval_requests_member_insert
       where m.workspace_id = v2_approval_requests.workspace_id
         and m.user_id = (select auth.uid())
     )
+    and requested_by = (select auth.uid())::text
   );
 
 drop policy if exists v2_approval_requests_admin_update
