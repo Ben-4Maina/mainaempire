@@ -112,12 +112,12 @@ PRODUCTS = {
         "note": "Record-based inventory management. Live checkout and transactional stock reservation are not enabled."
     },
     "profitpilot": {
-        "name": "Finance & Accounting", "category": "Finance",
-        "summary": "Track income, expenses and cash-flow assumptions.",
-        "types": ["income", "expense", "forecast"],
-        "labels": {"income": "Income", "expense": "Expense", "forecast": "Forecast"},
-        "fields": ["Category / counterparty", "Description / assumptions"],
-        "note": "Management tracking only; not an accounting, tax, audit, lending or investment system."
+        "name": "Money · Invoices & Expenses", "category": "Business money",
+        "summary": "Create invoices and receipts, record expenses, track payments and see what customers still owe.",
+        "types": ["invoice", "receipt", "payment", "income", "expense", "forecast"],
+        "labels": {"invoice": "Invoice", "receipt": "Receipt", "payment": "Payment received", "income": "Other income", "expense": "Expense", "forecast": "Cash-flow forecast"},
+        "fields": ["Customer / supplier / invoice reference", "Description, items or payment notes"],
+        "note": "Plain-English business money tracking. External M-Pesa/bank feeds, tax filing and statutory accounting are not enabled by this record workspace."
     },
 }
 
