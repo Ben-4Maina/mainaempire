@@ -2282,5 +2282,30 @@ def _ensure_inline_delivery_worker():
     _start_inline_delivery_worker()
 
 
+# Transitional same-domain mount for the V2 workspace application.
+# Keep this opt-in until Supabase Auth, billing, webhook delivery and account
+# linking have been verified on the main Render service.
+if os.environ.get("VANMAN_ENABLE_V2_WORKSPACE", "").strip() == "1":
+    from werkzeug.middleware.dispatcher import DispatcherMiddleware
+    from vanman_v2.app import app as vanman_workspace_app
+
+    # V2 uses Supabase Auth and must not overwrite the legacy Flask session
+    # cookie. Restrict its cookie to its mounted path.
+    vanman_workspace_app.config.update(
+        SESSION_COOKIE_NAME="vanman_workspace_session",
+        SESSION_COOKIE_PATH="/workspace",
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
+        SESSION_COOKIE_SECURE=(
+            os.environ.get("COOKIE_SECURE", "1") == "1"
+            or os.environ.get("RENDER", "").lower() == "true"
+        ),
+    )
+    app.wsgi_app = DispatcherMiddleware(
+        app.wsgi_app,
+        {"/workspace": vanman_workspace_app},
+    )
+
+
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=False)
