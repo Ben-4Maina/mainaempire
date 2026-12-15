@@ -62,3 +62,13 @@ class VanmanV2LandingPageTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_landing_page_is_full_bleed_and_has_compact_account_navigation(self):
+        with app.test_client() as client:
+            body = client.get("/").get_data(as_text=True)
+        self.assertIn("width:100vw!important", body)
+        self.assertIn("#14b8a6", body)
+        self.assertIn("aria-label=\"Account actions\"", body)
+        self.assertNotIn("Products⌄", body)
+        self.assertNotIn("Resources⌄", body)
