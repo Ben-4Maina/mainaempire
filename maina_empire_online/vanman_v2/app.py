@@ -755,6 +755,7 @@ def home():
 @media(prefers-reduced-motion:reduce){.vo *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
 /* Unified Vanman homepage visual language: aligned with the main public website. */
+.public-shell .vo{color:#fff!important}
 .public-shell .vo,.workspace-shell .vo{--vo-bg:#050812;--vo-panel:#0d1422;--vo-line:#26344b;--vo-muted:#aab6c9;background:radial-gradient(ellipse at 82% 10%,#25208a35,transparent 38%),#050812!important;color:#f7f9ff!important}
 .public-shell .vo-hero,.workspace-shell .vo-hero{border-color:#26344b}
 .public-shell .vo .eyebrow,.workspace-shell .vo .eyebrow{color:#91a9ff!important}
