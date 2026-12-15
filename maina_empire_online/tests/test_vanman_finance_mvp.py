@@ -2,6 +2,7 @@ import unittest
 from decimal import Decimal
 
 from vanman_v2.finance_mvp import _money, _text, CATEGORIES, PAYMENT_METHODS, csv_safe_cell, finance_csv
+from vanman_v2.role_permissions import permission_for_route, role_has_permission
 
 
 class VanmanFinanceMvpValidationTests(unittest.TestCase):
@@ -32,6 +33,14 @@ class VanmanFinanceMvpValidationTests(unittest.TestCase):
         self.assertIn("record_type,reference,description,amount_kes,date,status", content)
         self.assertIn("','=HYPERLINK", content)
         self.assertIn("VM-1", content)
+
+    def test_finance_routes_require_finance_permissions(self):
+        self.assertEqual(permission_for_route("/app/invoices", "GET"), "finance.read")
+        self.assertEqual(permission_for_route("/app/invoices", "POST"), "finance.write")
+        self.assertEqual(permission_for_route("/app/expenses", "POST"), "finance.write")
+        self.assertTrue(role_has_permission("accountant", "finance.write"))
+        self.assertFalse(role_has_permission("sales", "finance.write"))
+        self.assertTrue(role_has_permission("owner", "finance.write"))
 
     def test_finance_options_are_explicit(self):
         self.assertIn("Stock / supplies", CATEGORIES)
