@@ -6,6 +6,7 @@ from vanman_v2.operations_mvp import (
     valid_schedule,
     can_write,
     calculate_job_cost,
+    write_audit_event,
     can_write_any,
     can_request_approval,
     can_approve,
@@ -36,6 +37,22 @@ class VanmanOperationsMvpTests(unittest.TestCase):
             with self.subTest(value=value):
                 with self.assertRaises(ValueError):
                     nonnegative_decimal(value, "materials cost")
+
+    def test_audit_event_uses_workspace_actor_and_entity_context(self):
+        class FakeConnection:
+            def __init__(self):
+                self.statement = None
+                self.params = None
+            def execute(self, statement, params):
+                self.statement = str(statement)
+                self.params = params
+        conn = FakeConnection()
+        write_audit_event(conn, "workspace-1", "actor-1", "field_service.job.created",
+                          "suite_record", "job-1", {"technician": "Alex"})
+        self.assertIn("insert into public.v2_audit_events", conn.statement)
+        self.assertEqual(conn.params["workspace_id"], "workspace-1")
+        self.assertEqual(conn.params["entity_id"], "job-1")
+        self.assertIn('"technician": "Alex"', conn.params["metadata"])
 
     def test_field_job_cost_includes_materials_and_labour(self):
         self.assertEqual(calculate_job_cost("1500.25", "2.5", "800"), Decimal("3500.25"))
