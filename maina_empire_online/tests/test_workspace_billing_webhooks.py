@@ -178,6 +178,33 @@ class WorkspaceBillingWebhookTests(unittest.TestCase):
         self.assertEqual(state["last_invoice_code"], "INV-PAID-2")
         self.assertEqual(state["last_payment_reference"], REFERENCE)
 
+    def test_duplicate_failed_invoice_does_not_restart_grace_period(self):
+        self._post("charge.success", {
+            "reference": REFERENCE, "currency": "KES", "status": "success", "amount": 250000,
+            "subscription": {"subscription_code": SUBSCRIPTION_CODE},
+            "customer": {"email": "billing@example.test"},
+        })
+        payload = {
+            "subscription": {"subscription_code": SUBSCRIPTION_CODE},
+            "invoice_code": "INV-FAILED-DUPLICATE",
+        }
+        first = self._post("invoice.payment_failed", payload)
+        with self.db.connect() as conn:
+            first_grace_end = conn.execute(text("""
+                select grace_ends_at from public.v2_workspace_billing_subscriptions
+                where workspace_id=cast(:w as uuid)
+            """), {"w": WORKSPACE}).scalar_one()
+        second = self._post("invoice.payment_failed", payload)
+        with self.db.connect() as conn:
+            second_grace_end = conn.execute(text("""
+                select grace_ends_at from public.v2_workspace_billing_subscriptions
+                where workspace_id=cast(:w as uuid)
+            """), {"w": WORKSPACE}).scalar_one()
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 200)
+        self.assertTrue(second.get_json().get("duplicate"))
+        self.assertEqual(second_grace_end, first_grace_end)
+
     def test_successful_recurring_charge_recovers_grace_and_extends_paid_period(self):
         self._post("charge.success", {
             "reference": REFERENCE, "currency": "KES", "status": "success", "amount": 250000,
