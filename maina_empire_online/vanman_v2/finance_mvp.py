@@ -130,7 +130,7 @@ def register(app, helpers):
         user = current_user()
         w = workspace(user)
         from vanman_v2.role_permissions import role_has_permission
-        if not role_has_permission(w.get("role"), "finance.read"):
+        if not role_has_permission(w.get("role"), "finance.read" if request.method == "GET" else "finance.write"):
             abort(403)
         if request.method == "POST":
             try:
