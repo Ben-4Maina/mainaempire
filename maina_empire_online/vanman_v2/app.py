@@ -1161,12 +1161,18 @@ def pay_order(oid):
   else:
    payload["mobile_money"]={"phone":"+"+digits,"provider":"mpesa"}
    data=paystack("charge",payload);auth_url=data.get("authorization_url");display=data.get("display_text","")
+   if data.get("reference") and data.get("reference")!=ref:
+    raise RuntimeError("Paystack returned a different payment reference.")
+   if data.get("status") not in ("pay_offline","pending","success"):
+    raise RuntimeError("Paystack did not accept the M-PESA payment request.")
   with engine().begin() as c:
    c.execute(text("""update public.v2_payment_transactions set status='pending',authorization_url=:url,
     provider_payload=cast(:p as jsonb),updated_at=now()
     where provider_reference=:r and status='initiated'"""),
     {"url":auth_url,"p":json.dumps({"status":data.get("status"),"display_text":display}),"r":ref})
-  if auth_url:return redirect(auth_url)
+  if channel=="card" and auth_url:return redirect(auth_url)
+  if channel=="mpesa":
+   return redirect(url_for("order_mpesa_wait",oid=oid,reference=ref))
   flash(display or "Payment prompt sent. The order stays unpaid until Paystack confirms it.","success")
  except Exception as e:
   diagnostic=getattr(e,"diagnostics",None)
@@ -1181,6 +1187,54 @@ def pay_order(oid):
     {"r":ref,"p":json.dumps(diagnostic) if diagnostic is not None else None})
   flash(str(e),"error")
  return redirect(url_for("order_detail",oid=oid))
+
+@app.get("/app/orders/<oid>/payment/<reference>")
+@require_login
+def order_mpesa_wait(oid,reference):
+ u=current_user()
+ with engine().connect() as c:
+  payment=c.execute(text("""select p.provider_reference,p.status,p.amount_kes,o.id::text order_id,o.order_number
+   from public.v2_payment_transactions p join public.v2_service_orders o on o.id=p.order_id
+   where p.provider_reference=:r and o.id=cast(:o as uuid)
+    and o.customer_user_id=cast(:u as uuid) and p.channel='mpesa'"""),
+   {"r":reference,"o":oid,"u":u["id"]}).mappings().first()
+ if not payment:abort(404)
+ if payment["status"]=="paid":return redirect(url_for("order_detail",oid=oid))
+ return page("Complete M-PESA payment","""<section class=panel>
+ <div class=eyebrow>PAYSTACK · M-PESA STK PUSH</div><h1>Check your phone</h1>
+ <p class=muted>Paystack has received your M-PESA request. Enter your M-PESA PIN on your phone to approve it.</p>
+ <div class=card><strong>Order {{ payment.order_number }}</strong>
+ <div class=price>KSh {{ '{:,.2f}'.format(payment.amount_kes) }}</div>
+ <p class=muted>Reference: {{ payment.provider_reference }}</p>
+ <p id=payment-state role=status aria-live=polite>Waiting for Paystack confirmation…</p></div>
+ <p class=brief>Keep this page open. Your order remains unpaid until Paystack confirms the transaction.</p>
+ <a class=button secondary href="{{ url_for('order_detail',oid=oid) }}">Return to order</a></section>
+ <script>(function(){const state=document.getElementById('payment-state');
+ const endpoint={{ url_for('order_mpesa_status',oid=oid,reference=payment.provider_reference)|tojson }};
+ let elapsed=0,stopped=false;
+ async function check(){if(stopped)return;try{const r=await fetch(endpoint,{headers:{'Accept':'application/json'},cache:'no-store'});
+ if(!r.ok)throw new Error('status unavailable');const d=await r.json();
+ if(d.status==='paid'){stopped=true;state.textContent='Payment confirmed. Opening your order…';window.location.assign({{ url_for('order_detail',oid=oid)|tojson }});return;}
+ if(d.status==='failed'){stopped=true;state.textContent='Payment was not completed. Return to the order page to try again.';return;}
+ state.textContent='Waiting for Paystack confirmation…';
+ }catch(e){state.textContent='Checking payment status. Keep this page open.';}
+ elapsed+=4;if(elapsed>=180){stopped=true;state.textContent='The STK prompt window has ended. Check the order page shortly before trying again.';return;}
+ window.setTimeout(check,4000);}check();})();</script>""",payment=dict(payment),oid=oid)
+
+
+@app.get("/app/orders/<oid>/payment-status/<reference>")
+@require_login
+def order_mpesa_status(oid,reference):
+ u=current_user()
+ with engine().connect() as c:
+  status=c.execute(text("""select p.status from public.v2_payment_transactions p
+   join public.v2_service_orders o on o.id=p.order_id
+   where p.provider_reference=:r and o.id=cast(:o as uuid)
+    and o.customer_user_id=cast(:u as uuid) and p.channel='mpesa'"""),
+   {"r":reference,"o":oid,"u":u["id"]}).scalar_one_or_none()
+ if status is None:abort(404)
+ return jsonify(status=status)
+
 
 @app.get("/payments/return")
 @require_login
@@ -1206,6 +1260,8 @@ def paystack_webhook():
       if intent["status"]=="paid":return jsonify(ok=True,duplicate=True)
       c.execute(text("""update public.v2_workspace_billing_checkouts set status='paid',paid_at=now(),updated_at=now()
        where provider_reference=:r and status in ('initiated','pending')"""),{"r":ref})
+     c.execute(text("""update public.v2_payment_transactions set status='failed',updated_at=now()
+      where provider_reference=:r and status in ('initiated','pending')"""),{"r":ref})
       sub=data.get("subscription") or {};customer=data.get("customer") or {}
       sub_code=str(data.get("subscription_code") or sub.get("subscription_code") or "")[:100]
       customer_code=str(customer.get("customer_code") or "")[:100]
