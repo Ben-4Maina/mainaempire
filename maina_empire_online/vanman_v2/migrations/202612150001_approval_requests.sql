@@ -73,12 +73,17 @@ create policy v2_approval_requests_admin_update
       and m.user_id = (select auth.uid())
       and m.role in ('owner','admin')
   ))
-  with check (exists (
-    select 1 from public.v2_workspace_members m
-    where m.workspace_id = v2_approval_requests.workspace_id
-      and m.user_id = (select auth.uid())
-      and m.role in ('owner','admin')
-  ));
+  with check (
+    status in ('approved','rejected')
+    and reviewed_by = (select auth.uid())::text
+    and reviewed_at is not null
+    and exists (
+      select 1 from public.v2_workspace_members m
+      where m.workspace_id = v2_approval_requests.workspace_id
+        and m.user_id = (select auth.uid())
+        and m.role in ('owner','admin')
+    )
+  );
 
 revoke all on public.v2_approval_requests from anon;
 revoke delete, truncate, references, trigger on public.v2_approval_requests from authenticated;
