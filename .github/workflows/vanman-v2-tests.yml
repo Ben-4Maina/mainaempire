@@ -1,19 +1,12 @@
-name: Vanman V2 tests
+name: Vanman V2 focused tests (on demand)
 
+# The comprehensive verification workflow runs these tests on every application
+# PR. Retain this focused suite for manual runs without duplicating PR runners.
 on:
-  pull_request:
-    paths:
-      - "maina_empire_online/vanman_v2/**"
-      - "maina_empire_online/vanman_v2/static/guides/**"
-      - "maina_empire_online/tests/test_*.py"
-      - "maina_empire_online/requirements.txt"
-      - ".github/workflows/vanman-v2-tests.yml"
-  push:
-    branches: [main, 'tests/**']
-    paths:
-      - "maina_empire_online/vanman_v2/**"
-      - "maina_empire_online/tests/test_*.py"
-      - "maina_empire_online/requirements.txt"
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   test:
