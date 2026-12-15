@@ -113,24 +113,25 @@ class SubscriptionPlanCatalogueTests(unittest.TestCase):
         for capability in (
             "CRM &amp; Sales", "Finance &amp; Accounting",
             "Inventory &amp; Fulfilment", "Projects &amp; Workflows",
-            "Support &amp; Communications", "Analytics &amp; Growth",
-            "Vanman Intelligence", "Connect &amp; Developer",
+            "People &amp; Permissions", "Support &amp; Communications",
+            "Analytics &amp; Growth", "Vanman Intelligence",
+            "Connect &amp; Developer", "Orders &amp; Invoices",
         ):
             self.assertIn(capability, page)
         for former_product in ("Vanman CRM", "WorkflowGenius", "CommercePilot",
                                "SupportBot", "ProfitPilot"):
             self.assertNotIn(former_product, page)
-        for tier in ("STARTER", "GROWTH", "SCALE", "ENTERPRISE"):
+        for tier in ("Starter", "Growth", "Scale", "Enterprise"):
             self.assertIn(tier, page)
-        self.assertIn("View plan &amp; pay with Paystack", page)
-        self.assertIn("Pay securely with Paystack", page)
+        for price in ("KSh 1,000", "KSh 2,500", "KSh 5,000"):
+            self.assertIn(price, page)
+        self.assertIn("Paystack", page)
+        self.assertIn("PAYSTACK PAYMENT REQUIRED BEFORE PAID DASHBOARD ACCESS", page)
+        self.assertIn("Pending or failed payments do not unlock paid features", page)
         self.assertNotIn("KSh 3,500", page)
         self.assertNotIn("KSh 9,000", page)
         self.assertNotIn("KSh 18,000", page)
-        self.assertIn("Existing product-level subscriptions", page)
-        self.assertIn("PAYSTACK PAYMENT REQUIRED BEFORE DASHBOARD ACCESS", page)
-        self.assertIn("continue to Paystack", page)
-        self.assertNotIn("Maina AI", page)
+        self.assertIn("Payment history and existing access grants are not changed", page)
         self.assertNotIn("Gemini", page)
 
 

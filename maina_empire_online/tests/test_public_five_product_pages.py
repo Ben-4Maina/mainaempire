@@ -29,17 +29,19 @@ class PublicFiveProductPageTests(unittest.TestCase):
         for capability in (
             "VANMAN ONE", "CRM &amp; Sales", "Finance &amp; Accounting",
             "Inventory &amp; Fulfilment", "Projects &amp; Workflows",
-            "Support &amp; Communications", "Analytics &amp; Growth",
-            "Vanman Intelligence", "Connect &amp; Developer",
+            "People &amp; Permissions", "Support &amp; Communications",
+            "Analytics &amp; Growth", "Vanman Intelligence",
+            "Connect &amp; Developer", "Orders &amp; Invoices",
         ):
             self.assertIn(capability, body)
         for former_product in EXPECTED:
             self.assertNotIn(former_product, body)
         self.assertNotIn('class=pricing-product', body)
-        for tier in ("STARTER", "GROWTH", "SCALE", "ENTERPRISE"):
+        for tier in ("Starter", "Growth", "Scale", "Enterprise"):
             self.assertIn(tier, body)
-        for retired in ("Vanguard Logistics", "Subsidiary Portfolio", "Maina-AI"):
-            self.assertNotIn(retired, body)
+        for division in ("Maina-AI", "Vanguard Logistics", "CyberShield AI",
+                         "Desk &amp; Cloud", "Analytics"):
+            self.assertIn(division, body)
 
     def test_legacy_product_catalogue_redirects_to_unified_platform(self):
         response = self.client.get("/products")

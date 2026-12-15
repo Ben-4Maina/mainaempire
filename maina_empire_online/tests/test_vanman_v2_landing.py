@@ -1,0 +1,47 @@
+import unittest
+
+from vanman_v2.app import app
+
+
+class VanmanV2LandingPageTests(unittest.TestCase):
+    def test_landing_page_renders_complete_public_sections(self):
+        with app.test_client() as client:
+            response = client.get("/")
+        self.assertEqual(response.status_code, 200)
+        body = response.get_data(as_text=True)
+        for expected in (
+            "VANMAN ONE",
+            "Run every part of your business.",
+            "CRM &amp; Sales",
+            "Finance &amp; Accounting",
+            "CyberShield AI",
+            "Paystack",
+            "KSh 1,000",
+            "KSh 2,500",
+            "KSh 5,000",
+            "Create your workspace",
+            'id=platform',
+            'id=divisions',
+            'id=how-it-works',
+            'id=plans',
+        ):
+            with self.subTest(expected=expected):
+                self.assertIn(expected, body)
+
+    def test_landing_page_primary_links_resolve_to_existing_routes(self):
+        with app.test_request_context():
+            from flask import url_for
+            self.assertTrue(url_for("signup").endswith("/signup"))
+            self.assertTrue(url_for("login").endswith("/login"))
+            self.assertTrue(url_for("vanman_features.public_plan_comparison").startswith("/"))
+
+    def test_landing_page_does_not_display_fake_business_metrics(self):
+        with app.test_client() as client:
+            body = client.get("/").get_data(as_text=True)
+        self.assertIn("Illustrative interface", body)
+        self.assertIn("Recorded opportunities", body)
+        self.assertNotIn("KES 1,250,000", body)
+
+
+if __name__ == "__main__":
+    unittest.main()
