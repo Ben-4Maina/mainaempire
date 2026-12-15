@@ -35,6 +35,15 @@ class VanmanV2LandingPageTests(unittest.TestCase):
             self.assertTrue(url_for("login").endswith("/login"))
             self.assertTrue(url_for("vanman_features.public_plan_comparison").startswith("/"))
 
+    def test_landing_page_navigation_and_sections_fit_small_screens(self):
+        with app.test_client() as client:
+            body = client.get("/").get_data(as_text=True)
+        self.assertIn(".vm-navlinks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))", body)
+        self.assertIn("overflow:visible;padding:4px 0", body)
+        self.assertIn(".vm-grid,.vm-division-grid,.vm-steps{grid-template-columns:minmax(0,1fr)}", body)
+        self.assertIn(".public-shell{overflow-x:hidden}", body)
+        self.assertIn("@media(max-width:360px)", body)
+
     def test_landing_page_does_not_display_fake_business_metrics(self):
         with app.test_client() as client:
             body = client.get("/").get_data(as_text=True)
