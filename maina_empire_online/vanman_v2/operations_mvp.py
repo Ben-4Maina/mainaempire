@@ -83,6 +83,20 @@ def can_approve(workspace_context):
     return bool(workspace_context and workspace_context.get("role") in APPROVER_ROLES)
 
 
+def write_audit_event(conn, workspace_id, actor_id, action, entity_type, entity_id, metadata=None):
+    """Append a workspace-scoped audit event in the same transaction as the change."""
+    conn.execute(text("""
+        insert into public.v2_audit_events
+          (workspace_id, actor_id, action, entity_type, entity_id, metadata)
+        values (cast(:workspace_id as uuid), cast(:actor_id as uuid), :action,
+                :entity_type, :entity_id, cast(:metadata as jsonb))
+    """), {
+        "workspace_id": workspace_id, "actor_id": actor_id, "action": action,
+        "entity_type": entity_type, "entity_id": str(entity_id),
+        "metadata": json.dumps(metadata or {}),
+    })
+
+
 def register(app, helpers):
     current_user = helpers["current_user"]
     require_login = helpers["require_login"]
@@ -123,6 +137,7 @@ def register(app, helpers):
                     "visibility": "workspace_internal",
                 })
                 with user_db(user) as conn:
+                    message_id = str(uuid4())
                     conn.execute(text("""
                         insert into public.v2_suite_records
                           (id,workspace_id,created_by,product_key,record_type,title,
@@ -130,8 +145,10 @@ def register(app, helpers):
                         values(cast(:id as uuid),cast(:w as uuid),cast(:u as uuid),
                           'workflowgenius','internal_message',:title,:details,'completed',
                           cast(:metadata as jsonb))
-                    """), {"id": str(uuid4()), "w": w["id"], "u": actor_id(user),
+                    """), {"id": message_id, "w": w["id"], "u": user["id"],
                            "title": subject, "details": body, "metadata": metadata})
+                    write_audit_event(conn, w["id"], user["id"], "team.message.created",
+                                      "suite_record", message_id, {"subject": subject})
                 flash("Internal message posted to this workspace.", "success")
                 return redirect(url_for("vanman_ops_mvp.team_messages"))
             except ValueError as exc:
@@ -170,6 +187,7 @@ def register(app, helpers):
                     "visibility": "workspace_internal",
                 })
                 with user_db(user) as conn:
+                    article_id = str(uuid4())
                     conn.execute(text("""
                         insert into public.v2_suite_records
                           (id,workspace_id,created_by,product_key,record_type,title,
@@ -177,8 +195,10 @@ def register(app, helpers):
                         values(cast(:id as uuid),cast(:w as uuid),cast(:u as uuid),
                           'workflowgenius','knowledge_article',:title,:body,'completed',
                           cast(:metadata as jsonb))
-                    """), {"id": str(uuid4()), "w": w["id"], "u": actor_id(user),
+                    """), {"id": article_id, "w": w["id"], "u": user["id"],
                            "title": title, "body": body, "metadata": metadata})
+                    write_audit_event(conn, w["id"], user["id"], "knowledge.article.created",
+                                      "suite_record", article_id, {"category": category})
                 flash("Knowledge article saved in this workspace.", "success")
                 return redirect(url_for("vanman_ops_mvp.knowledge_base"))
             except ValueError as exc:
@@ -295,6 +315,8 @@ def register(app, helpers):
                     update public.v2_suite_records set status=:status,updated_at=now()
                      where id=cast(:id as uuid) and workspace_id=cast(:w as uuid)
                 """), {"status": target, "id": job_id, "w": w["id"]})
+                write_audit_event(conn, w["id"], user["id"], "field_service.job.status_updated",
+                                  "suite_record", job_id, {"status": target})
             flash("Field service job status updated.", "success")
         except ValueError as exc:
             flash(str(exc), "error")
@@ -326,6 +348,8 @@ def register(app, helpers):
                        set metadata=cast(:metadata as jsonb),updated_at=now()
                      where id=cast(:id as uuid) and workspace_id=cast(:w as uuid)
                 """), {"metadata": json.dumps(metadata), "id": job_id, "w": w["id"]})
+                write_audit_event(conn, w["id"], user["id"], "field_service.report.saved",
+                                  "suite_record", job_id, {"report_status": "submitted"})
             flash("Customer service report saved.", "success")
         except ValueError as exc:
             flash(str(exc), "error")
