@@ -29,10 +29,18 @@ on:
 permissions:
   contents: read
 
+# A new commit on the same PR supersedes its previous verification run.
+# This prevents several identical PR revisions from consuming the included
+# hosted-runner allowance at the same time.
+concurrency:
+  group: vanman-verification-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   automated-verification:
     name: Isolated PostgreSQL and application tests
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:16
