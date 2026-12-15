@@ -194,7 +194,7 @@ def test_customer_registration_preserves_admin_session(client):
     # Registering a customer must not sign out the existing administrator.
     admin_page = client.get("/admin", follow_redirects=True)
     assert admin_page.status_code == 200
-    assert b"Business overview" in admin_page.data
+    assert b"Workspace overview" in admin_page.data
 
     # Registration does not clear or replace the administrator's Flask-Login session.
     # Signed-in staff are now intentionally redirected from the public homepage
