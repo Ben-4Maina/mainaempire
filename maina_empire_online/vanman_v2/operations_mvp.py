@@ -72,7 +72,7 @@ def register(app, helpers):
             row["metadata"] = row.get("metadata") or {}
         return rows
 
-    @app.route("/app/team/messages", methods=["GET", "POST"])
+    @bp.route("/app/team/messages", methods=["GET", "POST"])
     @require_login
     def team_messages():
         user = current_user()
@@ -117,7 +117,7 @@ def register(app, helpers):
         {% else %}<p class=muted>No internal messages yet.</p>{% endfor %}</section></div>
         """, rows=rows, can_write=can_write(w))
 
-    @app.route("/app/knowledge", methods=["GET", "POST"])
+    @bp.route("/app/knowledge", methods=["GET", "POST"])
     @require_login
     def knowledge_base():
         user = current_user()
@@ -169,7 +169,7 @@ def register(app, helpers):
         {% else %}<p class=muted>No matching articles. Add the first guide above.</p>{% endfor %}</section></div>
         """, rows=rows, query=query, can_write=can_write(w))
 
-    @app.route("/app/field-service", methods=["GET", "POST"])
+    @bp.route("/app/field-service", methods=["GET", "POST"])
     @require_login
     def field_service():
         user = current_user()
@@ -234,7 +234,7 @@ def register(app, helpers):
         {% else %}<p class=muted>No field jobs scheduled yet.</p>{% endfor %}</section></div>
         """, rows=rows, can_write=can_write(w))
 
-    @app.post("/app/field-service/<job_id>/report")
+    @bp.post("/app/field-service/<job_id>/report")
     @require_login
     def service_report(job_id):
         user = current_user()
@@ -265,7 +265,7 @@ def register(app, helpers):
             flash(str(exc), "error")
         return redirect(url_for("vanman_ops_mvp.field_service"))
 
-    @app.route("/app/approvals", methods=["GET", "POST"])
+    @bp.route("/app/approvals", methods=["GET", "POST"])
     @require_login
     def approvals():
         user = current_user()
@@ -314,7 +314,7 @@ def register(app, helpers):
         {% else %}<p class=muted>No approval requests yet.</p>{% endfor %}</section></div>
         """, rows=rows, actions=sorted(ALLOWED_ACTIONS), actor=actor_id(user))
 
-    @app.post("/app/approvals/<approval_id>")
+    @bp.post("/app/approvals/<approval_id>")
     @require_login
     def decide_approval_route(approval_id):
         user = current_user()
