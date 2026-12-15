@@ -1228,6 +1228,40 @@ def paystack_webhook():
        values('paystack',:id,'charge.success',cast(:p as jsonb),true,now()) on conflict(provider,event_id) do nothing"""),
        {"id":ref+":workspace-tier-charge.success","p":json.dumps(event)})
       return jsonify(ok=True,workspace_subscription=True)
+  # Paystack sends a fresh charge.success for every recurring invoice. These
+  # references are not workspace checkout references, so resolve them by the
+  # verified subscription code and extend the paid period idempotently.
+  if event_type=="charge.success":
+   ref=str(data.get("reference") or "")
+   sub=data.get("subscription") or {}
+   sub_code=str(data.get("subscription_code") or (sub.get("subscription_code") if isinstance(sub,dict) else "") or "")[:100]
+   if ref and sub_code and data.get("currency")=="KES" and data.get("status")=="success":
+    with engine().begin() as c:
+     subscription=c.execute(text("""select workspace_id::text,amount_kes,status
+      from public.v2_workspace_billing_subscriptions
+      where paystack_subscription_code=:sub for update"""),{"sub":sub_code}).mappings().first()
+     if subscription:
+      if int(data.get("amount") or 0)!=minor(subscription["amount_kes"]):
+       return jsonify(ok=False,error="amount_mismatch"),400
+      event_id=ref+":workspace-tier-renewal"
+      inserted=c.execute(text("""insert into public.v2_webhook_events
+       (provider,event_id,event_type,payload,signature_verified,processed_at)
+       values('paystack',:id,'charge.success',cast(:p as jsonb),true,now())
+       on conflict(provider,event_id) do nothing returning id"""),
+       {"id":event_id,"p":json.dumps(event)}).first()
+      if not inserted:
+       return jsonify(ok=True,duplicate=True)
+      next_date=str(sub.get("next_payment_date") or "") if isinstance(sub,dict) else ""
+      c.execute(text("""update public.v2_workspace_billing_subscriptions set
+       status='active',
+       current_period_start=coalesce(current_period_end,now()),
+       current_period_end=coalesce(nullif(:next_date,'')::timestamptz,
+        greatest(coalesce(current_period_end,now()),now())+interval '1 month'),
+       grace_ends_at=null,cancel_at_period_end=false,
+       last_payment_reference=:ref,updated_at=now()
+       where paystack_subscription_code=:sub"""),
+       {"next_date":next_date,"ref":ref,"sub":sub_code})
+      return jsonify(ok=True,workspace_subscription_renewed=True)
   if event_type=="subscription.create":
    sub_code=str(data.get("subscription_code") or "")[:100];customer=data.get("customer") or {}
    email=str(customer.get("email") or "")[:180].lower()
@@ -1264,16 +1298,18 @@ def paystack_webhook():
       {"sub":sub_code,"invoice":invoice})
    return jsonify(ok=True)
   if event_type=="invoice.update":
-   sub=data.get("subscription") or {};sub_code=str(data.get("subscription_code") or sub.get("subscription_code") or "")[:100]
-   invoice_status=str(data.get("status") or "").lower();invoice=str(data.get("invoice_code") or data.get("id") or "")[:120]
-   if sub_code and invoice_status in ("success","paid"):
+   # invoice.update is a lifecycle notification, not independent proof of a
+   # captured payment. Only charge.success can restore or extend paid access.
+   sub=data.get("subscription") or {}
+   sub_code=str(data.get("subscription_code") or (sub.get("subscription_code") if isinstance(sub,dict) else "") or "")[:100]
+   invoice=str(data.get("invoice_code") or data.get("id") or "")[:120]
+   invoice_status=str(data.get("status") or "").lower()
+   if sub_code and invoice and invoice_status in ("success","paid"):
     with engine().begin() as c:
-     c.execute(text("""update public.v2_workspace_billing_subscriptions set status='active',
-      current_period_start=now(),current_period_end=coalesce(nullif(:next_date,'')::timestamptz,now()+interval '1 month'),
-      grace_ends_at=null,last_invoice_code=:invoice,updated_at=now()
-      where paystack_subscription_code=:sub"""),
-      {"sub":sub_code,"invoice":invoice,"next_date":str(data.get("next_payment_date") or "")})
-    return jsonify(ok=True)
+     c.execute(text("""update public.v2_workspace_billing_subscriptions
+      set last_invoice_code=:invoice,updated_at=now()
+      where paystack_subscription_code=:sub"""),{"sub":sub_code,"invoice":invoice})
+    return jsonify(ok=True,recorded=True)
    return jsonify(ok=True,ignored=True)
   if event_type=="subscription.not_renew":
    sub=data.get("subscription") or {};sub_code=str(data.get("subscription_code") or sub.get("subscription_code") or "")[:100]
