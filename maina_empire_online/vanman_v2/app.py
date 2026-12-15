@@ -609,6 +609,7 @@ def home():
     <p>Vanman brings customers, sales, finance, inventory, projects, people and customer support into one organised workspace — with clear access controls and tools that grow with your business.</p>
     <div class=vm-actions><a class=vm-button href="{{ url_for('signup') }}">Create your business workspace →</a><a class="vm-button alt" href="{{ url_for('vanman_features.public_plan_comparison') }}">Explore plans</a></div>
     <div class=vm-proof><span>One company workspace</span><span>Role-based permissions</span><span>Paystack-verified access</span></div>
+    <p class=vm-note><strong>PAYSTACK PAYMENT REQUIRED BEFORE PAID DASHBOARD ACCESS.</strong> Complete checkout and wait for verified payment confirmation before paid workspace tools unlock.</p>
    </div>
    <div class=vm-preview aria-label="Illustrative Vanman workspace dashboard">
     <div class=vm-preview-head><span>VANMAN ONE / WORKSPACE</span><small>BUSINESS OVERVIEW</small></div>
@@ -625,7 +626,7 @@ def home():
     <article class=vm-card><div class=vm-icon>05</div><h3>People &amp; Permissions</h3><p>Invite teammates, assign roles and control access to company data.</p></article>
     <article class=vm-card><div class=vm-icon>06</div><h3>Support &amp; Communications</h3><p>Handle customer requests, service history and team hand-offs.</p></article>
     <article class=vm-card><div class=vm-icon>07</div><h3>Analytics &amp; Growth</h3><p>Review operational indicators and reports from recorded business data.</p></article>
-    <article class=vm-card><div class=vm-icon>08</div><h3>Vanman Intelligence</h3><p>Use Gemini-powered assistance for business analysis and workflows.</p></article>
+    <article class=vm-card><div class=vm-icon>08</div><h3>Vanman Intelligence</h3><p>Use AI assistance for business analysis and repeatable workflows.</p></article>
     <article class=vm-card><div class=vm-icon>09</div><h3>Connect &amp; Developer</h3><p>Manage approved integrations, APIs, webhooks and developer access.</p></article>
     <article class=vm-card><div class=vm-icon>10</div><h3>Forecasts &amp; Planning</h3><p>Explore budgets, revenue scenarios and forward-looking decisions.</p></article>
     <article class=vm-card><div class=vm-icon>11</div><h3>Orders &amp; Invoices</h3><p>Review order status, invoices, payment records and fulfilment.</p></article>
