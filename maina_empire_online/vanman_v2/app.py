@@ -1364,7 +1364,7 @@ def crm_email_exists(conn, workspace_id, email, exclude_id=None):
  return bool(conn.execute(text("""
   select 1 from public.v2_crm_contacts
    where workspace_id=cast(:w as uuid) and lower(email)=:email
-     and (:exclude_id is null or id<>cast(:exclude_id as uuid))
+     and (cast(:exclude_id as uuid) is null or id<>cast(:exclude_id as uuid))
    limit 1
  """), {"w":workspace_id,"email":email,"exclude_id":exclude_id}).first())
 
