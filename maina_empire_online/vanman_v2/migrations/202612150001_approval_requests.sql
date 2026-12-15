@@ -81,6 +81,7 @@ create policy v2_approval_requests_admin_update
 
 revoke all on public.v2_approval_requests from anon;
 revoke delete, truncate, references, trigger on public.v2_approval_requests from authenticated;
-grant select, insert, update on public.v2_approval_requests to authenticated;
+grant select, insert on public.v2_approval_requests to authenticated;
+grant update (status, reviewed_by, reviewed_at) on public.v2_approval_requests to authenticated;
 
 commit;
