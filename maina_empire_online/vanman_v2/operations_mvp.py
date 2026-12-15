@@ -131,22 +131,6 @@ def register(app, helpers):
                     "visibility": "workspace_internal",
                 })
                 with user_db(user) as conn:
-                    # Serialize the technician/day slot before checking for overlaps.
-                    lock_key = "vanman-field-service:" + str(w["id"]) + ":" + technician.casefold() + ":" + day
-                    conn.execute(text("select pg_advisory_xact_lock(hashtextextended(:lock_key, 0))"),
-                                 {"lock_key": lock_key})
-                    conflict = conn.execute(text("""
-                        select 1 from public.v2_suite_records
-                         where workspace_id=cast(:w as uuid)
-                           and product_key='workflowgenius' and record_type='field_service_job'
-                           and status in ('open','in_progress')
-                           and due_at=cast(:day as date)
-                           and lower(metadata->>'technician')=lower(:technician)
-                           and metadata->>'service_time'=:time
-                         limit 1
-                    """), {"w": w["id"], "day": day, "technician": technician, "time": time_value}).first()
-                    if conflict:
-                        raise ValueError("That technician already has an active job at this date and time.")
                     conn.execute(text("""
                         insert into public.v2_suite_records
                           (id,workspace_id,created_by,product_key,record_type,title,
@@ -255,6 +239,22 @@ def register(app, helpers):
                     "report_status": "not_submitted",
                 })
                 with user_db(user) as conn:
+                    # Serialize the technician/day slot before checking for overlaps.
+                    lock_key = "vanman-field-service:" + str(w["id"]) + ":" + technician.casefold() + ":" + day
+                    conn.execute(text("select pg_advisory_xact_lock(hashtextextended(:lock_key, 0))"),
+                                 {"lock_key": lock_key})
+                    conflict = conn.execute(text("""
+                        select 1 from public.v2_suite_records
+                         where workspace_id=cast(:w as uuid)
+                           and product_key='workflowgenius' and record_type='field_service_job'
+                           and status in ('open','in_progress')
+                           and due_at=cast(:day as date)
+                           and lower(metadata->>'technician')=lower(:technician)
+                           and metadata->>'service_time'=:time
+                         limit 1
+                    """), {"w": w["id"], "day": day, "technician": technician, "time": time_value}).first()
+                    if conflict:
+                        raise ValueError("That technician already has an active job at this date and time.")
                     conn.execute(text("""
                         insert into public.v2_suite_records
                           (id,workspace_id,created_by,product_key,record_type,title,
