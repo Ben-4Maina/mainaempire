@@ -675,15 +675,94 @@ def home():
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
  }
  </style>
- <main class=vo>
- <section class=vo-hero>
-  <div>
+ <style>
+/* Vanman One homepage redesign: deliberately shared by public and signed-in views. */
+.vo{--vo-bg:#050505;--vo-panel:#0b0b0b;--vo-line:#292929;--vo-muted:#b8b8b8;--vo-white:#fff;color:#fff!important;width:100%;max-width:1240px;margin:0 auto;padding:0 0 30px;background:#000!important}
+.vo *{box-sizing:border-box}
+.vo a{color:inherit}
+.vo-hero{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(360px,.98fr);gap:clamp(28px,5vw,64px);align-items:center;padding:clamp(42px,6vw,82px) 0 50px;border-bottom:1px solid var(--vo-line)}
+.vo-hero-copy{max-width:690px}
+.vo .eyebrow{display:inline-flex;align-items:center;gap:9px;color:#c7c7c7!important;font-size:10px;font-weight:800;letter-spacing:.18em;text-transform:uppercase}
+.vo .eyebrow:before{content:"";width:20px;height:1px;background:#fff;opacity:.75}
+.vo-hero h1{max-width:760px;margin:18px 0 20px;color:#fff!important;font-size:clamp(42px,5.8vw,76px);font-weight:780;line-height:.99;letter-spacing:-.065em}
+.vo-hero h1 span{color:#a8a8a8!important}
+.vo-hero-copy>p{max-width:620px;margin:0;color:#c2c2c2!important;font-size:clamp(15px,1.35vw,18px);line-height:1.8}
+.vo-actions{display:flex;gap:11px;flex-wrap:wrap;margin:27px 0 22px}
+.vo .button{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 18px;border:1px solid #fff;border-radius:7px;background:#fff!important;color:#050505!important;font-size:12px;font-weight:800;text-decoration:none;letter-spacing:.01em;box-shadow:none!important;transition:background .16s,border-color .16s,transform .16s}
+.vo .button:hover{transform:translateY(-2px);background:#dedede!important;border-color:#dedede}
+.vo .button.secondary{background:#080808!important;color:#fff!important;border-color:#555!important}
+.vo .button.secondary:hover{background:#1b1b1b!important;border-color:#aaa!important}
+.vo-proof{display:flex;gap:18px;flex-wrap:wrap;margin-top:19px;color:#d0d0d0!important;font-size:10px;line-height:1.6}
+.vo-proof span:before{content:"✓";margin-right:7px;color:#fff}
+.vo-payment-note{max-width:640px;margin:20px 0 0;padding:13px 15px;border:1px solid #55462c;border-left:3px solid #d7b36b;border-radius:5px;background:#17130d;color:#f0dfbd;font-size:11px;line-height:1.7}
+.vo-preview{min-width:0;padding:17px;border:1px solid #414141;border-radius:13px;background:linear-gradient(145deg,#111,#050505);box-shadow:0 30px 90px #fff0}
+.vo-preview-top{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:5px 2px 15px;border-bottom:1px solid #303030;color:#fff;font-size:11px;font-weight:850;letter-spacing:.08em}
+.vo-preview-top small{color:#aaa!important;font-size:9px;font-weight:500;letter-spacing:.05em}
+.vo-preview-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:13px 0}
+.vo-preview-stat{min-width:0;padding:12px 10px;border:1px solid #303030;border-radius:7px;background:#0c0c0c}
+.vo-preview-stat small{display:block;min-height:24px;color:#aaa!important;font-size:8px;letter-spacing:.11em}
+.vo-preview-stat strong{display:block;color:#fff!important;font-size:22px;letter-spacing:-.05em}
+.vo-preview-stat em{display:block;margin-top:4px;color:#929292!important;font-size:8px;font-style:normal}
+.vo-preview-lower{display:grid;grid-template-columns:1.2fr .8fr;gap:9px}
+.vo-preview-panel{min-width:0;padding:13px;border:1px solid #303030;border-radius:7px;background:#0c0c0c}
+.vo-preview-panel h4{margin:0 0 13px;color:#eee!important;font-size:10px}
+.vo-bars{height:92px;display:flex;align-items:end;gap:7px;padding:0 3px;border-bottom:1px solid #555}
+.vo-bars i{display:block;flex:1;border-radius:3px 3px 0 0;background:linear-gradient(180deg,#fff,#777);opacity:.85}
+.vo-preview-caption{margin-top:11px;color:#999!important;font-size:8px;line-height:1.5}
+.vo-task{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #292929;color:#e5e5e5;font-size:9px}
+.vo-task:last-child{border:0}
+.vo-task span:last-child{color:#999!important}
+.vo-section{padding:clamp(42px,5vw,68px) 0;border-bottom:1px solid var(--vo-line)}
+.vo-section>h2,.vo-cta h2{max-width:790px;margin:13px 0 14px;color:#fff!important;font-size:clamp(29px,4vw,46px);line-height:1.08;letter-spacing:-.05em}
+.vo-muted{max-width:760px;margin:0;color:#bcbcbc!important;font-size:13px;line-height:1.8}
+.vo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:25px}
+.vo-card{display:flex;flex-direction:column;min-width:0;min-height:190px;padding:21px;border:1px solid #303030;border-radius:9px;background:#080808!important;color:#fff!important;transition:transform .16s,border-color .16s,background .16s}
+.vo-card:hover{transform:translateY(-3px);border-color:#777;background:#101010!important}
+.vo-icon{display:grid;place-items:center;width:34px;height:34px;margin-bottom:20px;border:1px solid #444;border-radius:8px;color:#fff;font-size:10px;font-weight:850;letter-spacing:.08em}
+.vo-card h3{margin:0 0 9px;color:#fff!important;font-size:15px;letter-spacing:-.02em}
+.vo-card p{margin:0;color:#aaa!important;font-size:11px;line-height:1.75}
+.vo-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:27px;border:1px solid #303030;border-radius:9px;background:#080808}
+.vo-step{min-width:0;padding:21px;border-right:1px solid #303030}
+.vo-step:last-child{border-right:0}
+.vo-step>b{color:#aaa;font-size:9px;letter-spacing:.14em}
+.vo-step h3{margin:18px 0 9px;color:#fff!important;font-size:14px}
+.vo-step p{margin:0;color:#aaa!important;font-size:11px;line-height:1.7}
+.vo-plan{min-height:100%;padding:23px}
+.vo-plan .eyebrow{font-size:9px}
+.vo-plan h3{margin:15px 0 8px;font-size:17px}
+.vo-plan .price{margin:14px 0;font-size:28px;font-weight:850;letter-spacing:-.04em;color:#fff}
+.vo-plan .price small{color:#aaa;font-size:10px;font-weight:500;letter-spacing:0}
+.vo-plan ul{display:grid;gap:9px;margin:16px 0 23px;padding:0;list-style:none}
+.vo-plan li{position:relative;padding-left:17px;color:#c1c1c1;font-size:10px;line-height:1.5}
+.vo-plan li:before{position:absolute;left:0;content:"✓";color:#fff}
+.vo-plan .button{width:100%;margin-top:auto}
+.vo-plan.featured{border-color:#aaa;background:linear-gradient(155deg,#181818,#080808)!important}
+.vo-plan.featured .button{background:#fff!important;color:#000!important}
+.vo-note{margin:18px 0 0;color:#999!important;font-size:9px;line-height:1.7}
+.vo-cta{display:flex;align-items:center;justify-content:space-between;gap:28px;margin:42px 0 0;padding:clamp(24px,4vw,42px);border:1px solid #454545;border-radius:11px;background:linear-gradient(120deg,#141414,#080808)}
+.vo-cta>div{max-width:720px}
+.vo-cta h2{margin:12px 0 8px;font-size:clamp(25px,3.2vw,36px)}
+.vo-cta p{margin:0;color:#aaa!important;font-size:12px;line-height:1.7}
+.vo-cta .button{flex:0 0 auto}
+.vo-footer-note{margin:20px 0 0;color:#888!important;text-align:center;font-size:9px;letter-spacing:.06em}
+.workspace-shell .wrap{background:#000!important;color:#fff!important}
+.workspace-shell .vo{max-width:1240px}
+@media(min-width:761px) and (max-width:1199px){.vo{padding-left:22px;padding-right:22px}.vo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.vo-hero{gap:26px}.vo-steps{grid-template-columns:repeat(2,minmax(0,1fr))}.vo-step:nth-child(2){border-right:0}.vo-step:nth-child(-n+2){border-bottom:1px solid #303030}}
+@media(min-width:1440px){.vo{max-width:1320px}.vo-hero{padding-top:92px;padding-bottom:65px}.vo-card{min-height:205px}}
+@media(max-width:760px){.vo{width:100%;padding-left:0;padding-right:0}.vo-hero{grid-template-columns:minmax(0,1fr);gap:28px;padding:34px 0 40px}.vo-hero h1{font-size:clamp(38px,10vw,54px)}.vo-grid{grid-template-columns:minmax(0,1fr)}.vo-steps{grid-template-columns:minmax(0,1fr)}.vo-step{border-right:0;border-bottom:1px solid #303030}.vo-step:last-child{border-bottom:0}.vo-cta{align-items:stretch;flex-direction:column}.vo-cta .button{width:100%}.vo-section{padding:42px 0}.vo-preview-lower{grid-template-columns:1fr}.vo-actions{display:grid;grid-template-columns:1fr}.vo-actions .button{width:100%}}
+@media(max-width:560px){.vo-hero{padding-top:28px}.vo-preview{padding:10px}.vo-preview-grid{gap:5px}.vo-preview-stat{padding:8px 6px}.vo-preview-stat strong{font-size:18px}.vo-preview-stat small{font-size:7px}.vo-section{padding:38px 0}.vo-card{min-height:0;padding:18px}.vo-cta{margin-top:30px;padding:22px}}
+@media(max-width:380px){.vo-hero h1{font-size:35px}.vo-preview-grid{gap:4px}.vo-preview-stat{padding:7px 5px}.vo-preview-stat strong{font-size:16px}.vo .button{font-size:11px}.vo-proof{gap:9px}}
+@media(prefers-reduced-motion:reduce){.vo *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+</style>
+<main class=vo>
+ <section class=vo-hero aria-labelledby=vanman-home-title>
+  <div class=vo-hero-copy>
    <div class=eyebrow>VANMAN ONE · THE BUSINESS PLATFORM</div>
-   <h1>All your business. Working as one.</h1>
+   <h1 id=vanman-home-title>All your business. Working as one.</h1>
    <p>Bring sales, finance, operations, people and customer service together in one connected workspace. Give your team the clarity to do the work — and give yourself a better view of the whole business.</p>
-   <div class=vo-actions><a class=button href="{{ url_for('signup') }}">Create your business workspace</a><a class="button secondary" href="{{ url_for('vanman_features.public_plan_comparison') }}">Explore plans</a>{% if user %}<a class="button secondary" href="{{ url_for('dashboard') }}">Open workspace</a>{% else %}<a class="button secondary" href="{{ url_for('login') }}">Sign in</a>{% endif %}</div>
+   <div class=vo-actions><a class=button href="{{ url_for('signup') }}">Create your business workspace <span aria-hidden=true>→</span></a><a class="button secondary" href="{{ url_for('vanman_features.public_plan_comparison') }}">Explore plans</a>{% if user %}<a class="button secondary" href="{{ url_for('dashboard') }}">Open workspace</a>{% else %}<a class="button secondary" href="{{ url_for('login') }}">Sign in</a>{% endif %}</div>
    <div class=vo-proof><span>One company workspace</span><span>Role-based access</span><span>Tools by plan</span></div>
-   <p class=vo-proof>PAYSTACK PAYMENT REQUIRED BEFORE DASHBOARD ACCESS. After choosing a plan, create your account and continue to Paystack to complete secure payment. Your workspace unlocks only after verified payment confirmation.</p>
+   <p class=vo-payment-note><strong>PAYSTACK PAYMENT REQUIRED BEFORE DASHBOARD ACCESS.</strong> After choosing a plan, create your account and continue to Paystack to complete secure checkout. Your workspace unlocks only after verified payment confirmation.</p>
   </div>
   <div class=vo-preview aria-label="Illustrative Vanman One workspace preview">
    <div class=vo-preview-top><span>VANMAN ONE <small> / WORKSPACE OVERVIEW</small></span><small>BUSINESS VIEW</small></div>
@@ -691,7 +770,7 @@ def home():
    <div class=vo-preview-lower><div class=vo-preview-panel><h4>Business performance</h4><div class=vo-bars><i style="height:30%"></i><i style="height:48%"></i><i style="height:40%"></i><i style="height:67%"></i><i style="height:56%"></i><i style="height:82%"></i><i style="height:72%"></i></div><div class=vo-preview-caption>Illustrative dashboard layout · real figures come from your workspace records</div></div><div class=vo-preview-panel><h4>Work at a glance</h4><div class=vo-task><span>Customer follow-ups</span><span>CRM</span></div><div class=vo-task><span>Invoices &amp; expenses</span><span>Finance</span></div><div class=vo-task><span>Orders &amp; stock</span><span>Ops</span></div><div class=vo-task><span>Team activities</span><span>People</span></div></div></div>
   </div>
  </section>
- <section class=vo-section><div class=eyebrow>ONE CONNECTED PLATFORM</div><h2>Everything your business needs to stay in sync.</h2><p class=vo-muted>Stop jumping between disconnected tools. Keep the essential parts of your business connected to the same organisation, team and customer records.</p>
+ <section class=vo-section id=platform><div class=eyebrow>ONE CONNECTED PLATFORM</div><h2>Everything your business needs to stay in sync.</h2><p class=vo-muted>Stop jumping between disconnected tools. Keep the essential parts of your business connected to the same organisation, team and customer records.</p>
   <div class=vo-grid>
    <article class=vo-card><div class=vo-icon>01</div><h3>CRM &amp; Sales</h3><p>Organise contacts, follow leads, manage opportunities and keep customer conversations connected.</p></article>
    <article class=vo-card><div class=vo-icon>02</div><h3>Finance &amp; Accounting</h3><p>Track income and expenses, manage invoices and understand the financial picture of your business.</p></article>
@@ -704,13 +783,13 @@ def home():
    <article class=vo-card><div class=vo-icon>09</div><h3>Connect &amp; Developer</h3><p>Connect approved applications, manage workspace integrations and build around controlled access.</p></article>
   </div>
  </section>
- <section class=vo-section><div class=eyebrow>HOW IT WORKS</div><h2>Start with your company. Build from there.</h2><p class=vo-muted>Set up your workspace around the business you actually run. Add the people and tools you need as your operations grow.</p>
+ <section class=vo-section id=how-it-works><div class=eyebrow>HOW IT WORKS</div><h2>Start with your company. Build from there.</h2><p class=vo-muted>Set up your workspace around the business you actually run. Add the people and tools you need as your operations grow.</p>
   <div class=vo-steps><div class=vo-step><b>STEP 01</b><h3>Choose your plan</h3><p>Compare Starter, Growth and Scale before creating your workspace.</p></div><div class=vo-step><b>STEP 02</b><h3>Create your account</h3><p>Enter your name, email and business name. Your dashboard stays locked while payment is pending.</p></div><div class=vo-step><b>STEP 03</b><h3>Pay securely with Paystack</h3><p>Complete the selected monthly plan checkout. Vanman waits for signed payment confirmation.</p></div><div class=vo-step><b>STEP 04</b><h3>Unlock your dashboard</h3><p>Your workspace and included tools open only after Paystack confirms successful payment.</p></div></div>
  </section>
- <section class=vo-section><div class=eyebrow>PLANS FOR EVERY STAGE</div><h2>Choose the workspace that fits your business.</h2><p class=vo-muted>Start with the essentials and move to broader capabilities as your team and operations expand.</p>
+ <section class=vo-section id=plans><div class=eyebrow>PLANS FOR EVERY STAGE</div><h2>Choose the workspace that fits your business.</h2><p class=vo-muted>Start with the essentials and move to broader capabilities as your team and operations expand.</p>
   <div class=vo-grid>
    <article class="vo-card vo-plan"><div class=eyebrow>STARTER</div><h3>Get organised</h3><div class=price>KSh 1,000<small> / month</small></div><p>For individuals and small teams establishing consistent business processes.</p><ul><li>Core customer and sales records</li><li>Basic income and expense tracking</li><li>Essential order and operations tools</li><li>Starter reports and AI guidance</li></ul><a class="button secondary full" href="{{ url_for('vanman_features.public_plan_comparison') }}">View plan &amp; pay with Paystack</a></article>
-   <article class="vo-card vo-plan featured"><div class=eyebrow>GROWTH</div><h3>Connect your team</h3><div class=price>KSh 2,500<small> / month</small></div><p>For growing teams that need deeper insight and coordination.</p><ul><li>Expanded CRM and sales workflows</li><li>Profitability and cash-flow insights</li><li>Inventory and supplier workflows</li><li>Team collaboration and approvals</li></ul><a class="button full" href="{{ url_for('vanman_features.public_plan_comparison') }}">View plan &amp; pay with Paystack</a></article>
+   <article class="vo-card vo-plan featured"><div class=eyebrow>GROWTH · MOST POPULAR</div><h3>Connect your team</h3><div class=price>KSh 2,500<small> / month</small></div><p>For growing teams that need deeper insight and coordination.</p><ul><li>Expanded CRM and sales workflows</li><li>Profitability and cash-flow insights</li><li>Inventory and supplier workflows</li><li>Team collaboration and approvals</li></ul><a class="button full" href="{{ url_for('vanman_features.public_plan_comparison') }}">View plan &amp; pay with Paystack</a></article>
    <article class="vo-card vo-plan"><div class=eyebrow>SCALE</div><h3>Manage more complexity</h3><div class=price>KSh 5,000<small> / month</small></div><p>For established organisations coordinating larger operations.</p><ul><li>Advanced customer and pipeline tools</li><li>Consolidated finance and forecasting</li><li>Multi-team operations visibility</li><li>Advanced permissions and reporting</li></ul><a class="button secondary full" href="{{ url_for('vanman_features.public_plan_comparison') }}">View plan &amp; pay with Paystack</a></article>
    <article class="vo-card vo-plan"><div class=eyebrow>ENTERPRISE</div><h3>Fit your organisation</h3><div class=price>Custom</div><p>For organisations requiring tailored structure and implementation scope.</p><ul><li>Custom organisation structure</li><li>Agreed integrations and reporting</li><li>Custom permissions and service scope</li><li>Implementation planning</li></ul><a class="button secondary full" href="mailto:vanmanltd052@gmail.com?subject=Vanman%20One%20Enterprise">Contact sales</a></article>
   </div>
@@ -718,8 +797,7 @@ def home():
  </section>
  <section class=vo-cta><div><div class=eyebrow>YOUR BUSINESS, CONNECTED</div><h2>Give your company one place to move forward.</h2><p>Create your client account, add your company or business name, and bring your business operations into one workspace.</p></div><a class=button href="{{ url_for('signup') }}">Create your Vanman One account</a></section>
  <p class=vo-footer-note>Vanman One · One workspace for the work that runs your business.</p>
- </main>""",products=PUBLIC_PRODUCTS.values())
-
+</main>""")
 
 
 def safe_next_path(value):
@@ -727,6 +805,7 @@ def safe_next_path(value):
  if value.startswith("/") and not value.startswith("//") and "\\" not in value and "\r" not in value and "\n" not in value:
   return value
  return ""
+
 
 AUTH="""<section class=auth><div class=eyebrow>ONE VANMAN ACCOUNT</div><h1>{{ 'Create your workspace' if mode=='signup' else 'Welcome back' }}</h1><p>Use the same account to access every division, subsidiary, product and service you are authorised to use. You will not need a separate login for each area.</p><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}"><input type=hidden name=division value="{{ division or '' }}"><input type=hidden name=branch value="{{ branch or '' }}"><input type=hidden name=next value="{{ next_path or '' }}">{% if mode=='signup' %}<label class=field>Your full name<input name=full_name required minlength=2 maxlength=120 autocomplete=name></label><label class=field>Company or business name<input name=company_name required minlength=2 maxlength=100 autocomplete=organization placeholder='Enter your registered or trading name'></label>{% endif %}<label class=field>Email<input type=email name=email required autocomplete=email></label><label class=field>Password<input type=password name=password required autocomplete="{{ 'new-password' if mode=='signup' else 'current-password' }}" minlength="{{ 12 if mode=='signup' else 1 }}"></label><button class='button full'>{{ 'Create one Vanman account' if mode=='signup' else 'Sign in to Vanman' }}</button></form><p>{% if mode=='signup' %}Already registered? <a href="{{ url_for('login',division=division,branch=branch,next=next_path) }}">Sign in</a>{% else %}New to Vanman? <a href="{{ url_for('signup',division=division,branch=branch,next=next_path) }}">Create account</a>{% endif %}</p></section>"""
 @app.route("/signup",methods=["GET","POST"])
