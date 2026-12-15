@@ -15,7 +15,6 @@ from sqlalchemy import text
 
 bp = Blueprint("vanman_ops_mvp", __name__)
 
-WRITER_ROLES = frozenset({"owner", "admin", "member"})
 APPROVER_ROLES = frozenset({"owner", "admin"})
 MAX_MESSAGE = 4000
 MAX_ARTICLE = 12000
@@ -63,8 +62,21 @@ def valid_job_transition(current, target):
     return target
 
 
-def can_write(workspace_context):
-    return bool(workspace_context and workspace_context.get("role") in WRITER_ROLES)
+def can_write(workspace_context, permission):
+    """Check a named capability instead of granting writes by broad role label."""
+    from vanman_v2.role_permissions import role_has_permission
+    return bool(workspace_context and role_has_permission(workspace_context.get("role"), permission))
+
+
+def can_write_any(workspace_context, permissions):
+    return any(can_write(workspace_context, permission) for permission in permissions)
+
+
+def can_request_approval(workspace_context):
+    """Members with a relevant operational capability may request review."""
+    return can_write_any(workspace_context, (
+        "finance.write", "automation.write", "support.write", "integrations.write"
+    ))
 
 
 def can_approve(workspace_context):
@@ -101,7 +113,7 @@ def register(app, helpers):
         user = current_user()
         w = workspace(user)
         if request.method == "POST":
-            if not can_write(w):
+            if not can_write(w, "team.message"):
                 abort(403)
             try:
                 subject = clean_text(request.form.get("subject"), "subject", 2, 180)
@@ -138,7 +150,7 @@ def register(app, helpers):
         <small>{{ r.metadata.get('author','Team member') }} · {{ r.created_at.strftime('%d %b %Y, %H:%M') }}</small>
         <p style="white-space:pre-wrap;overflow-wrap:anywhere">{{ r.details }}</p></article>
         {% else %}<p class=muted>No internal messages yet.</p>{% endfor %}</section></div>
-        """, rows=rows, can_write=can_write(w))
+        """, rows=rows, can_write=can_write(w, "team.message"))
 
     @bp.route("/app/knowledge", methods=["GET", "POST"])
     @require_login
@@ -146,7 +158,7 @@ def register(app, helpers):
         user = current_user()
         w = workspace(user)
         if request.method == "POST":
-            if not can_write(w):
+            if not can_write_any(w, ("support.write", "automation.write")):
                 abort(403)
             try:
                 title = clean_text(request.form.get("title"), "article title", 2, 180)
@@ -190,7 +202,7 @@ def register(app, helpers):
         <section class=panel><h2>Search the library</h2><form method=get><label class=field>Search title, category or content<input name=q value="{{ query }}" maxlength=100 placeholder="Search procedures and answers"></label><button class="button secondary">Search</button></form>
         {% for r in rows %}<article class=row style="display:block"><strong>{{ r.title }}</strong><small>{{ r.metadata.get('category','General') }} · {{ r.created_at.strftime('%d %b %Y') }} · {{ r.metadata.get('author','Team member') }}</small><p style="white-space:pre-wrap;overflow-wrap:anywhere">{{ r.details }}</p></article>
         {% else %}<p class=muted>No matching articles. Add the first guide above.</p>{% endfor %}</section></div>
-        """, rows=rows, query=query, can_write=can_write(w))
+        """, rows=rows, query=query, can_write=can_write_any(w, ("support.write", "automation.write")))
 
     @bp.route("/app/field-service", methods=["GET", "POST"])
     @require_login
@@ -198,7 +210,7 @@ def register(app, helpers):
         user = current_user()
         w = workspace(user)
         if request.method == "POST":
-            if not can_write(w):
+            if not can_write_any(w, ("tasks.write", "sales.write", "support.write")):
                 abort(403)
             try:
                 customer = clean_text(request.form.get("customer"), "customer name", 2, 140)
@@ -258,14 +270,14 @@ def register(app, helpers):
         <form method=post action="{{ url_for('vanman_ops_mvp.service_report',job_id=r.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Customer service report<textarea name=service_report rows=3 maxlength=5000 required placeholder="Work completed, findings, customer feedback and follow-up needed"></textarea></label><button class="button small secondary">Save service report</button></form>{% endif %}
         {% if r.metadata.get('service_report') %}<p style="white-space:pre-wrap">{{ r.metadata.get('service_report') }}</p>{% endif %}</article>
         {% else %}<p class=muted>No field jobs scheduled yet.</p>{% endfor %}</section></div>
-        """, rows=rows, can_write=can_write(w))
+        """, rows=rows, can_write=can_write_any(w, ("tasks.write", "sales.write", "support.write")))
 
     @bp.post("/app/field-service/<job_id>/status")
     @require_login
     def update_job_status(job_id):
         user = current_user()
         w = workspace(user)
-        if not can_write(w):
+        if not can_write_any(w, ("tasks.write", "sales.write", "support.write")):
             abort(403)
         target = str(request.form.get("status") or "").strip()
         try:
@@ -293,7 +305,7 @@ def register(app, helpers):
     def service_report(job_id):
         user = current_user()
         w = workspace(user)
-        if not can_write(w):
+        if not can_write_any(w, ("tasks.write", "sales.write", "support.write")):
             abort(403)
         try:
             report = clean_text(request.form.get("service_report"), "service report", 2, MAX_REPORT)
@@ -326,7 +338,7 @@ def register(app, helpers):
         w = workspace(user)
         from vanman_v2.approvals import ALLOWED_ACTIONS, request_approval
         if request.method == "POST":
-            if not can_write(w):
+            if not can_request_approval(w):
                 abort(403)
             try:
                 payload = json.loads(request.form.get("payload") or "")
@@ -367,7 +379,7 @@ def register(app, helpers):
         <form method=post action="{{ url_for('vanman_ops_mvp.decide_approval_route',approval_id=item.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><input type=hidden name=decision value=rejected><button class="button small secondary">Reject</button></form></div>{% endif %}</article>
         {% else %}<p class=muted>No approval requests yet.</p>{% endfor %}</section></div>
         """, rows=rows, actions=sorted(ALLOWED_ACTIONS), actor=actor_id(user),
-            can_write=can_write(w), can_approve=can_approve(w))
+            can_write=can_request_approval(w), can_approve=can_approve(w))
 
     @bp.post("/app/approvals/<approval_id>")
     @require_login
