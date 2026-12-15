@@ -243,12 +243,12 @@ def register(app, h):
             abort(400)
         digits = ""
         if channel == "mpesa":
-            digits = re.sub(r"\\D", "", request.form.get("phone", ""))
+            digits = re.sub(r"\D", "", request.form.get("phone", ""))
             if len(digits) == 10 and digits.startswith("0"):
                 digits = "254" + digits[1:]
             elif len(digits) == 9 and digits[0] in ("1", "7"):
                 digits = "254" + digits
-            if not re.fullmatch(r"254[17]\\d{8}", digits):
+            if not re.fullmatch(r"254[17]\d{8}", digits):
                 flash("Enter a valid Kenyan M-PESA number, such as 0712345678.", "error")
                 return redirect(url_for("vanman_features.plan_center", selected_plan=plan_key))
         plan_code = os.getenv("PAYSTACK_PLAN_" + plan_key.upper(), "").strip()
