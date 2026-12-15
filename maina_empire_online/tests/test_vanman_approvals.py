@@ -1,4 +1,5 @@
 import unittest
+from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
 from vanman_v2.approvals import (
@@ -76,6 +77,16 @@ class ApprovalValidationTests(unittest.TestCase):
         expired = datetime.now(timezone.utc) - timedelta(minutes=1)
         with self.assertRaisesRegex(ApprovalError, "expired"):
             decide_status("pending", "approved", expired, authorized=True)
+
+    def test_migration_creates_workspace_scoped_table_and_restricts_decisions(self):
+        migration = Path("vanman_v2/migrations/202612150001_approval_requests.sql").read_text()
+        self.assertIn("create table if not exists public.v2_approval_requests", migration)
+        self.assertIn("unique (workspace_id, idempotency_key)", migration)
+        self.assertIn("alter table public.v2_approval_requests enable row level security", migration)
+        self.assertIn("m.role in ('owner','admin')", migration)
+        self.assertIn("requested_by = (select auth.uid())::text", migration)
+        self.assertIn("grant update (status, reviewed_by, reviewed_at)", migration)
+        self.assertIn("revoke all on public.v2_approval_requests from anon", migration)
 
 
 if __name__ == "__main__":
