@@ -31,7 +31,7 @@ class VanmanFinanceMvpValidationTests(unittest.TestCase):
             "status": "open", "due_at": "2026-12-20", "metadata": {"invoice_number": "VM-1"}
         }])
         self.assertIn("record_type,reference,description,amount_kes,date,status", content)
-        self.assertIn("','=HYPERLINK", content)
+        self.assertIn("VM-1,'=HYPERLINK", content)
         self.assertIn("VM-1", content)
 
     def test_finance_routes_require_finance_permissions(self):
