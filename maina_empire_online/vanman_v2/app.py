@@ -683,6 +683,7 @@ def home():
    <p>Bring sales, finance, operations, people and customer service together in one connected workspace. Give your team the clarity to do the work — and give yourself a better view of the whole business.</p>
    <div class=vo-actions><a class=button href="{{ url_for('signup') }}">Create your business workspace</a><a class="button secondary" href="{{ url_for('vanman_features.public_plan_comparison') }}">Explore plans</a>{% if user %}<a class="button secondary" href="{{ url_for('dashboard') }}">Open workspace</a>{% else %}<a class="button secondary" href="{{ url_for('login') }}">Sign in</a>{% endif %}</div>
    <div class=vo-proof><span>One company workspace</span><span>Role-based access</span><span>Tools by plan</span></div>
+   <p class=vo-proof>PAYSTACK PAYMENT REQUIRED BEFORE DASHBOARD ACCESS. After choosing a plan, create your account and continue to Paystack to complete secure payment. Your workspace unlocks only after verified payment confirmation.</p>
   </div>
   <div class=vo-preview aria-label="Illustrative Vanman One workspace preview">
    <div class=vo-preview-top><span>VANMAN ONE <small> / WORKSPACE OVERVIEW</small></span><small>BUSINESS VIEW</small></div>
