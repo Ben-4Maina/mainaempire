@@ -84,6 +84,8 @@ class ApprovalValidationTests(unittest.TestCase):
         self.assertIn("unique (workspace_id, idempotency_key)", migration)
         self.assertIn("alter table public.v2_approval_requests enable row level security", migration)
         self.assertIn("m.role in ('owner','admin')", migration)
+        self.assertIn("reviewed_by = (select auth.uid())::text", migration)
+        self.assertIn("status in ('approved','rejected')", migration)
         self.assertIn("requested_by = (select auth.uid())::text", migration)
         self.assertIn("grant update (status, reviewed_by, reviewed_at)", migration)
         self.assertIn("revoke all on public.v2_approval_requests from anon", migration)
