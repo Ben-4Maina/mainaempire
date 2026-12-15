@@ -4,6 +4,7 @@ from vanman_v2.operations_mvp import (
     clean_text,
     valid_schedule,
     can_write,
+    calculate_job_cost,
     can_write_any,
     can_request_approval,
     can_approve,
@@ -34,6 +35,12 @@ class VanmanOperationsMvpTests(unittest.TestCase):
             with self.subTest(value=value):
                 with self.assertRaises(ValueError):
                     nonnegative_decimal(value, "materials cost")
+
+    def test_field_job_cost_includes_materials_and_labour(self):
+        self.assertEqual(calculate_job_cost("1500.25", "2.5", "800"), Decimal("3500.25"))
+        self.assertEqual(calculate_job_cost("0", "0", "0"), Decimal("0.00"))
+        with self.assertRaises(ValueError):
+            calculate_job_cost("-1", "2", "800")
 
     def test_field_job_status_moves_forward_only(self):
         self.assertEqual(valid_job_transition("open", "in_progress"), "in_progress")
