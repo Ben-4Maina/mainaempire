@@ -263,7 +263,7 @@ def register(app, h):
                 values(:ref,cast(:w as uuid),cast(:u as uuid),:plan,:amount,'KES','initiated',:email,:code)"""),
                 {"ref": reference, "w": w["id"], "u": user["id"], "plan": plan_key,
                  "amount": amount, "email": user.get("email", "").lower(),
-                 "code": plan_code if channel == "card" else None})
+                 "code": plan_code if channel == "card" else ""})
         try:
             metadata = {"billing_type": "workspace_tier", "workspace_id": w["id"],
                         "plan_key": plan_key, "plan_amount_kes": amount}
