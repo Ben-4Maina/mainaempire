@@ -629,12 +629,55 @@ def home():
   .vm-kpi small,.vm-kpi em{font-size:7px}
   .vm-navlinks a{font-size:10px}
  }
+
+ /* Visual match pass: blue hero, clean white sections, structured navigation and footer. */
+ .public-shell .wrap{width:100%!important;max-width:none!important;margin:0 auto!important;padding:0!important}
+ .vm-home{--vm-line:#e0e8f3;--vm-muted:#64748b;max-width:none;width:100%;padding:0 max(24px,calc((100% - 1240px)/2));border-radius:0;background:#f6f9fe;color:#15233b;overflow:hidden}
+ .vm-home .vm-nav{position:relative;background:#fff;margin:0 calc(-1 * max(24px,calc((100vw - 1240px)/2)));padding:16px max(24px,calc((100vw - 1240px)/2));border-bottom:1px solid #e6edf6;box-shadow:0 4px 18px #17345a0a}
+ .vm-home .vm-wordmark{color:#10213d}.vm-home .vm-wordmark small{color:#72839c}
+ .vm-home .vm-mark{background:linear-gradient(145deg,#69baff,#3168d8);color:#fff}
+ .vm-home .vm-navlinks{gap:clamp(10px,1.5vw,21px)}
+ .vm-home .vm-navlinks a{color:#34445e;font-size:12px;font-weight:650}
+ .vm-home .vm-navlinks a:hover{color:#1e63c9}
+ .vm-home .vm-navlinks .vm-nav-cta{background:#2468d5;color:#fff;border-color:#2468d5;padding:11px 17px}
+ .vm-home .vm-hero{position:relative;isolation:isolate;margin:0 calc(-1 * max(24px,calc((100vw - 1240px)/2)));padding:clamp(58px,7vw,92px) max(24px,calc((100vw - 1240px)/2)) 76px;background:radial-gradient(ellipse at 82% 8%,#24579a 0%,transparent 42%),linear-gradient(120deg,#071b38 0%,#102f58 55%,#0b1c39 100%);box-shadow:0 0 0 100vmax #0b1c39;clip-path:inset(0 -100vmax)}
+ .vm-home .vm-hero h1{font-size:clamp(46px,5.5vw,72px);max-width:660px}
+ .vm-home .vm-hero-copy>p{font-size:15px;max-width:590px}
+ .vm-home .vm-preview{background:linear-gradient(145deg,#18385e,#0a172a);border-color:#54769e;box-shadow:0 28px 75px #0006}
+ .vm-home .vm-section{color:#16243b;border-color:#e3eaf3}
+ .vm-home .vm-section h2{color:#142541}
+ .vm-home .vm-section-intro{color:#61718a}
+ .vm-home .vm-card{background:#fff;border-color:#e0e8f2;box-shadow:0 8px 24px #19385b0b;color:#182943}
+ .vm-home .vm-card h3{color:#182943}
+ .vm-home .vm-card p,.vm-home .vm-plan li{color:#61718a}
+ .vm-home .vm-icon{background:#eaf2ff;color:#2866c8}
+ .vm-home .vm-division{background:#fff;border-color:#e0e8f2;color:#182943;box-shadow:0 6px 20px #19385b08}
+ .vm-home .vm-division span{color:#61718a}
+ .vm-home .vm-steps{background:#fff;border-color:#e0e8f2}
+ .vm-home .vm-step{border-color:#e0e8f2}
+ .vm-home .vm-step h3{color:#182943}
+ .vm-home .vm-step p{color:#61718a}
+ .vm-home .vm-price{color:#142541}
+ .vm-home .vm-price small{color:#71819a}
+ .vm-home .vm-plan.featured{background:linear-gradient(155deg,#f0f6ff,#fff);border-color:#78a7ec;box-shadow:0 14px 34px #2868c51a}
+ .vm-home .vm-cta{background:linear-gradient(115deg,#102d54,#173e70);border-color:#2d5d94}
+ .vm-home .vm-footer{margin:48px calc(-1 * max(24px,calc((100vw - 1240px)/2))) 0;padding:42px max(24px,calc((100vw - 1240px)/2)) 18px;background:#08172b;color:#dce7f5;text-align:left;letter-spacing:normal}
+ .vm-footer-grid{display:grid;grid-template-columns:1.6fr repeat(3,1fr);gap:34px;padding-bottom:30px}
+ .vm-footer-grid>div{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+ .vm-footer-grid b{color:#fff;font-size:12px;margin-bottom:4px}
+ .vm-footer-grid a{color:#aebfd4;font-size:11px;text-decoration:none}
+ .vm-footer-grid a:hover{color:#fff}
+ .vm-footer-brand p{max-width:260px;color:#91a6c0;font-size:11px;line-height:1.7}
+ .vm-footer-bottom{display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap;padding-top:16px;border-top:1px solid #263b55;color:#8499b5;font-size:9px}
+ @media(max-width:900px){.vm-home .vm-navlinks{flex-basis:100%;justify-content:flex-start}.vm-footer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+ @media(max-width:620px){.vm-home{padding:0 15px}.vm-home .vm-nav{margin:0 -15px;padding:14px 15px}.vm-home .vm-navlinks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:7px}.vm-home .vm-navlinks a{justify-content:center;min-height:39px;padding:8px 5px;border:1px solid #e0e8f2;border-radius:8px;background:#f8faff;font-size:10px}.vm-home .vm-navlinks .vm-nav-cta{background:#2468d5;border-color:#2468d5}.vm-home .vm-hero{margin:0 -15px;padding:40px 15px 48px}.vm-home .vm-hero h1{font-size:clamp(38px,10vw,52px)}.vm-home .vm-footer{margin:36px -15px 0;padding:30px 15px 16px}.vm-footer-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 18px}.vm-footer-brand{grid-column:1/-1}.vm-footer-bottom{display:grid;gap:8px}}
+ @media(max-width:360px){.vm-home{padding:0 10px}.vm-home .vm-nav{margin:0 -10px;padding:12px 10px}.vm-home .vm-hero{margin:0 -10px;padding:34px 10px 40px}.vm-home .vm-footer{margin:30px -10px 0;padding:26px 10px 14px}.vm-footer-grid{gap:18px 12px}.vm-footer-grid a{font-size:10px}}
  @media(prefers-reduced-motion:reduce){.vm-home *{scroll-behavior:auto!important;transition:none!important}}
  </style>
  <main class=vm-home>
   <nav class=vm-nav aria-label="Vanman main navigation">
    <a class=vm-wordmark href="{{ url_for('home') }}"><span class=vm-mark>V</span><span>VANMAN ONE<small>UNIFIED BUSINESS OPERATING SYSTEM</small></span></a>
-   <div class=vm-navlinks><a href="#platform">Platform</a><a href="#divisions">Divisions</a><a href="#how-it-works">How it works</a><a href="{{ url_for('vanman_features.public_plan_comparison') }}">Pricing</a><a href="{{ url_for('login') }}">Sign in</a><a class=vm-nav-cta href="{{ url_for('signup') }}">Get started →</a></div>
+   <div class=vm-navlinks><a href="#platform">Products⌄</a><a href="#divisions">Solutions⌄</a><a href="{{ url_for('vanman_features.public_plan_comparison') }}">Pricing</a><a href="#how-it-works">Resources⌄</a><a href="#company">Company⌄</a><a href="{{ url_for('login') }}">Sign in</a><a class=vm-nav-cta href="{{ url_for('signup') }}">Get started →</a></div>
   </nav>
   <section class=vm-hero>
    <div class=vm-hero-copy><div class=vm-eyebrow>One connected business workspace</div>
@@ -682,7 +725,15 @@ def home():
    <p class=vm-note>Feature availability depends on plan entitlements, workspace role and configured integrations. Payment history and existing access grants are not changed by this public page.</p>
   </section>
   <section class=vm-cta><div><div class=vm-eyebrow>Bring your business together</div><h2>One workspace. Clearer work. Better visibility.</h2><p>Create your Vanman account, set up your business workspace and choose the tools that fit your operations.</p></div><a class=vm-button href="{{ url_for('signup') }}">Create your workspace →</a></section>
-  <p class=vm-footer>VANMAN ONE · UNIFIED BUSINESS OPERATING SYSTEM</p>
+  <footer class="vm-footer" id="company">
+   <div class="vm-footer-grid">
+    <div class="vm-footer-brand"><a class=vm-wordmark href="{{ url_for('home') }}"><span class=vm-mark>V</span><span>VANMAN ONE<small>UNIFIED BUSINESS OPERATING SYSTEM</small></span></a><p>One connected workspace for the work that keeps your business moving.</p></div>
+    <div><b>Platform</b><a href="#platform">Products</a><a href="#divisions">Solutions</a><a href="{{ url_for('vanman_features.public_plan_comparison') }}">Pricing</a></div>
+    <div><b>Get started</b><a href="{{ url_for('signup') }}">Create account</a><a href="{{ url_for('login') }}">Sign in</a><a href="#how-it-works">How it works</a></div>
+    <div><b>Company & support</b><a href="mailto:vanmanltd052@gmail.com">Contact Vanman</a><a href="mailto:vanmanltd052@gmail.com?subject=Vanman%20Support">Support</a><a href="#company">About Vanman</a></div>
+   </div>
+   <div class="vm-footer-bottom"><span>© Vanman One · Unified Business Operating System</span><span>Secure access · Paystack-verified payments</span></div>
+  </footer>
  </main>""")
 
 def safe_next_path(value):
