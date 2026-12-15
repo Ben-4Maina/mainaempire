@@ -1316,6 +1316,13 @@ def paystack_webhook():
        where paystack_subscription_code=:sub"""),
        {"next_date":next_date,"ref":ref,"sub":sub_code})
       return jsonify(ok=True,workspace_subscription_renewed=True)
+  if event_type=="charge.failed":
+   ref=str(data.get("reference") or "")
+   if ref:
+    with engine().begin() as c:
+     c.execute(text("""update public.v2_payment_transactions set status='failed',updated_at=now()
+      where provider_reference=:r and status in ('initiated','pending')"""),{"r":ref})
+   return jsonify(ok=True)
   if event_type=="subscription.create":
    sub_code=str(data.get("subscription_code") or "")[:100];customer=data.get("customer") or {}
    email=str(customer.get("email") or "")[:180].lower()
