@@ -152,7 +152,7 @@ class WorkspaceBillingWebhookTests(unittest.TestCase):
         self.assertEqual(checkout_status, "pending")
         self.assertEqual(billing_count, 0)
 
-    def test_failed_invoice_enters_grace_and_successful_invoice_recovers(self):
+    def test_invoice_update_alone_does_not_restore_access_after_failed_payment(self):
         self._post("charge.success", {
             "reference": REFERENCE, "currency": "KES", "status": "success", "amount": 250000,
             "subscription": {"subscription_code": SUBSCRIPTION_CODE},
@@ -162,27 +162,134 @@ class WorkspaceBillingWebhookTests(unittest.TestCase):
             "subscription": {"subscription_code": SUBSCRIPTION_CODE}, "invoice_code": "INV-FAILED-1"
         })
         self.assertEqual(failed.status_code, 200)
-        with self.db.connect() as conn:
-            past_due = conn.execute(text("""
-                select status,grace_ends_at from public.v2_workspace_billing_subscriptions
-                where workspace_id=cast(:w as uuid)
-            """), {"w": WORKSPACE}).mappings().one()
-        self.assertEqual(past_due["status"], "past_due")
-        self.assertIsNotNone(past_due["grace_ends_at"])
-
-        recovered = self._post("invoice.update", {
+        invoice = self._post("invoice.update", {
             "subscription": {"subscription_code": SUBSCRIPTION_CODE},
             "status": "success", "invoice_code": "INV-PAID-2",
         })
-        self.assertEqual(recovered.status_code, 200)
+        self.assertEqual(invoice.status_code, 200)
         with self.db.connect() as conn:
-            active = conn.execute(text("""
-                select status,grace_ends_at,last_invoice_code from public.v2_workspace_billing_subscriptions
+            state = conn.execute(text("""
+                select status,grace_ends_at,last_invoice_code,last_payment_reference
+                from public.v2_workspace_billing_subscriptions
                 where workspace_id=cast(:w as uuid)
             """), {"w": WORKSPACE}).mappings().one()
-        self.assertEqual(active["status"], "active")
-        self.assertIsNone(active["grace_ends_at"])
-        self.assertEqual(active["last_invoice_code"], "INV-PAID-2")
+        self.assertEqual(state["status"], "past_due")
+        self.assertIsNotNone(state["grace_ends_at"])
+        self.assertEqual(state["last_invoice_code"], "INV-PAID-2")
+        self.assertEqual(state["last_payment_reference"], REFERENCE)
+
+    def test_duplicate_failed_invoice_does_not_restart_grace_period(self):
+        self._post("charge.success", {
+            "reference": REFERENCE, "currency": "KES", "status": "success", "amount": 250000,
+            "subscription": {"subscription_code": SUBSCRIPTION_CODE},
+            "customer": {"email": "billing@example.test"},
+        })
+        payload = {
+            "subscription": {"subscription_code": SUBSCRIPTION_CODE},
+            "invoice_code": "INV-FAILED-DUPLICATE",
+        }
+        first = self._post("invoice.payment_failed", payload)
+        with self.db.connect() as conn:
+            first_grace_end = conn.execute(text("""
+                select grace_ends_at from public.v2_workspace_billing_subscriptions
+                where workspace_id=cast(:w as uuid)
+            """), {"w": WORKSPACE}).scalar_one()
+        second = self._post("invoice.payment_failed", payload)
+        with self.db.connect() as conn:
+            second_grace_end = conn.execute(text("""
+                select grace_ends_at from public.v2_workspace_billing_subscriptions
+                where workspace_id=cast(:w as uuid)
+            """), {"w": WORKSPACE}).scalar_one()
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 200)
+        self.assertTrue(second.get_json().get("duplicate"))
+        self.assertEqual(second_grace_end, first_grace_end)
+
+    def test_successful_recurring_charge_recovers_grace_and_extends_paid_period(self):
+        self._post("charge.success", {
+            "reference": REFERENCE, "currency": "KES", "status": "success", "amount": 250000,
+            "subscription": {"subscription_code": SUBSCRIPTION_CODE},
+            "customer": {"email": "billing@example.test"},
+        })
+        with self.db.connect() as conn:
+            before = conn.execute(text("""
+                select current_period_end from public.v2_workspace_billing_subscriptions
+                where workspace_id=cast(:w as uuid)
+            """), {"w": WORKSPACE}).scalar_one()
+        self._post("invoice.payment_failed", {
+            "subscription": {"subscription_code": SUBSCRIPTION_CODE}, "invoice_code": "INV-FAILED-1"
+        })
+        renewal = self._post("charge.success", {
+            "reference": "PAYSTACK-RENEWAL-001", "currency": "KES", "status": "success",
+            "amount": 250000, "subscription": {"subscription_code": SUBSCRIPTION_CODE},
+        })
+        self.assertEqual(renewal.status_code, 200)
+        self.assertTrue(renewal.get_json().get("workspace_subscription_renewed"))
+        with self.db.connect() as conn:
+            state = conn.execute(text("""
+                select status,grace_ends_at,current_period_end,last_payment_reference
+                from public.v2_workspace_billing_subscriptions
+                where workspace_id=cast(:w as uuid)
+            """), {"w": WORKSPACE}).mappings().one()
+        self.assertEqual(state["status"], "active")
+        self.assertIsNone(state["grace_ends_at"])
+        self.assertGreater(state["current_period_end"], before)
+        self.assertEqual(state["last_payment_reference"], "PAYSTACK-RENEWAL-001")
+
+    def test_duplicate_recurring_charge_does_not_extend_paid_period_twice(self):
+        self._post("charge.success", {
+            "reference": REFERENCE, "currency": "KES", "status": "success", "amount": 250000,
+            "subscription": {"subscription_code": SUBSCRIPTION_CODE},
+            "customer": {"email": "billing@example.test"},
+        })
+        payload = {
+            "reference": "PAYSTACK-RENEWAL-DUP-001", "currency": "KES", "status": "success",
+            "amount": 250000, "subscription": {"subscription_code": SUBSCRIPTION_CODE},
+        }
+        first = self._post("charge.success", payload)
+        with self.db.connect() as conn:
+            after_first = conn.execute(text("""
+                select current_period_end from public.v2_workspace_billing_subscriptions
+                where workspace_id=cast(:w as uuid)
+            """), {"w": WORKSPACE}).scalar_one()
+        second = self._post("charge.success", payload)
+        with self.db.connect() as conn:
+            after_second = conn.execute(text("""
+                select current_period_end from public.v2_workspace_billing_subscriptions
+                where workspace_id=cast(:w as uuid)
+            """), {"w": WORKSPACE}).scalar_one()
+        self.assertEqual(first.status_code, 200)
+        self.assertTrue(first.get_json().get("workspace_subscription_renewed"))
+        self.assertEqual(second.status_code, 200)
+        self.assertTrue(second.get_json().get("duplicate"))
+        self.assertEqual(after_second, after_first)
+
+    def test_recurring_charge_amount_mismatch_does_not_extend_access(self):
+        self._post("charge.success", {
+            "reference": REFERENCE, "currency": "KES", "status": "success", "amount": 250000,
+            "subscription": {"subscription_code": SUBSCRIPTION_CODE},
+            "customer": {"email": "billing@example.test"},
+        })
+        with self.db.connect() as conn:
+            before = conn.execute(text("""
+                select current_period_end from public.v2_workspace_billing_subscriptions
+                where workspace_id=cast(:w as uuid)
+            """), {"w": WORKSPACE}).scalar_one()
+        response = self._post("charge.success", {
+            "reference": "PAYSTACK-RENEWAL-WRONG-AMOUNT", "currency": "KES",
+            "status": "success", "amount": 100,
+            "subscription": {"subscription_code": SUBSCRIPTION_CODE},
+        })
+        self.assertEqual(response.status_code, 400)
+        with self.db.connect() as conn:
+            state = conn.execute(text("""
+                select status,current_period_end,last_payment_reference
+                from public.v2_workspace_billing_subscriptions
+                where workspace_id=cast(:w as uuid)
+            """), {"w": WORKSPACE}).mappings().one()
+        self.assertEqual(state["status"], "active")
+        self.assertEqual(state["current_period_end"], before)
+        self.assertEqual(state["last_payment_reference"], REFERENCE)
 
     def test_nonrenewal_and_disable_update_subscription_and_workspace_plan(self):
         self._post("charge.success", {

@@ -98,6 +98,12 @@ class SubscriptionPlanCatalogueTests(unittest.TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertIn("/login", response.headers.get("Location", ""))
 
+    def test_subscription_management_link_requires_authentication(self):
+        with v2_app.test_client() as client:
+            response = client.post("/app/plan/manage")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/login", response.headers.get("Location", ""))
+
     def test_workspace_plan_center_requires_authentication(self):
         with v2_app.test_client() as client:
             response = client.get("/app/plan")
