@@ -67,6 +67,8 @@ ROUTE_PERMISSION_PREFIXES = (
     ("/app/crm", "crm"),
     ("/app/orders", "sales"),
     ("/app/finance", "finance"),
+    ("/app/invoices", "finance"),
+    ("/app/expenses", "finance"),
     ("/app/suite/profitpilot", "finance"),
     ("/app/suite/commercepilot", "inventory"),
     ("/app/suite/workflowgenius", "automation"),
