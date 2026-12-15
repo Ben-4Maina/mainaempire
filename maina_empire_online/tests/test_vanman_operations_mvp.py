@@ -4,6 +4,8 @@ from vanman_v2.operations_mvp import (
     clean_text,
     valid_schedule,
     can_write,
+    can_write_any,
+    can_request_approval,
     can_approve,
     nonnegative_decimal,
     valid_job_transition,
@@ -42,9 +44,15 @@ class VanmanOperationsMvpTests(unittest.TestCase):
             valid_job_transition("open", "completed")
 
     def test_workspace_write_and_approval_roles(self):
-        self.assertTrue(can_write({"role": "member"}))
-        self.assertTrue(can_write({"role": "owner"}))
-        self.assertFalse(can_write({"role": "viewer"}))
+        self.assertTrue(can_write({"role": "member"}, "tasks.write"))
+        self.assertTrue(can_write({"role": "owner"}, "team.message"))
+        self.assertFalse(can_write({"role": "viewer"}, "team.message"))
+        self.assertFalse(can_write({"role": "accountant"}, "tasks.write"))
+        self.assertTrue(can_write_any({"role": "sales"}, ("tasks.write", "sales.write")))
+        self.assertFalse(can_write_any({"role": "viewer"}, ("tasks.write", "sales.write")))
+        self.assertTrue(can_request_approval({"role": "accountant"}))
+        self.assertTrue(can_request_approval({"role": "manager"}))
+        self.assertFalse(can_request_approval({"role": "viewer"}))
         self.assertTrue(can_approve({"role": "admin"}))
         self.assertTrue(can_approve({"role": "owner"}))
         self.assertFalse(can_approve({"role": "member"}))
