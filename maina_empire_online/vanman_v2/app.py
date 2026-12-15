@@ -753,6 +753,37 @@ def home():
 @media(max-width:560px){.vo-hero{padding-top:28px}.vo-preview{padding:10px}.vo-preview-grid{gap:5px}.vo-preview-stat{padding:8px 6px}.vo-preview-stat strong{font-size:18px}.vo-preview-stat small{font-size:7px}.vo-section{padding:38px 0}.vo-card{min-height:0;padding:18px}.vo-cta{margin-top:30px;padding:22px}}
 @media(max-width:380px){.vo-hero h1{font-size:35px}.vo-preview-grid{gap:4px}.vo-preview-stat{padding:7px 5px}.vo-preview-stat strong{font-size:16px}.vo .button{font-size:11px}.vo-proof{gap:9px}}
 @media(prefers-reduced-motion:reduce){.vo *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+/* Responsive homepage orientation: side-by-side on desktop/laptops, stacked on phones.
+   Match shell-specific selector weight so these rules reliably override earlier defaults. */
+.public-shell .vo,.workspace-shell .vo{width:100%;max-width:1320px;margin-left:auto;margin-right:auto}
+.public-shell .vo-hero,.workspace-shell .vo-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:clamp(22px,3vw,44px)}
+.public-shell .vo-grid,.workspace-shell .vo-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.public-shell .vo-steps,.workspace-shell .vo-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.public-shell .vo-preview-lower,.workspace-shell .vo-preview-lower{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr)}
+.public-shell .vo-card,.workspace-shell .vo-card{min-width:0}
+.public-shell .vo-cta,.workspace-shell .vo-cta{display:flex;align-items:center;justify-content:space-between;gap:28px}
+@media(min-width:761px) and (max-width:1199px){
+ .public-shell .vo,.workspace-shell .vo{width:calc(100% - 40px);padding-left:0;padding-right:0}
+ .public-shell .vo-hero,.workspace-shell .vo-hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .public-shell .vo-grid,.workspace-shell .vo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .public-shell .vo-steps,.workspace-shell .vo-steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .public-shell .vo-step:nth-child(2),.workspace-shell .vo-step:nth-child(2){border-right:0}
+ .public-shell .vo-step:nth-child(-n+2),.workspace-shell .vo-step:nth-child(-n+2){border-bottom:1px solid #303030}
+}
+@media(max-width:760px){
+ .public-shell .vo,.workspace-shell .vo{width:100%;padding-left:0;padding-right:0}
+ .public-shell .vo-hero,.workspace-shell .vo-hero{grid-template-columns:minmax(0,1fr);gap:24px}
+ .public-shell .vo-grid,.workspace-shell .vo-grid{grid-template-columns:minmax(0,1fr)}
+ .public-shell .vo-steps,.workspace-shell .vo-steps{grid-template-columns:minmax(0,1fr)}
+ .public-shell .vo-step,.workspace-shell .vo-step{border-right:0;border-bottom:1px solid #303030}
+ .public-shell .vo-step:last-child,.workspace-shell .vo-step:last-child{border-bottom:0}
+ .public-shell .vo-preview-lower,.workspace-shell .vo-preview-lower{grid-template-columns:minmax(0,1fr)}
+ .public-shell .vo-cta,.workspace-shell .vo-cta{align-items:stretch;flex-direction:column}
+ .public-shell .vo-cta .button,.workspace-shell .vo-cta .button{width:100%}
+ .public-shell .vo-actions,.workspace-shell .vo-actions{display:grid;grid-template-columns:minmax(0,1fr)}
+ .public-shell .vo-actions .button,.workspace-shell .vo-actions .button{width:100%}
+}
 </style>
 <main class=vo>
  <section class=vo-hero aria-labelledby=vanman-home-title>
