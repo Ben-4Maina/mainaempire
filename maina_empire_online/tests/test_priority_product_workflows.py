@@ -1,5 +1,6 @@
 """Workflow acceptance tests for the four active suite products."""
 import unittest
+from decimal import Decimal
 
 from vanman_v2.app import app
 from vanman_v2.product_workflows import validate_product_workflow, workflow_form_groups
