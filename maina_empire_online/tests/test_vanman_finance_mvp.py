@@ -1,7 +1,7 @@
 import unittest
 from decimal import Decimal
 
-from vanman_v2.finance_mvp import _money, _text, CATEGORIES, PAYMENT_METHODS
+from vanman_v2.finance_mvp import _money, _text, CATEGORIES, PAYMENT_METHODS, csv_safe_cell, finance_csv
 
 
 class VanmanFinanceMvpValidationTests(unittest.TestCase):
@@ -18,6 +18,20 @@ class VanmanFinanceMvpValidationTests(unittest.TestCase):
         self.assertEqual(_text("  Mwangi Hardware  ", "customer"), "Mwangi Hardware")
         with self.assertRaises(ValueError):
             _text("x", "customer")
+
+    def test_csv_export_neutralizes_spreadsheet_formulas(self):
+        self.assertEqual(csv_safe_cell("=1+1"), "'=1+1")
+        self.assertEqual(csv_safe_cell("  @SUM(A1:A2)"), "'  @SUM(A1:A2)")
+        self.assertEqual(csv_safe_cell("normal text"), "normal text")
+
+    def test_finance_csv_has_stable_columns_and_safe_text(self):
+        content = finance_csv([{
+            "record_type": "invoice", "title": "=HYPERLINK('x')", "amount_kes": "100.00",
+            "status": "open", "due_at": "2026-12-20", "metadata": {"invoice_number": "VM-1"}
+        }])
+        self.assertIn("record_type,reference,description,amount_kes,date,status", content)
+        self.assertIn("','=HYPERLINK", content)
+        self.assertIn("VM-1", content)
 
     def test_finance_options_are_explicit(self):
         self.assertIn("Stock / supplies", CATEGORIES)
