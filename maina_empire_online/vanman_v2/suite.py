@@ -195,7 +195,19 @@ def register(app, helpers):
         product_stats["income"] = sum(1 for row in rows if row.get("record_type") == "income")
         product_stats["expenses"] = sum(1 for row in rows if row.get("record_type") == "expense")
         product_stats["forecasts"] = sum(1 for row in rows if row.get("record_type") == "forecast")
-        product_stats["net_result"] = sum(float(row.get("amount_kes") or 0) for row in rows if row.get("record_type") == "income") - sum(float(row.get("amount_kes") or 0) for row in rows if row.get("record_type") == "expense")
+        product_stats["invoices"] = sum(1 for row in rows if row.get("record_type") == "invoice")
+        product_stats["receipts"] = sum(1 for row in rows if row.get("record_type") == "receipt")
+        product_stats["payments"] = sum(1 for row in rows if row.get("record_type") == "payment")
+        invoices = {str(row.get("title") or ""): float(row.get("amount_kes") or 0) for row in rows if row.get("record_type") == "invoice"}
+        paid = {}
+        for row in rows:
+            if row.get("record_type") == "payment":
+                ref = str((row.get("metadata") or {}).get("field_one") or "").strip()
+                if ref in invoices:
+                    paid[ref] = paid.get(ref, 0.0) + float(row.get("amount_kes") or 0)
+        product_stats["outstanding"] = round(sum(max(0.0, amount - paid.get(ref, 0.0)) for ref, amount in invoices.items()), 2)
+        product_stats["invoice_value"] = round(sum(invoices.values()), 2)
+        product_stats["net_result"] = sum(float(row.get("amount_kes") or 0) for row in rows if row.get("record_type") in ("income", "payment")) - sum(float(row.get("amount_kes") or 0) for row in rows if row.get("record_type") == "expense")
         workflow_groups = workflow_form_groups(slug)
         return page(p["name"], """<style>
         .suite-hero{border:1px solid #2b4164;border-radius:19px;padding:23px 25px;margin:12px 0 18px;background:linear-gradient(125deg,#111b2d,#172c4c);display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap}
@@ -227,7 +239,7 @@ def register(app, helpers):
         {% elif slug == 'supportbot' %}
         <article class=suite-kpi><span>Knowledge articles</span><strong>{{ product_stats.knowledge }}</strong><small>Saved support references</small></article><article class=suite-kpi><span>Open tickets</span><strong>{{ product_stats.open }}</strong><small>Awaiting a response</small></article><article class=suite-kpi><span>In progress</span><strong>{{ product_stats.in_progress }}</strong><small>Being handled</small></article><article class=suite-kpi><span>Resolved records</span><strong>{{ product_stats.completed }}</strong><small>{{ product_stats.completion_rate }}% completion rate</small><div class=suite-progress><span style="width:{{ product_stats.completion_rate }}%"></span></div></article>
         {% else %}
-        <article class=suite-kpi><span>Income entries</span><strong>{{ product_stats.income }}</strong><small>Recorded business income</small></article><article class=suite-kpi><span>Expense entries</span><strong>{{ product_stats.expenses }}</strong><small>Recorded business costs</small></article><article class=suite-kpi><span>Recorded net result</span><strong>KSh {{ '{:,.2f}'.format(product_stats.net_result) }}</strong><small>Income minus expense entries</small></article><article class=suite-kpi><span>Forecast entries</span><strong>{{ product_stats.forecasts }}</strong><small>Assumption-based projections</small></article>
+        <article class=suite-kpi><span>Invoices issued</span><strong>{{ product_stats.invoices }}</strong><small>KSh {{ '{:,.2f}'.format(product_stats.invoice_value) }} invoiced</small></article><article class=suite-kpi><span>Expenses recorded</span><strong>{{ product_stats.expenses }}</strong><small>Business costs entered</small></article><article class=suite-kpi><span>Net recorded result</span><strong>KSh {{ '{:,.2f}'.format(product_stats.net_result) }}</strong><small>Payments + other income − expenses</small></article><article class=suite-kpi><span>Customers owing</span><strong>KSh {{ '{:,.2f}'.format(product_stats.outstanding) }}</strong><small>Payments matched by invoice reference</small></article>
         {% endif %}
         </div><section class=panel><h2>Plan & access</h2><div class=price>{{ pricing }}</div><p class=brief>Indicative launch pricing only. Confirmed access is governed by your active subscription.</p><a class=dash-link href="/app/plan">Manage plan and usage →</a></section>
         <h2 style="margin:22px 0 10px">Manage {{ p.name }}</h2>
