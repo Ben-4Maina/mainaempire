@@ -291,10 +291,13 @@ def register(app, h):
                 conn.execute(text("""update public.v2_workspace_billing_checkouts set status='pending',
                     authorization_url=:url,updated_at=now() where provider_reference=:ref and status='initiated'"""),
                     {"url": auth_url, "ref": reference})
-            if auth_url:
+            if channel == "card":
+                if not auth_url:
+                    raise RuntimeError("Paystack did not return a secure checkout URL.")
                 return redirect(auth_url)
-            flash(display or "M-PESA payment prompt sent. Your workspace plan activates only after Paystack confirms payment. M-PESA renewals are manual.", "success")
-            return redirect(url_for("vanman_features.plan_center", selected_plan=plan_key))
+            # M-PESA is an asynchronous STK Push. Keep the customer on Vanman
+            # while Paystack sends the prompt; activation remains webhook-only.
+            return redirect(url_for("vanman_features.workspace_mpesa_wait", reference=reference))
         except Exception as exc:
             with engine().begin() as conn:
                 conn.execute(text("""update public.v2_workspace_billing_checkouts set status='failed',
@@ -302,6 +305,69 @@ def register(app, h):
             current_app.logger.warning("Workspace plan checkout failed ref=%s error=%s", reference, type(exc).__name__)
             flash("Paystack could not start this payment. No workspace plan was activated.", "error")
             return redirect(url_for("vanman_features.plan_center", selected_plan=plan_key))
+
+    @bp.get("/app/plan/payment/<reference>")
+    @require_login
+    def workspace_mpesa_wait(reference):
+        user = current_user()
+        w = workspace(user)
+        with engine().connect() as conn:
+            checkout = conn.execute(text("""
+                select provider_reference,plan_key,amount_kes,status,created_at
+                from public.v2_workspace_billing_checkouts
+                where provider_reference=:ref and workspace_id=cast(:w as uuid)
+            """), {"ref": reference, "w": w["id"]}).mappings().first()
+        if not checkout:
+            abort(404)
+        if checkout["status"] == "paid":
+            return redirect(url_for("vanman_features.plan_center"))
+        return page("Complete M-PESA payment", """<section class=panel>
+        <div class=eyebrow>PAYSTACK · M-PESA STK PUSH</div>
+        <h1>Check your phone</h1>
+        <p class=muted>Paystack has received your M-PESA payment request. If the prompt has arrived, enter your M-PESA PIN to approve it.</p>
+        <div class=card><strong>{{ checkout.plan_key|title }} workspace plan</strong>
+        <div class=price>KSh {{ '{:,.0f}'.format(checkout.amount_kes) }}</div>
+        <p class=muted>Reference: {{ checkout.provider_reference }}</p>
+        <p id=payment-state role=status aria-live=polite>Waiting for Paystack confirmation…</p></div>
+        <p class=brief>This page updates automatically. Do not submit another payment while this request is pending. Your plan activates only after Paystack verifies the payment.</p>
+        <a class=button secondary href="{{ url_for('vanman_features.plan_center') }}">Return to plan page</a>
+        </section>
+        <script>
+        (function(){
+          const state=document.getElementById('payment-state');
+          const endpoint={{ url_for('vanman_features.workspace_mpesa_status',reference=checkout.provider_reference)|tojson }};
+          let elapsed=0,stopped=false;
+          async function check(){
+            if(stopped)return;
+            try{
+              const response=await fetch(endpoint,{headers:{'Accept':'application/json'},cache:'no-store'});
+              if(!response.ok)throw new Error('status unavailable');
+              const result=await response.json();
+              if(result.status==='paid'){stopped=true;state.textContent='Payment confirmed. Your workspace plan is active.';window.location.assign({{ url_for('vanman_features.plan_center')|tojson }});return;}
+              if(result.status==='failed'){stopped=true;state.textContent='The payment was not completed. Return to the plan page to try again.';return;}
+              state.textContent='Waiting for Paystack confirmation…';
+            }catch(e){state.textContent='Checking payment status. Keep this page open.';}
+            elapsed+=4;
+            if(elapsed>=180){stopped=true;state.textContent='The prompt window has ended. Paystack may still be processing the result; refresh your plan page shortly before trying again.';return;}
+            window.setTimeout(check,4000);
+          }
+          check();
+        })();
+        </script>""", checkout=dict(checkout))
+
+    @bp.get("/app/plan/payment-status/<reference>")
+    @require_login
+    def workspace_mpesa_status(reference):
+        user = current_user()
+        w = workspace(user)
+        with engine().connect() as conn:
+            status = conn.execute(text("""
+                select status from public.v2_workspace_billing_checkouts
+                where provider_reference=:ref and workspace_id=cast(:w as uuid)
+            """), {"ref": reference, "w": w["id"]}).scalar_one_or_none()
+        if status is None:
+            abort(404)
+        return jsonify(status=status)
 
     @bp.get("/app/plan/payment-return")
     @require_login
