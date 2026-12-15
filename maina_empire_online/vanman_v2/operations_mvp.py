@@ -262,7 +262,7 @@ def register(app, helpers):
                         values(cast(:id as uuid),cast(:w as uuid),cast(:u as uuid),
                           'workflowgenius','field_service_job',:title,:details,
                           cast(:due as date),'open',cast(:metadata as jsonb))
-                    """), {"id": str(uuid4()), "w": w["id"], "u": actor_id(user),
+                    """), {"id": str(uuid4()), "w": w["id"], "u": user["id"],
                            "title": service, "details": "Service for " + customer + " · " + address,
                            "due": day, "metadata": metadata})
                 flash("Field service appointment scheduled.", "success")
