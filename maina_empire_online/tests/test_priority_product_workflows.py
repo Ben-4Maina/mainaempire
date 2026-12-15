@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from vanman_v2.app import app
 from vanman_v2.product_workflows import validate_product_workflow, workflow_form_groups
-from vanman_v2.suite import PRODUCTS, inventory_balances, low_stock_alerts, validate_inventory_fields, rank_support_knowledge
+from vanman_v2.suite import PRODUCTS, inventory_balances, low_stock_alerts, validate_inventory_fields, rank_support_knowledge, workflow_run_has_approval
 
 
 class ActiveSuiteCatalogueTests(unittest.TestCase):
@@ -132,6 +132,22 @@ class WorkflowGeniusWorkflowTests(unittest.TestCase):
             "workflow_approval_required": "yes",
         })
         self.assertTrue(result["workflow_approval_required"])
+
+    def test_workflow_run_requires_matching_approved_review_before_completion(self):
+        run = {"workflow_run_reference": "WF-42", "workflow_run_mode": "manual_review"}
+        self.assertFalse(workflow_run_has_approval(run, []))
+        self.assertFalse(workflow_run_has_approval(run, [
+            {"metadata": {"workflow_approval_reference": "WF-41", "workflow_approval_decision": "approved"}}
+        ]))
+        self.assertFalse(workflow_run_has_approval(run, [
+            {"metadata": {"workflow_approval_reference": "WF-42", "workflow_approval_decision": "pending"}}
+        ]))
+        self.assertTrue(workflow_run_has_approval(run, [
+            {"metadata": {"workflow_approval_reference": "WF-42", "workflow_approval_decision": "approved"}}
+        ]))
+        self.assertFalse(workflow_run_has_approval({"workflow_run_reference": "WF-42", "workflow_run_mode": "execute_code"}, [
+            {"metadata": {"workflow_approval_reference": "WF-42", "workflow_approval_decision": "approved"}}
+        ]))
 
     def test_workflow_runs_are_manual_review_only(self):
         result = validate_product_workflow("workflowgenius", "run", {
