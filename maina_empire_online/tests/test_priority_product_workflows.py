@@ -3,7 +3,7 @@ import unittest
 
 from vanman_v2.app import app
 from vanman_v2.product_workflows import validate_product_workflow, workflow_form_groups
-from vanman_v2.suite import PRODUCTS, inventory_balances, validate_inventory_fields
+from vanman_v2.suite import PRODUCTS, inventory_balances, low_stock_alerts, validate_inventory_fields
 
 
 class ActiveSuiteCatalogueTests(unittest.TestCase):
@@ -79,6 +79,23 @@ class CommercePilotWorkflowTests(unittest.TestCase):
             validate_inventory_fields("commercepilot", "stock_movement", "SKU-1", "2", "unknown")
         result = validate_inventory_fields("commercepilot", "stock_movement", "sku-1", "2", "out")
         self.assertEqual(result["quantity_delta"], "-2")
+
+    def test_product_low_stock_threshold_is_validated_and_saved(self):
+        result = validate_inventory_fields("commercepilot", "product", "sku-1", "5", "in", "3")
+        self.assertEqual(result["low_stock_threshold"], "3")
+        with self.assertRaisesRegex(ValueError, "low-stock"):
+            validate_inventory_fields("commercepilot", "product", "sku-1", "5", "in", "-1")
+        self.assertEqual(validate_inventory_fields("commercepilot", "product", "sku-1", "5", "in")["low_stock_threshold"], "0")
+
+    def test_low_stock_alerts_only_flag_positive_thresholds_at_or_below_limit(self):
+        rows = [
+            {"record_type": "product", "metadata": {"sku": "SKU-1", "low_stock_threshold": "3"}},
+            {"record_type": "product", "metadata": {"sku": "SKU-2", "low_stock_threshold": "2"}},
+            {"record_type": "product", "metadata": {"sku": "SKU-3", "low_stock_threshold": "0"}},
+        ]
+        alerts = low_stock_alerts(rows, {"SKU-1": Decimal("3"), "SKU-2": Decimal("5"), "SKU-3": Decimal("0")})
+        self.assertEqual(set(alerts), {"SKU-1"})
+        self.assertEqual(alerts["SKU-1"]["threshold"], Decimal("3"))
 
     def test_inventory_balance_uses_opening_stock_and_signed_movements(self):
         rows = [
