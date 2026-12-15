@@ -1256,12 +1256,12 @@ def paystack_webhook():
      intent=c.execute(text("""select workspace_id::text,plan_key,amount_kes,status
       from public.v2_workspace_billing_checkouts where provider_reference=:r for update"""),{"r":ref}).mappings().first()
      if intent:
-      if int(data.get("amount") or 0)!=minor(intent["amount_kes"]):return jsonify(ok=False,error="amount_mismatch"),400
-      if intent["status"]=="paid":return jsonify(ok=True,duplicate=True)
+      if int(data.get("amount") or 0)!=minor(intent["amount_kes"]):
+       return jsonify(ok=False,error="amount_mismatch"),400
+      if intent["status"]=="paid":
+       return jsonify(ok=True,duplicate=True)
       c.execute(text("""update public.v2_workspace_billing_checkouts set status='paid',paid_at=now(),updated_at=now()
        where provider_reference=:r and status in ('initiated','pending')"""),{"r":ref})
-     c.execute(text("""update public.v2_payment_transactions set status='failed',updated_at=now()
-      where provider_reference=:r and status in ('initiated','pending')"""),{"r":ref})
       sub=data.get("subscription") or {};customer=data.get("customer") or {}
       sub_code=str(data.get("subscription_code") or sub.get("subscription_code") or "")[:100]
       customer_code=str(customer.get("customer_code") or "")[:100]
