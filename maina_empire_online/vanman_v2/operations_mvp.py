@@ -363,8 +363,8 @@ def register(app, helpers):
         <small>{{ item.status|title }} · Requested by {{ item.requested_by }} · {{ item.created_at }}</small>
         <pre style="white-space:pre-wrap;overflow-wrap:anywhere">{{ item.payload|tojson(indent=2) }}</pre>
         <small>Expires {{ item.expires_at }}{% if item.reviewed_by %} · Reviewed by {{ item.reviewed_by }}{% endif %}</small>
-        {% if can_approve and item.status == 'pending' and item.requested_by != actor %}<div class=fields><form method=post action="{{ url_for('vanman_ops_mvp.decide_approval',approval_id=item.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><input type=hidden name=decision value=approved><button class="button small">Approve</button></form>
-        <form method=post action="{{ url_for('vanman_ops_mvp.decide_approval',approval_id=item.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><input type=hidden name=decision value=rejected><button class="button small secondary">Reject</button></form></div>{% endif %}</article>
+        {% if can_approve and item.status == 'pending' and item.requested_by != actor %}<div class=fields><form method=post action="{{ url_for('vanman_ops_mvp.decide_approval_route',approval_id=item.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><input type=hidden name=decision value=approved><button class="button small">Approve</button></form>
+        <form method=post action="{{ url_for('vanman_ops_mvp.decide_approval_route',approval_id=item.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><input type=hidden name=decision value=rejected><button class="button small secondary">Reject</button></form></div>{% endif %}</article>
         {% else %}<p class=muted>No approval requests yet.</p>{% endfor %}</section></div>
         """, rows=rows, actions=sorted(ALLOWED_ACTIONS), actor=actor_id(user),
             can_write=can_write(w), can_approve=can_approve(w))
