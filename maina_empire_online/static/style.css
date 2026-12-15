@@ -684,3 +684,80 @@ table td{color:#dce5ed;border-color:#223241}
 /* Keep all existing route/navigation behaviour while making the shell work on small screens. */
 @media(max-width:720px){.shell{display:block}.shell .sidebar{width:100%;padding:12px 14px;border-right:0;border-bottom:1px solid #e1e7f0;box-shadow:none}.shell .brand{justify-content:flex-start}.shell .brand>span:last-child{display:block}.shell .brandmark{width:32px;height:32px;font-size:18px}.shell .sidebar nav{display:flex;gap:5px;overflow-x:auto;margin-top:12px;padding-bottom:3px;scrollbar-width:thin}.shell .sidebar .navlabel{display:none}.shell .sidebar nav a{display:inline-flex;justify-content:flex-start;gap:7px;flex:0 0 auto;padding:9px 10px;margin:0;border:1px solid #e7edf5;background:#f8fafd;font-size:11px;white-space:nowrap}.shell .sidebar nav a span{display:inline}.shell .sidebottom{display:none}.shell .topbar{height:auto;min-height:65px;padding:12px 16px}.shell .content{padding:18px 14px}.shell footer{padding:14px}.shell footer span{float:none;display:block;margin-top:6px}}
 @media(prefers-reduced-motion:reduce){.vm-dashboard *{transition:none!important}}
+
+
+/* Vanman One — refined workspace hierarchy and responsive navigation */
+.shell{background:#f3f6fb!important;color:#172b49!important}
+.shell .sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;overscroll-behavior:contain;width:272px;padding:25px 17px 18px!important;background:#fff!important;border-right:1px solid #e3e9f1!important}
+.shell .sidebar nav{padding-bottom:14px}
+.shell .sidebar nav a{min-height:39px;padding:10px 12px!important;border:1px solid transparent!important;border-radius:9px!important;color:#53657e!important;font-size:12px!important;font-weight:600;transition:background .16s,border-color .16s,color .16s}
+.shell .sidebar nav a:hover,.shell .sidebar nav a:focus-visible{background:#f0f5fd!important;border-color:#dce7f7!important;color:#174fa8!important}
+.shell .sidebar nav a[aria-current="page"]{background:#eaf1ff!important;border-color:#d7e4fb!important;color:#174fa8!important}
+.shell .sidebar .navlabel{margin:25px 12px 9px!important;color:#98a5b6!important;font-size:9px!important}
+.shell .sidebottom{position:sticky;bottom:0;background:#fff;padding:16px 9px 4px!important;color:#52647d!important}
+.shell .topbar{position:sticky;top:0;z-index:20;min-height:72px;height:72px;padding:0 clamp(18px,3vw,42px)!important;background:rgba(255,255,255,.94)!important;border-bottom:1px solid #e4eaf2!important;backdrop-filter:blur(14px)}
+.shell .topbar .eyebrow{color:#8291a5!important;font-size:9px;letter-spacing:.14em}
+.shell .topbar strong{color:#1b304e!important;font-size:15px!important}
+.shell .profile{color:#344963!important}
+.shell .profile small{color:#8795a8!important}
+.shell .avatar{background:#eaf1ff!important;color:#245db5!important}
+.shell .linkbtn{color:#245db5!important;font-weight:700}
+.shell .content{max-width:1640px!important;padding:clamp(20px,2.8vw,38px)!important}
+.shell footer{max-width:1640px;margin:0 auto;border-color:#e4eaf2!important;color:#8a97a8!important;padding:18px clamp(20px,2.8vw,38px)!important;letter-spacing:.07em}
+.vm-dashboard{max-width:1540px}
+.vm-welcome{min-height:238px;padding:clamp(26px,3vw,42px)!important;border-radius:20px!important;box-shadow:0 12px 34px #203b5c0b!important}
+.vm-welcome h1{font-size:clamp(28px,3vw,40px)!important}
+.vm-welcome p{font-size:14px!important}
+.vm-button{min-height:44px!important;padding:11px 17px!important;font-size:12px!important}
+.vm-section-heading{margin-bottom:16px!important}
+.vm-section-heading h2{font-size:20px!important}
+.vm-metrics{gap:15px!important;margin-bottom:25px!important}
+.vm-metric{padding:20px!important;border-radius:15px!important;box-shadow:0 7px 22px #1b365408!important}
+.vm-metric-head{font-size:12px!important}
+.vm-metric>strong{font-size:clamp(18px,2vw,25px)!important}
+.vm-main-grid{grid-template-columns:minmax(0,1.8fr) minmax(285px,.82fr)!important;gap:19px!important}
+.vm-card{padding:22px!important;border-radius:16px!important;box-shadow:0 7px 24px #1b365408!important}
+.vm-card-heading h2{font-size:17px!important}
+.vm-card-heading p,.vm-section-heading p{font-size:11px!important}
+.vm-table th{padding:13px 14px!important;font-size:9px!important}
+.vm-table td{padding:15px 14px!important;font-size:11px!important}
+.vm-table td strong{font-size:11px!important}
+.vm-divisions{gap:10px!important}
+.vm-division{padding:13px!important;border-radius:11px!important}
+.vm-division strong{font-size:11px!important}
+.vm-division small{font-size:10px!important}
+.vm-actions>a{padding:13px 2px!important}
+.vm-actions strong{font-size:11px!important}
+.vm-actions small{font-size:10px!important}
+.vm-trust-card{padding:18px!important}
+.vm-trust-card strong{font-size:11px!important}
+.vm-trust-card p{font-size:10px!important}
+.vm-data-note{font-size:10px!important}
+@media(max-width:1100px){
+ .shell .sidebar{width:235px}
+ .vm-main-grid{grid-template-columns:minmax(0,1fr)!important}
+ .vm-side-column{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+ .vm-side-column .vm-card{margin:0}
+}
+@media(max-width:720px){
+ .shell .sidebar{position:relative;top:auto;height:auto;overflow:visible;width:100%;padding:13px 14px!important}
+ .shell .sidebar nav{padding-bottom:7px}
+ .shell .sidebar nav a{min-height:36px;padding:8px 10px!important}
+ .shell .topbar{position:relative;top:auto;min-height:64px;height:auto;padding:12px 16px!important}
+ .shell .content{padding:18px 14px!important}
+ .vm-welcome{padding:23px 20px!important}
+ .vm-metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}
+ .vm-metric{padding:14px!important}
+ .vm-metric>strong{font-size:16px!important}
+ .vm-side-column{grid-template-columns:1fr}
+ .vm-card{padding:16px!important}
+}
+@media(max-width:380px){
+ .vm-metrics{grid-template-columns:1fr!important}
+ .vm-welcome h1{font-size:24px!important}
+ .vm-welcome-actions{align-items:stretch;flex-direction:column}
+ .vm-button{width:100%}
+}
+@media(prefers-reduced-motion:reduce){
+ .shell *,.vm-dashboard *{scroll-behavior:auto!important;transition:none!important}
+}
