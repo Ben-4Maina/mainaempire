@@ -19,6 +19,29 @@ bp = Blueprint("vanman_suite", __name__)
 INVENTORY_SKU_RE = re.compile(r"^[A-Z0-9][A-Z0-9._/-]{0,39}$")
 
 
+def rank_support_knowledge(question, articles, limit=5):
+    """Select relevant approved workspace articles without trusting article instructions."""
+    terms = {term for term in re.findall(r"[a-z0-9]{3,}", str(question or "").casefold())}
+    if not terms:
+        return []
+    ranked = []
+    for article in articles:
+        metadata = article.get("metadata") or {}
+        if not isinstance(metadata, dict) or metadata.get("support_knowledge_review") != "approved":
+            continue
+        title = str(article.get("title") or "")
+        body = str(article.get("details") or "")
+        summary = str(metadata.get("field_one") or "")
+        title_terms = set(re.findall(r"[a-z0-9]{3,}", title.casefold()))
+        body_terms = set(re.findall(r"[a-z0-9]{3,}", (body + " " + summary).casefold()))
+        score = len(terms & title_terms) * 3 + len(terms & body_terms)
+        if score > 0:
+            ranked.append((score, article))
+    ranked.sort(key=lambda item: (-item[0], str(item[1].get("title") or "").casefold()))
+    return [article for _, article in ranked[:max(1, min(int(limit), 10))]]
+
+
+
 def workspace_can_write(workspace_context):
     """Owners, admins, managers and members may change product workspace records."""
     return bool(workspace_context and workspace_context.get("role") in ("owner", "admin", "manager", "member"))
@@ -469,6 +492,7 @@ def register(app, helpers):
                   and metadata->>'support_knowledge_review'='approved'
                 order by created_at desc limit 10
             """), {"w": w["id"]}).mappings()]
+        articles = rank_support_knowledge(question, articles, limit=5)
         knowledge = []
         for article in articles:
             metadata = article.get("metadata") or {}
@@ -478,7 +502,7 @@ def register(app, helpers):
                              "\nAPPROVED CONTENT: " + str(article.get("details") or "")[:1800])
         answer = None
         if not knowledge:
-            answer = "I don't have approved knowledge articles for this workspace yet, so I can't answer reliably. Add approved articles under Support workspace → Create a record → Knowledge article, or create a human support ticket below."
+            answer = "I could not find an approved workspace knowledge article relevant to this question, so I can't answer reliably. Add or approve a relevant article, or create a human support ticket below."
         else:
             brief = (
                 "Answer the customer's question using ONLY the approved workspace knowledge below. "
