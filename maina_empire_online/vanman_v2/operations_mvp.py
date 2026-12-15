@@ -270,10 +270,10 @@ def register(app, helpers):
     def approvals():
         user = current_user()
         w = workspace(user)
-        if not can_approve(w):
-            abort(403)
-        from vanman_v2.approvals import ALLOWED_ACTIONS, ApprovalError, request_approval, decide_approval
+        from vanman_v2.approvals import ALLOWED_ACTIONS, request_approval
         if request.method == "POST":
+            if not can_write(w):
+                abort(403)
             try:
                 payload = json.loads(request.form.get("payload") or "")
                 with engine().begin() as conn:
@@ -298,21 +298,22 @@ def register(app, helpers):
         return page("Approval management", """
         <div class=heading><div><div class=eyebrow>WORKSPACE GOVERNANCE</div><h1>Approval management</h1>
         <p class=muted>Require a second person to review sensitive requests. Approval records a decision only; it never executes a payment, deletion or message by itself.</p></div></div>
-        <div class=split><section class=panel><h2>Request an approval</h2><form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}">
+        <div class=split><section class=panel><h2>Request an approval</h2>{% if can_write %}<form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}">
         <label class=field>Action<select name=action_type required>{% for action in actions %}<option value="{{ action }}">{{ action.replace('_',' ')|title }}</option>{% endfor %}</select></label>
         <label class=field>Request details (JSON)<textarea name=payload rows=5 required placeholder='{"reason":"...","reference":"..."}'></textarea></label>
         <label class=field>Unique request key<input name=idempotency_key required maxlength=180></label>
         <label class=field>Expiry in hours<input name=expires_in_hours type=number min=1 max=168 value=24 required></label>
-        <button class=button>Submit request</button></form></section>
+        <button class=button>Submit request</button></form>{% else %}<p class=muted>Your role has read-only access.</p>{% endif %}</section>
         <section class=panel><h2>Requests · {{ rows|length }}</h2>
         {% for item in rows %}<article class=row style="display:block"><strong>{{ item.action_type.replace('_',' ')|title }}</strong>
         <small>{{ item.status|title }} · Requested by {{ item.requested_by }} · {{ item.created_at }}</small>
         <pre style="white-space:pre-wrap;overflow-wrap:anywhere">{{ item.payload|tojson(indent=2) }}</pre>
         <small>Expires {{ item.expires_at }}{% if item.reviewed_by %} · Reviewed by {{ item.reviewed_by }}{% endif %}</small>
-        {% if item.status == 'pending' and item.requested_by != actor %}<div class=fields><form method=post action="{{ url_for('vanman_ops_mvp.decide_approval',approval_id=item.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><input type=hidden name=decision value=approved><button class="button small">Approve</button></form>
+        {% if can_approve and item.status == 'pending' and item.requested_by != actor %}<div class=fields><form method=post action="{{ url_for('vanman_ops_mvp.decide_approval',approval_id=item.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><input type=hidden name=decision value=approved><button class="button small">Approve</button></form>
         <form method=post action="{{ url_for('vanman_ops_mvp.decide_approval',approval_id=item.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><input type=hidden name=decision value=rejected><button class="button small secondary">Reject</button></form></div>{% endif %}</article>
         {% else %}<p class=muted>No approval requests yet.</p>{% endfor %}</section></div>
-        """, rows=rows, actions=sorted(ALLOWED_ACTIONS), actor=actor_id(user))
+        """, rows=rows, actions=sorted(ALLOWED_ACTIONS), actor=actor_id(user),
+            can_write=can_write(w), can_approve=can_approve(w))
 
     @bp.post("/app/approvals/<approval_id>")
     @require_login
