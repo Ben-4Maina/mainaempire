@@ -50,6 +50,14 @@ def nonnegative_decimal(value, label):
     return str(amount.quantize(Decimal("0.01")))
 
 
+def calculate_job_cost(materials_cost, labour_hours, labour_rate):
+    """Return a finite KSh job cost from saved materials and labour inputs."""
+    materials = nonnegative_decimal(materials_cost, "materials cost")
+    hours = nonnegative_decimal(labour_hours, "labour hours")
+    rate = nonnegative_decimal(labour_rate, "labour rate")
+    return (Decimal(materials) + Decimal(hours) * Decimal(rate)).quantize(Decimal("0.01"))
+
+
 def valid_job_transition(current, target):
     allowed = {
         "open": {"in_progress", "cancelled"},
@@ -221,14 +229,32 @@ def register(app, helpers):
                 materials_cost = nonnegative_decimal(request.form.get("materials_cost_kes"), "materials cost")
                 labour_hours = nonnegative_decimal(request.form.get("labour_hours"), "labour hours")
                 labour_rate = nonnegative_decimal(request.form.get("labour_rate_kes"), "labour rate")
+                job_cost = calculate_job_cost(materials_cost, labour_hours, labour_rate)
                 metadata = json.dumps({
                     "customer": customer, "technician": technician, "service_address": address,
+                    "job_total_cost_kes": str(job_cost),
                     "service_time": time_value, "materials": str(request.form.get("materials") or "").strip()[:1200],
                     "materials_cost_kes": materials_cost, "labour_hours": labour_hours,
                     "labour_rate_kes": labour_rate, "service_report": "",
                     "report_status": "not_submitted",
                 })
                 with user_db(user) as conn:
+                    # Serialize the technician/day slot before checking for overlaps.
+                    lock_key = "vanman-field-service:" + str(w["id"]) + ":" + technician.casefold() + ":" + day
+                    conn.execute(text("select pg_advisory_xact_lock(hashtextextended(:lock_key, 0))"),
+                                 {"lock_key": lock_key})
+                    conflict = conn.execute(text("""
+                        select 1 from public.v2_suite_records
+                         where workspace_id=cast(:w as uuid)
+                           and product_key='workflowgenius' and record_type='field_service_job'
+                           and status in ('open','in_progress')
+                           and due_at=cast(:day as date)
+                           and lower(metadata->>'technician')=lower(:technician)
+                           and metadata->>'service_time'=:time
+                         limit 1
+                    """), {"w": w["id"], "day": day, "technician": technician, "time": time_value}).first()
+                    if conflict:
+                        raise ValueError("That technician already has an active job at this date and time.")
                     conn.execute(text("""
                         insert into public.v2_suite_records
                           (id,workspace_id,created_by,product_key,record_type,title,
@@ -236,7 +262,7 @@ def register(app, helpers):
                         values(cast(:id as uuid),cast(:w as uuid),cast(:u as uuid),
                           'workflowgenius','field_service_job',:title,:details,
                           cast(:due as date),'open',cast(:metadata as jsonb))
-                    """), {"id": str(uuid4()), "w": w["id"], "u": actor_id(user),
+                    """), {"id": str(uuid4()), "w": w["id"], "u": user["id"],
                            "title": service, "details": "Service for " + customer + " · " + address,
                            "due": day, "metadata": metadata})
                 flash("Field service appointment scheduled.", "success")
@@ -265,6 +291,7 @@ def register(app, helpers):
         <small>{{ r.metadata.get('service_address') }}</small>
         <small>Materials: {{ r.metadata.get('materials') or 'Not recorded' }} · KSh {{ r.metadata.get('materials_cost_kes','0') }}</small>
         <small>Labour: {{ r.metadata.get('labour_hours','0') }} hours × KSh {{ r.metadata.get('labour_rate_kes','0') }}/hour</small>
+        <small>Estimated job cost: KSh {{ r.metadata.get('job_total_cost_kes','0') }}</small>
         <small>Status: {{ r.status|replace('_',' ')|title }} · Report: {{ r.metadata.get('report_status','not_submitted')|replace('_',' ')|title }}</small>
         {% if can_write %}<form method=post action="{{ url_for('vanman_ops_mvp.update_job_status',job_id=r.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Update job status<select name=status><option value=in_progress>In progress</option><option value=completed>Completed</option><option value=cancelled>Cancelled</option></select></label><button class="button small secondary">Update status</button></form>
         <form method=post action="{{ url_for('vanman_ops_mvp.service_report',job_id=r.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Customer service report<textarea name=service_report rows=3 maxlength=5000 required placeholder="Work completed, findings, customer feedback and follow-up needed"></textarea></label><button class="button small secondary">Save service report</button></form>{% endif %}
