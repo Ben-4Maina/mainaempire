@@ -19,6 +19,21 @@ bp = Blueprint("vanman_suite", __name__)
 INVENTORY_SKU_RE = re.compile(r"^[A-Z0-9][A-Z0-9._/-]{0,39}$")
 
 
+def workflow_run_has_approval(run_metadata, approval_rows):
+    """A manual-review run may complete only with an explicit matching approval."""
+    metadata = run_metadata if isinstance(run_metadata, dict) else {}
+    reference = str(metadata.get("workflow_run_reference") or "").strip()
+    if not reference or metadata.get("workflow_run_mode") != "manual_review":
+        return False
+    for row in approval_rows:
+        approval = row.get("metadata") or {}
+        if (isinstance(approval, dict)
+                and str(approval.get("workflow_approval_reference") or "").strip() == reference
+                and approval.get("workflow_approval_decision") == "approved"):
+            return True
+    return False
+
+
 def workspace_can_write(workspace_context):
     """Owners, admins, managers and members may change product workspace records."""
     return bool(workspace_context and workspace_context.get("role") in ("owner", "admin", "manager", "member"))
@@ -434,6 +449,16 @@ def register(app, helpers):
                 flash(str(exc), "error")
                 return redirect(url_for("vanman_suite.product", slug=slug))
             metadata = current.get("metadata") or {}
+            if slug == "workflowgenius" and current["record_type"] == "run" and status == "completed":
+                approvals = [dict(row) for row in conn.execute(text("""
+                    select metadata from public.v2_suite_records
+                     where workspace_id=cast(:w as uuid)
+                       and product_key='workflowgenius' and record_type='approval'
+                     order by created_at desc limit 200
+                """), {"w": w["id"]}).mappings()]
+                if not workflow_run_has_approval(metadata, approvals):
+                    flash("This manual-review workflow run needs a matching approved review before completion.", "error")
+                    return redirect(url_for("vanman_suite.product", slug=slug))
             if slug == "commercepilot" and current["record_type"] == "store_order" and status == "cancelled" and current["status"] != "cancelled":
                 sku = str(metadata.get("order_sku") or "").strip().upper()
                 quantity = Decimal(str(metadata.get("order_quantity") or "0"))
