@@ -6,6 +6,7 @@ changes are introduced.
 """
 import json
 import re
+from decimal import Decimal, InvalidOperation
 from datetime import date
 from uuid import uuid4
 
@@ -38,6 +39,28 @@ def valid_schedule(day, time_value):
     if not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", time_value):
         raise ValueError("Choose a valid appointment time.")
     return day, time_value
+
+
+def nonnegative_decimal(value, label):
+    try:
+        amount = Decimal(str(value or "0"))
+    except (InvalidOperation, ValueError):
+        raise ValueError(f"Enter a valid {label}.")
+    if not amount.is_finite() or amount < 0 or amount > Decimal("1000000000"):
+        raise ValueError(f"{label.title()} must be between zero and 1,000,000,000.")
+    return str(amount.quantize(Decimal("0.01")))
+
+
+def valid_job_transition(current, target):
+    allowed = {
+        "open": {"in_progress", "cancelled"},
+        "in_progress": {"completed", "cancelled"},
+        "completed": set(),
+        "cancelled": set(),
+    }
+    if target not in allowed.get(str(current or ""), set()):
+        raise ValueError("Move a job from open to in progress, then completed, or cancel it.")
+    return target
 
 
 def can_write(workspace_context):
@@ -183,13 +206,15 @@ def register(app, helpers):
                 service = clean_text(request.form.get("service"), "service description", 2, 180)
                 address = clean_text(request.form.get("address"), "service address", 3, 240)
                 day, time_value = valid_schedule(request.form.get("service_date"), request.form.get("service_time"))
+                materials_cost = nonnegative_decimal(request.form.get("materials_cost_kes"), "materials cost")
+                labour_hours = nonnegative_decimal(request.form.get("labour_hours"), "labour hours")
+                labour_rate = nonnegative_decimal(request.form.get("labour_rate_kes"), "labour rate")
                 metadata = json.dumps({
                     "customer": customer, "technician": technician, "service_address": address,
                     "service_time": time_value, "materials": str(request.form.get("materials") or "").strip()[:1200],
-                    "materials_cost_kes": str(request.form.get("materials_cost_kes") or "0")[:32],
-                    "labour_hours": str(request.form.get("labour_hours") or "0")[:32],
-                    "labour_rate_kes": str(request.form.get("labour_rate_kes") or "0")[:32],
-                    "service_report": "", "report_status": "not_submitted",
+                    "materials_cost_kes": materials_cost, "labour_hours": labour_hours,
+                    "labour_rate_kes": labour_rate, "service_report": "",
+                    "report_status": "not_submitted",
                 })
                 with user_db(user) as conn:
                     conn.execute(text("""
@@ -229,10 +254,39 @@ def register(app, helpers):
         <small>Materials: {{ r.metadata.get('materials') or 'Not recorded' }} · KSh {{ r.metadata.get('materials_cost_kes','0') }}</small>
         <small>Labour: {{ r.metadata.get('labour_hours','0') }} hours × KSh {{ r.metadata.get('labour_rate_kes','0') }}/hour</small>
         <small>Status: {{ r.status|replace('_',' ')|title }} · Report: {{ r.metadata.get('report_status','not_submitted')|replace('_',' ')|title }}</small>
-        {% if can_write %}<form method=post action="{{ url_for('vanman_ops_mvp.service_report',job_id=r.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Customer service report<textarea name=service_report rows=3 maxlength=5000 required placeholder="Work completed, findings, customer feedback and follow-up needed"></textarea></label><button class="button small secondary">Save service report</button></form>{% endif %}
+        {% if can_write %}<form method=post action="{{ url_for('vanman_ops_mvp.update_job_status',job_id=r.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Update job status<select name=status><option value=in_progress>In progress</option><option value=completed>Completed</option><option value=cancelled>Cancelled</option></select></label><button class="button small secondary">Update status</button></form>
+        <form method=post action="{{ url_for('vanman_ops_mvp.service_report',job_id=r.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><label class=field>Customer service report<textarea name=service_report rows=3 maxlength=5000 required placeholder="Work completed, findings, customer feedback and follow-up needed"></textarea></label><button class="button small secondary">Save service report</button></form>{% endif %}
         {% if r.metadata.get('service_report') %}<p style="white-space:pre-wrap">{{ r.metadata.get('service_report') }}</p>{% endif %}</article>
         {% else %}<p class=muted>No field jobs scheduled yet.</p>{% endfor %}</section></div>
         """, rows=rows, can_write=can_write(w))
+
+    @bp.post("/app/field-service/<job_id>/status")
+    @require_login
+    def update_job_status(job_id):
+        user = current_user()
+        w = workspace(user)
+        if not can_write(w):
+            abort(403)
+        target = str(request.form.get("status") or "").strip()
+        try:
+            with user_db(user) as conn:
+                row = conn.execute(text("""
+                    select status from public.v2_suite_records
+                     where id=cast(:id as uuid) and workspace_id=cast(:w as uuid)
+                       and product_key='workflowgenius' and record_type='field_service_job'
+                     for update
+                """), {"id": job_id, "w": w["id"]}).mappings().first()
+                if not row:
+                    abort(404)
+                target = valid_job_transition(row["status"], target)
+                conn.execute(text("""
+                    update public.v2_suite_records set status=:status,updated_at=now()
+                     where id=cast(:id as uuid) and workspace_id=cast(:w as uuid)
+                """), {"status": target, "id": job_id, "w": w["id"]})
+            flash("Field service job status updated.", "success")
+        except ValueError as exc:
+            flash(str(exc), "error")
+        return redirect(url_for("vanman_ops_mvp.field_service"))
 
     @bp.post("/app/field-service/<job_id>/report")
     @require_login
