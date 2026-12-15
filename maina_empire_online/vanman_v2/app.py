@@ -758,11 +758,11 @@ def home():
  <section class=vo-hero aria-labelledby=vanman-home-title>
   <div class=vo-hero-copy>
    <div class=eyebrow>VANMAN ONE · THE BUSINESS PLATFORM</div>
-   <h1 id=vanman-home-title>All your business.<br><span>Working as one.</span></h1>
+   <h1 id=vanman-home-title>All your business. Working as one.</h1>
    <p>Bring sales, finance, operations, people and customer service together in one connected workspace. Give your team the clarity to do the work — and give yourself a better view of the whole business.</p>
    <div class=vo-actions><a class=button href="{{ url_for('signup') }}">Create your business workspace <span aria-hidden=true>→</span></a><a class="button secondary" href="{{ url_for('vanman_features.public_plan_comparison') }}">Explore plans</a>{% if user %}<a class="button secondary" href="{{ url_for('dashboard') }}">Open workspace</a>{% else %}<a class="button secondary" href="{{ url_for('login') }}">Sign in</a>{% endif %}</div>
    <div class=vo-proof><span>One company workspace</span><span>Role-based access</span><span>Tools by plan</span></div>
-   <p class=vo-payment-note><strong>PAYSTACK PAYMENT REQUIRED BEFORE DASHBOARD ACCESS.</strong> Choose a plan, create your account and complete secure Paystack checkout. Your workspace unlocks only after verified payment confirmation.</p>
+   <p class=vo-payment-note><strong>PAYSTACK PAYMENT REQUIRED BEFORE DASHBOARD ACCESS.</strong> After choosing a plan, create your account and continue to Paystack to complete secure checkout. Your workspace unlocks only after verified payment confirmation.</p>
   </div>
   <div class=vo-preview aria-label="Illustrative Vanman One workspace preview">
    <div class=vo-preview-top><span>VANMAN ONE <small> / WORKSPACE OVERVIEW</small></span><small>BUSINESS VIEW</small></div>
@@ -798,6 +798,13 @@ def home():
  <section class=vo-cta><div><div class=eyebrow>YOUR BUSINESS, CONNECTED</div><h2>Give your company one place to move forward.</h2><p>Create your client account, add your company or business name, and bring your business operations into one workspace.</p></div><a class=button href="{{ url_for('signup') }}">Create your Vanman One account</a></section>
  <p class=vo-footer-note>Vanman One · One workspace for the work that runs your business.</p>
 </main>""")
+
+
+def safe_next_path(value):
+ value=(value or "").strip()
+ if value.startswith("/") and not value.startswith("//") and "\\" not in value and "\r" not in value and "\n" not in value:
+  return value
+ return ""
 
 
 @app.route("/signup",methods=["GET","POST"])
