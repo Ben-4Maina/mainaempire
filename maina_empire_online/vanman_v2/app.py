@@ -784,8 +784,58 @@ def home():
  .public-shell .vo-actions,.workspace-shell .vo-actions{display:grid;grid-template-columns:minmax(0,1fr)}
  .public-shell .vo-actions .button,.workspace-shell .vo-actions .button{width:100%}
 }
+
+/* Premium Vanman One public-home finish: clear hierarchy, calm colour and a complete suite. */
+.vo{--vo-bg:#071426;--vo-panel:#0d2038;--vo-line:#243b56;--vo-muted:#b5c5d8;background:radial-gradient(ellipse at 78% 4%,#15375a 0%,#071426 40%,#050d19 100%)!important;color:#f7fbff!important}
+.vo-nav{display:flex;align-items:center;justify-content:space-between;gap:22px;padding:17px 0;border-bottom:1px solid #29425e}
+.vo-brand{display:flex;align-items:center;gap:11px;text-decoration:none;color:#fff!important;font-size:13px;font-weight:850;letter-spacing:.12em}
+.vo-brand-mark{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:linear-gradient(145deg,#73c7ff,#2466b4);color:#061426;font-size:19px;font-weight:950;box-shadow:0 7px 24px #2486d455}
+.vo-brand small{display:block;margin-top:3px;color:#91a8c3;font-size:7px;letter-spacing:.16em}
+.vo-nav-links{display:flex;align-items:center;gap:clamp(13px,2vw,28px)}
+.vo-nav-links a{color:#c0cee0!important;text-decoration:none;font-size:11px;font-weight:650}
+.vo-nav-links a:hover{color:#fff!important}
+.vo-nav-cta{display:inline-flex;align-items:center;gap:12px;padding:11px 15px;border:1px solid #4f9ee8;border-radius:7px;background:#1766ad;color:#fff!important;text-decoration:none;font-size:11px;font-weight:800}
+.vo-hero{border-bottom-color:#29425e}
+.vo-hero h1{max-width:700px;font-size:clamp(44px,6.2vw,82px);line-height:1.01;letter-spacing:-.068em}
+.vo-hero h1 span{color:#78c6ff!important}
+.vo-hero-copy>p{color:#c1d0e2!important}
+.vo .eyebrow{color:#8dcfff!important}
+.vo .eyebrow:before{background:#58b5f5}
+.vo .button{border-color:#6dbaf5;background:#5aaef0!important;color:#061426!important;border-radius:8px;box-shadow:0 8px 24px #2585c52b!important}
+.vo .button:hover{background:#8acbfa!important;border-color:#8acbfa}
+.vo .button.secondary{background:#10243c!important;color:#e8f4ff!important;border-color:#3b5878!important}
+.vo .button.secondary:hover{background:#173452!important;border-color:#72bdf5!important}
+.vo-proof{color:#c3d3e5!important}
+.vo-proof span:before{color:#75c8ff}
+.vo-payment-note{border-color:#755d31;border-left-color:#e2b65e;background:#211b11;color:#f4dfb8}
+.vo-preview{border-color:#355575;background:linear-gradient(145deg,#132b47,#09182a);box-shadow:0 30px 90px #0007}
+.vo-preview-stat,.vo-preview-panel{border-color:#29435f;background:#0b1b2e}
+.vo-preview-stat strong{color:#eaf6ff!important}
+.vo-preview-top{border-bottom-color:#29435f}
+.vo-bars i{background:linear-gradient(180deg,#79c9ff,#2469a9)}
+.vo-section{border-bottom-color:#29425e}
+.vo-section>h2,.vo-cta h2{color:#f4f9ff!important}
+.vo-muted{color:#b8c9dc!important}
+.vo-card{border-color:#2c4663;background:linear-gradient(155deg,#10243b,#0a192b)!important;box-shadow:0 12px 34px #0002}
+.vo-card:hover{border-color:#69b9f4;background:linear-gradient(155deg,#173655,#0b1c30)!important}
+.vo-icon{border-color:#3e668b;background:#102f4d;color:#8fd2ff}
+.vo-card h3,.vo-step h3{color:#f4f9ff!important}
+.vo-card p,.vo-step p{color:#b4c6da!important}
+.vo-steps{border-color:#2c4663;background:#0b1a2c}
+.vo-step{border-right-color:#2c4663}
+.vo-step>b{color:#79c4f7}
+.vo-plan.featured{border-color:#65baf5;background:linear-gradient(155deg,#16395a,#0a1b2e)!important;box-shadow:0 18px 48px #0004}
+.vo-plan .price{color:#f4faff}
+.vo-plan .price small,.vo-plan li{color:#bdcde0}
+.vo-plan li:before{color:#75c8ff}
+.vo-note,.vo-footer-note{color:#91a8c1!important}
+.vo-cta{border-color:#3a6388;background:linear-gradient(120deg,#12375a,#0a1b2e);box-shadow:0 18px 50px #0003}
+@media(max-width:760px){.vo-nav{align-items:flex-start;flex-wrap:wrap;padding:13px 0}.vo-nav-links{order:3;width:100%;overflow-x:auto;padding:7px 0 2px;gap:20px}.vo-nav-cta{margin-left:auto}.vo-nav-links a{white-space:nowrap}.vo-hero{padding-top:34px}}
+@media(prefers-reduced-motion:reduce){.vo-nav-cta{transition:none}}
 </style>
 <main class=vo>
+
+ <nav class="vo-nav" aria-label="Vanman One homepage navigation"><a class="vo-brand" href="{{ url_for('home') }}"><span class="vo-brand-mark">V</span><span>VANMAN <b>ONE</b><small>BUSINESS OPERATING SYSTEM</small></span></a><div class="vo-nav-links"><a href="#platform">Platform</a><a href="#how-it-works">How it works</a><a href="#plans">Pricing</a><a href="{{ url_for('login') }}">Sign in</a></div><a class="vo-nav-cta" href="{{ url_for('signup') }}">Get started <span aria-hidden="true">→</span></a></nav>
  <section class=vo-hero aria-labelledby=vanman-home-title>
   <div class=vo-hero-copy>
    <div class=eyebrow>VANMAN ONE · THE BUSINESS PLATFORM</div>
@@ -812,6 +862,12 @@ def home():
    <article class=vo-card><div class=vo-icon>07</div><h3>Analytics &amp; Growth</h3><p>Review business indicators, trends and reports based on information recorded in your workspace.</p></article>
    <article class=vo-card><div class=vo-icon>08</div><h3>Vanman Intelligence</h3><p>Get AI-supported business analysis and workflow assistance with controls and permissions.</p></article>
    <article class=vo-card><div class=vo-icon>09</div><h3>Connect &amp; Developer</h3><p>Connect approved applications, manage workspace integrations and build around controlled access.</p></article>
+   <article class=vo-card><div class=vo-icon>10</div><h3>Forecasts &amp; Planning</h3><p>Model cash flow, revenue scenarios, budgets and forward-looking business decisions from recorded data.</p></article>
+   <article class=vo-card><div class=vo-icon>11</div><h3>Orders &amp; Invoices</h3><p>Review customer orders, issue invoices, track payment status and keep fulfilment records connected.</p></article>
+   <article class=vo-card><div class=vo-icon>12</div><h3>Files &amp; Documents</h3><p>Keep business documents, generated reports and shared workspace files organised in one place.</p></article>
+   <article class=vo-card><div class=vo-icon>13</div><h3>Business Settings</h3><p>Configure company details, workspace preferences, operational defaults and organisation-wide settings.</p></article>
+   <article class=vo-card><div class=vo-icon>14</div><h3>Account &amp; Security</h3><p>Manage sign-in, account protection, sessions and security controls for your Vanman account.</p></article>
+   <article class=vo-card><div class=vo-icon>15</div><h3>Plan &amp; Access</h3><p>View your subscription, payment history, plan entitlements and the tools available to your workspace.</p></article>
   </div>
  </section>
  <section class=vo-section id=how-it-works><div class=eyebrow>HOW IT WORKS</div><h2>Start with your company. Build from there.</h2><p class=vo-muted>Set up your workspace around the business you actually run. Add the people and tools you need as your operations grow.</p>
