@@ -5,6 +5,8 @@ from vanman_v2.operations_mvp import (
     valid_schedule,
     can_write,
     can_approve,
+    nonnegative_decimal,
+    valid_job_transition,
 )
 
 
@@ -22,6 +24,22 @@ class VanmanOperationsMvpTests(unittest.TestCase):
             with self.subTest(day=day, time=time_value):
                 with self.assertRaises(ValueError):
                     valid_schedule(day, time_value)
+
+    def test_field_costs_are_nonnegative_and_numeric(self):
+        self.assertEqual(nonnegative_decimal("125.5", "materials cost"), "125.50")
+        self.assertEqual(nonnegative_decimal("", "labour hours"), "0.00")
+        for value in ("-1", "abc", "NaN"):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    nonnegative_decimal(value, "materials cost")
+
+    def test_field_job_status_moves_forward_only(self):
+        self.assertEqual(valid_job_transition("open", "in_progress"), "in_progress")
+        self.assertEqual(valid_job_transition("in_progress", "completed"), "completed")
+        with self.assertRaises(ValueError):
+            valid_job_transition("completed", "open")
+        with self.assertRaises(ValueError):
+            valid_job_transition("open", "completed")
 
     def test_workspace_write_and_approval_roles(self):
         self.assertTrue(can_write({"role": "member"}))
