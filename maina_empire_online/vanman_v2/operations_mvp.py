@@ -249,6 +249,7 @@ def register(app, helpers):
                     "report_status": "not_submitted",
                 })
                 with user_db(user) as conn:
+                    job_id = str(uuid4())
                     conn.execute(text("""
                         insert into public.v2_suite_records
                           (id,workspace_id,created_by,product_key,record_type,title,
@@ -256,9 +257,11 @@ def register(app, helpers):
                         values(cast(:id as uuid),cast(:w as uuid),cast(:u as uuid),
                           'workflowgenius','field_service_job',:title,:details,
                           cast(:due as date),'open',cast(:metadata as jsonb))
-                    """), {"id": str(uuid4()), "w": w["id"], "u": actor_id(user),
+                    """), {"id": job_id, "w": w["id"], "u": user["id"],
                            "title": service, "details": "Service for " + customer + " · " + address,
                            "due": day, "metadata": metadata})
+                    write_audit_event(conn, w["id"], user["id"], "field_service.job.created",
+                                      "suite_record", job_id, {"technician": technician, "service_date": day})
                 flash("Field service appointment scheduled.", "success")
                 return redirect(url_for("vanman_ops_mvp.field_service"))
             except ValueError as exc:
@@ -317,6 +320,8 @@ def register(app, helpers):
                 """), {"status": target, "id": job_id, "w": w["id"]})
                 write_audit_event(conn, w["id"], user["id"], "field_service.job.status_updated",
                                   "suite_record", job_id, {"status": target})
+                write_audit_event(conn, w["id"], user["id"], "field_service.job.status_updated",
+                                  "suite_record", job_id, {"status": target})
             flash("Field service job status updated.", "success")
         except ValueError as exc:
             flash(str(exc), "error")
@@ -372,6 +377,8 @@ def register(app, helpers):
                         actor_id(user), request.form.get("idempotency_key"),
                         request.form.get("expires_in_hours", 24),
                     )
+                    write_audit_event(conn, w["id"], user["id"], "approval.requested",
+                                      "approval_request", item["id"], {"action_type": item["action_type"]})
                 flash("Approval request recorded as " + str(item["status"]) + ".", "success")
                 return redirect(url_for("vanman_ops_mvp.approvals"))
             except (ValueError, TypeError, json.JSONDecodeError) as exc:
@@ -418,6 +425,8 @@ def register(app, helpers):
             with engine().begin() as conn:
                 result = decide_approval(conn, w["id"], approval_id, decision,
                                          actor_id(user), authorized=True)
+                write_audit_event(conn, w["id"], user["id"], "approval.decision_recorded",
+                                  "approval_request", approval_id, {"decision": result["status"]})
             flash("Decision recorded: " + result["status"] + ". No business action was executed.", "success")
         except ApprovalError as exc:
             flash("Decision not recorded: " + str(exc), "error")
