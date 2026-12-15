@@ -24,22 +24,22 @@ ROLE_PERMISSIONS = {
         "finance.read", "finance.write", "inventory.read", "inventory.write",
         "automation.read", "automation.write", "support.read", "support.write",
         "analytics.read", "files.read", "files.write",
-        "team.view", "team.invite", "integrations.read", "integrations.write",
+        "team.view", "team.invite", "team.message", "integrations.read", "integrations.write",
         "tasks.read", "tasks.write",
     },
     "manager": {
         "workspace.view", "crm.read", "crm.write", "sales.read", "sales.write",
         "inventory.read", "inventory.write", "automation.read", "automation.write",
         "support.read", "support.write", "analytics.read", "files.read",
-        "team.view", "tasks.read", "tasks.write",
+        "team.view", "team.message", "tasks.read", "tasks.write",
     },
     "accountant": {
         "workspace.view", "finance.read", "finance.write", "sales.read",
-        "crm.read", "analytics.read", "files.read",
+        "crm.read", "analytics.read", "team.message", "files.read",
     },
     "sales": {
         "workspace.view", "crm.read", "crm.write", "sales.read", "sales.write",
-        "tasks.read", "tasks.write", "files.read",
+        "tasks.read", "tasks.write", "team.message", "files.read",
     },
     "support": {
         "workspace.view", "support.read", "support.write", "crm.read",
@@ -57,8 +57,8 @@ ROLE_PERMISSIONS = {
         "workspace.view", "crm.read", "sales.read", "support.read",
         "tasks.read", "tasks.write", "files.read",
     },
-    "agent": {"workspace.view", "support.read", "support.write", "tasks.read"},
-    "developer": {"workspace.view", "integrations.read", "integrations.write", "files.read"},
+    "agent": {"workspace.view", "support.read", "support.write", "team.message", "tasks.read"},
+    "developer": {"workspace.view", "integrations.read", "integrations.write", "team.message", "files.read"},
 }
 
 ROUTE_PERMISSION_PREFIXES = (
