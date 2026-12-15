@@ -1,0 +1,36 @@
+services:
+  - type: worker
+    name: vanman-automatic-delivery-worker
+    runtime: python
+    region: oregon
+    plan: 0.5c-512mb
+    rootDir: maina_empire_online
+    buildCommand: pip install -r requirements.txt
+    startCommand: python automatic_delivery_worker.py
+    autoDeployTrigger: checksPass
+    maxShutdownDelaySeconds: 120
+    envVars:
+      - key: DATABASE_URL
+        fromService:
+          name: mainaempire
+          type: web
+          envVarKey: DATABASE_URL
+      - key: SECRET_KEY
+        fromService:
+          name: mainaempire
+          type: web
+          envVarKey: SECRET_KEY
+      - key: GEMINI_API_KEY
+        fromService:
+          name: mainaempire
+          type: web
+          envVarKey: GEMINI_API_KEY
+      - key: AI_MODEL
+        fromService:
+          name: mainaempire
+          type: web
+          envVarKey: AI_MODEL
+      - key: VANMAN_DELIVERY_POLL_SECONDS
+        value: "10"
+      - key: VANMAN_DELIVERY_STALE_MINUTES
+        value: "15"
