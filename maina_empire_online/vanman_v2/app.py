@@ -1121,6 +1121,9 @@ def order_detail(oid):
 @require_login
 def pay_order(oid):
  u=current_user();channel=request.form.get("channel","card");phone=request.form.get("phone","")
+ if channel=="paypal":
+  flash("PayPal checkout is not active for KSh orders yet. Choose Visa/Mastercard or M-PESA; PayPal will be enabled after a verified USD conversion flow is configured.","error")
+  return redirect(url_for("order_detail",oid=oid))
  if channel not in ("card","mpesa"):abort(400)
  digits=""
  if channel=="mpesa":
