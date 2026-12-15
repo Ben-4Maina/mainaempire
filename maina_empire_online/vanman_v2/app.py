@@ -197,6 +197,46 @@ img{max-width:100%;height:auto}
 .workspace-shell .nav>.nav-link{padding:6px 8px;font-size:10px}
 .workspace-shell .wrap{margin:14px 9px 22px}
 }
+
+/* Full-width workspace layout: replace the fixed left rail with a top navigation bar. */
+.workspace-shell{background:#f4f7fc;color:#142541;overflow-x:hidden}
+.workspace-shell .top{position:relative;top:auto;left:auto;right:auto;z-index:60;width:100%;min-height:0;padding:16px clamp(14px,2.2vw,34px);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;background:#071b38;border:0;border-bottom:1px solid #203b5d}
+.workspace-shell .brand{color:#fff}
+.workspace-shell .brand span{background:linear-gradient(145deg,#69baff,#2468d5)}
+.workspace-shell .nav{position:relative;inset:auto;order:2;flex:1 0 100%;width:100%;max-width:none;height:auto;max-height:none;min-height:0;margin:0;padding:12px 0 0;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:7px;overflow:visible;flex-wrap:wrap;background:transparent;border:0;border-top:1px solid #203b5d;box-shadow:none}
+.workspace-shell .nav>.nav-link{flex:0 0 auto;width:auto;min-height:36px;padding:8px 11px;border-radius:8px;background:#102b4d;border:1px solid #29496f;color:#eaf3ff;font-size:11px;white-space:nowrap}
+.workspace-shell .nav>.nav-link:hover{background:#1a4270;border-color:#69baff;color:#fff}
+.workspace-shell .nav-menu{position:relative;display:block;flex:0 0 auto;width:auto;min-width:0;padding:0;border:0;background:transparent;color:#eaf3ff}
+.workspace-shell .nav-menu summary{padding:8px 11px;min-height:36px;border:1px solid #29496f;border-radius:8px;background:#102b4d;color:#eaf3ff;font-size:11px;font-weight:700;letter-spacing:0;white-space:nowrap;cursor:pointer}
+.workspace-shell .nav-menu summary:after{content:"⌄";display:inline;margin-left:8px}
+.workspace-shell .nav-menu[open] .nav-dropdown{position:absolute;top:40px;left:0;right:auto;z-index:90;display:block;min-width:220px;max-height:65vh;overflow:auto;padding:8px;background:#fff!important;border:1px solid #dbe5f2!important;border-radius:10px;box-shadow:0 16px 38px #071b3830}
+.workspace-shell .nav-menu:not([open]) .nav-dropdown{display:none}
+.workspace-shell .nav-dropdown a{color:#203653!important}
+.workspace-shell .nav-dropdown a:hover{background:#eaf2ff}
+.workspace-shell .nav form{flex:0 0 auto;margin:0 0 0 auto;padding:0;border:0}
+.workspace-shell .nav form button{width:auto;min-height:36px;padding:8px 12px;background:#3b2330;border:1px solid #754255;border-radius:8px;color:#ffe1e8;font-size:11px;white-space:nowrap}
+.workspace-shell .wrap{width:100%;max-width:none;margin:0;padding:clamp(18px,2.2vw,34px);min-height:calc(100vh - 150px);color:#142541}
+.workspace-shell .footer{width:100%;margin:0;padding:24px clamp(18px,2.2vw,34px);background:#071b38;color:#aebfd4}
+.workspace-shell .button{background:#2468d5}
+.workspace-shell .button.secondary{background:#fff;color:#21436f;border-color:#d7e3f2}
+.workspace-shell .role,.workspace-shell .status{background:#eaf2ff;color:#245cb2}
+.workspace-shell .notice{border-color:#c8dcf6;background:#edf5ff;color:#214a83}
+@media(max-width:760px){
+ .workspace-shell .top{padding:13px 14px;gap:10px}
+ .workspace-shell .nav{position:relative;inset:auto;width:100%;max-width:100%;height:auto;max-height:46px;min-height:42px;padding:8px 0 5px;display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;gap:6px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;border-top:1px solid #203b5d}
+ .workspace-shell .nav>.nav-link,.workspace-shell .nav-menu summary,.workspace-shell .nav form button{flex:0 0 auto;min-height:34px;padding:7px 9px;font-size:10px}
+ .workspace-shell .nav-menu{flex:0 0 auto}
+ .workspace-shell .nav-menu[open] .nav-dropdown{position:fixed;top:auto;left:12px;right:12px;bottom:12px;z-index:100;max-height:65vh;min-width:0}
+ .workspace-shell .nav form{margin-left:0}
+ .workspace-shell .wrap{width:100%;max-width:none;margin:0;padding:18px 14px;min-height:65vh}
+ .workspace-shell .footer{margin:0;padding:20px 14px}
+}
+@media(max-width:420px){
+ .workspace-shell .top{padding:11px 10px}
+ .workspace-shell .wrap{padding:15px 10px}
+ .workspace-shell .nav{gap:5px}
+}
+
 </style></head><body class="{% if user %}workspace-shell{% else %}public-shell{% endif %}"><header class=top><a class=brand href="{{ url_for('home') }}"><span>V</span>VANMAN ONE<small>UNIFIED BUSINESS OPERATING SYSTEM</small></a><nav class=nav aria-label="Workspace navigation">{% if user %}
 <a class="nav-link" href="{{ url_for('dashboard') }}">Overview</a>
 <a class="nav-link" href="{{ url_for('crm') }}">CRM &amp; Sales</a>
