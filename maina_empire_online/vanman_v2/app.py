@@ -507,6 +507,7 @@ def home():
  return page("Vanman One | Business operating system", r"""
  <style>
  .public-shell .wrap{width:min(1240px,calc(100% - 48px))!important;max-width:1240px!important;margin:0 auto 48px!important;padding:0!important}
+ .public-shell .top{display:none!important}
  .vm-home{--vm-line:#263b55;--vm-muted:#b5c4d8;color:#f5f8ff;background:radial-gradient(ellipse at 78% 0%,#193d6a 0%,transparent 42%),linear-gradient(180deg,#081426 0%,#060d18 100%);border-radius:0 0 20px 20px;overflow:hidden}
  .vm-home *{box-sizing:border-box}.vm-home a{color:inherit;text-decoration:none}
  .vm-nav{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:20px 0;border-bottom:1px solid var(--vm-line)}
