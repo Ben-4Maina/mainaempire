@@ -52,6 +52,20 @@ class VanmanV2LandingPageTests(unittest.TestCase):
             self.assertIn(marker, body)
         self.assertIn("vm-footer-bottom", body)
 
+    def test_workspace_uses_full_width_top_navigation_without_left_rail(self):
+        with app.test_client() as client:
+            body = client.get("/").get_data(as_text=True)
+        for marker in (
+            "Full-width workspace layout",
+            ".workspace-shell .nav{position:relative;inset:auto;order:2",
+            ".workspace-shell .wrap{width:100%;max-width:none;margin:0",
+            ".workspace-shell .footer{width:100%;margin:0",
+            "background:#071b38",
+            "background:#2468d5",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, body)
+
     def test_landing_page_does_not_display_fake_business_metrics(self):
         with app.test_client() as client:
             body = client.get("/").get_data(as_text=True)
