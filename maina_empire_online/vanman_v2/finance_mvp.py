@@ -4,11 +4,13 @@ Invoices, expenses and manually confirmed payment allocations are stored in the
 existing RLS-protected v2_suite_records table. No destructive schema changes.
 """
 import json
+import csv
+import io
 import re
 from decimal import Decimal, InvalidOperation
 from uuid import uuid4
 
-from flask import Blueprint, abort, flash, redirect, request, url_for
+from flask import Blueprint, Response, abort, flash, redirect, request, url_for
 from sqlalchemy import text
 
 bp = Blueprint("vanman_finance_mvp", __name__)
@@ -18,6 +20,30 @@ CATEGORIES = (
     "Marketing", "Equipment", "Professional services", "Other",
 )
 PAYMENT_METHODS = ("M-Pesa", "Bank transfer", "Cash", "Card", "Other")
+
+
+def csv_safe_cell(value):
+    """Neutralize spreadsheet formula prefixes in exported user-controlled text."""
+    value = "" if value is None else str(value)
+    if value.lstrip().startswith(("=", "+", "-", "@", "\t", "\r")):
+        return "'" + value
+    return value
+
+
+def finance_csv(rows):
+    """Build a UTF-8 CSV export with a stable, documented header."""
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow(("record_type", "reference", "description", "amount_kes", "date", "status"))
+    for row in rows:
+        metadata = row.get("metadata") or {}
+        writer.writerow(tuple(csv_safe_cell(value) for value in (
+            row.get("record_type"), metadata.get("invoice_number") or metadata.get("payment_reference") or "",
+            row.get("title"), row.get("amount_kes"), row.get("due_at") or row.get("created_at") or "",
+            row.get("status"),
+        )))
+    return output.getvalue()
+
 
 
 def _money(value, label):
@@ -60,6 +86,9 @@ def register(app, helpers):
     def overview():
         user = current_user()
         w = workspace(user)
+        from vanman_v2.role_permissions import role_has_permission
+        if not role_has_permission(w.get("role"), "finance.read"):
+            abort(403)
         with user_db(user) as conn:
             rows = records(conn, w, ("invoice", "expense", "income"))
         invoices = [r for r in rows if r["record_type"] == "invoice"]
@@ -100,6 +129,9 @@ def register(app, helpers):
     def invoices():
         user = current_user()
         w = workspace(user)
+        from vanman_v2.role_permissions import role_has_permission
+        if not role_has_permission(w.get("role"), "finance.read"):
+            abort(403)
         if request.method == "POST":
             try:
                 customer = _text(request.form.get("customer"), "customer name", 2, 120)
@@ -159,6 +191,9 @@ def register(app, helpers):
     def record_payment(invoice_id):
         user = current_user()
         w = workspace(user)
+        from vanman_v2.role_permissions import role_has_permission
+        if not role_has_permission(w.get("role"), "finance.write"):
+            abort(403)
         try:
             amount = _money(request.form.get("amount_kes"), "payment")
             method = str(request.form.get("method") or "").strip()
@@ -226,6 +261,9 @@ def register(app, helpers):
     def expenses():
         user = current_user()
         w = workspace(user)
+        from vanman_v2.role_permissions import role_has_permission
+        if not role_has_permission(w.get("role"), "finance.read" if request.method == "GET" else "finance.write"):
+            abort(403)
         if request.method == "POST":
             try:
                 vendor = _text(request.form.get("vendor"), "vendor", 2, 120)
@@ -267,5 +305,66 @@ def register(app, helpers):
         <label class=field>Date<input name=expense_date type=date></label><button class=button>Save expense</button></form></section>
         <section class=panel><h2>Recent expenses</h2>{% for r in rows %}<div class=row><div><strong>{{ r.title }}</strong><small>{{ r.metadata.category }} · {{ r.metadata.payment_method }}</small></div><strong>KSh {{ '{:,.2f}'.format(r.amount_kes or 0) }}</strong></div>{% else %}<p class=muted>No expenses recorded yet.</p>{% endfor %}</section></div>
         """, rows=rows, categories=CATEGORIES, methods=PAYMENT_METHODS)
+
+
+    @bp.get("/app/finance/export.csv")
+    @require_login
+    def export_csv():
+        user = current_user()
+        w = workspace(user)
+        from vanman_v2.role_permissions import role_has_permission
+        if not role_has_permission(w.get("role"), "finance.read"):
+            abort(403)
+        with user_db(user) as conn:
+            rows = records(conn, w, ("invoice", "expense", "income"))
+        content = finance_csv(rows)
+        return Response(
+            content,
+            mimetype="text/csv; charset=utf-8",
+            headers={"Content-Disposition": "attachment; filename=vanman-finance-export.csv",
+                     "Cache-Control": "no-store"},
+        )
+
+    @bp.get("/app/invoices/<invoice_id>/print")
+    @require_login
+    def print_invoice(invoice_id):
+        user = current_user()
+        w = workspace(user)
+        from vanman_v2.role_permissions import role_has_permission
+        if not role_has_permission(w.get("role"), "finance.read"):
+            abort(403)
+        with user_db(user) as conn:
+            row = conn.execute(text("""
+                select id::text, title, details, amount_kes, due_at, status, metadata, created_at
+                  from public.v2_suite_records
+                 where id=cast(:id as uuid) and workspace_id=cast(:w as uuid)
+                   and product_key='profitpilot' and record_type='invoice'
+            """), {"id": invoice_id, "w": w["id"]}).mappings().first()
+        if not row:
+            abort(404)
+        invoice = dict(row)
+        invoice["metadata"] = invoice.get("metadata") or {}
+        paid = Decimal(str(invoice["metadata"].get("paid_amount_kes", "0")))
+        total = Decimal(str(invoice.get("amount_kes") or 0))
+        return page("Invoice " + str(invoice["metadata"].get("invoice_number", "")), """
+        <style>
+        .invoice-sheet{max-width:760px;margin:20px auto;padding:36px;background:#fff;color:#172033;border-radius:14px}
+        .invoice-sheet h1,.invoice-sheet h2,.invoice-sheet strong{color:#172033}
+        .invoice-sheet .muted{color:#64748b}
+        .invoice-line{display:flex;justify-content:space-between;gap:18px;padding:12px 0;border-bottom:1px solid #e2e8f0}
+        @media print{body{background:#fff!important;color:#172033!important}.top,.footer,.no-print{display:none!important}.wrap{max-width:none;margin:0;padding:0}.invoice-sheet{max-width:none;margin:0;padding:18mm;border:0;box-shadow:none;border-radius:0}}
+        </style>
+        <div class=no-print><a class="button secondary" href="{{ url_for('vanman_finance_mvp.invoices') }}">Back to invoices</a> <button class=button onclick="window.print()">Print / Save PDF</button></div>
+        <article class=invoice-sheet><div class=eyebrow>VANMAN · INVOICE</div><h1>{{ invoice.metadata.invoice_number }}</h1>
+        <p class=muted>{{ w.name }} · Issued {{ invoice.created_at.strftime('%d %b %Y') }}</p>
+        <div class=invoice-line><span>Bill to</span><strong>{{ invoice.metadata.customer_name }}</strong></div>
+        <div class=invoice-line><span>Description</span><strong>{{ invoice.title }}</strong></div>
+        <div class=invoice-line><span>Due date</span><strong>{{ invoice.due_at or 'On receipt' }}</strong></div>
+        <div class=invoice-line><span>Total</span><strong>KSh {{ '{:,.2f}'.format(total) }}</strong></div>
+        <div class=invoice-line><span>Paid</span><strong>KSh {{ '{:,.2f}'.format(paid) }}</strong></div>
+        <div class=invoice-line><span>Balance due</span><strong>KSh {{ '{:,.2f}'.format(total-paid) }}</strong></div>
+        <p class=muted>Payment status: {{ invoice.metadata.payment_status|default('unpaid')|replace('_',' ')|title }}</p>
+        <p class=muted>This document reflects the invoice record currently saved in this Vanman workspace.</p></article>
+        """, invoice=invoice, total=total, paid=paid, w=w)
 
     app.register_blueprint(bp)
