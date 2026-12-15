@@ -197,6 +197,7 @@ def register(app, h):
         <section class=panel><div class=eyebrow>WORKSPACE RECURRING BILLING</div><h2>Workspace plan payment</h2>
         {% if billing %}<div class=row><div><strong>{{ billing.plan_key|title }} · KSh {{ '{:,.0f}'.format(billing.amount_kes) }} / month</strong><small>Status: {{ billing.status|replace('_',' ')|title }} · {% if billing.last_paid_at %}Last payment confirmed {{ billing.last_paid_at.strftime('%d %b %Y, %H:%M UTC') }} · {% endif %}{% if billing.current_period_end %}Paid access through {{ billing.current_period_end.strftime('%d %b %Y, %H:%M UTC') }}{% endif %}</small></div><span class=status>{{ 'Cancellation scheduled' if billing.cancel_at_period_end else billing.status|title }}</span></div>
         {% if billing.grace_ends_at %}<p class=brief>Payment issue grace period ends {{ billing.grace_ends_at.strftime('%d %b %Y, %H:%M') }}. Update the payment method to retain paid access.</p>{% endif %}
+        {% if billing.paystack_subscription_code %}<form method=post action="{{ url_for('vanman_features.workspace_plan_manage_link') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button class="button secondary">Manage subscription or update card with Paystack</button></form>{% endif %}
         {% if payment_history %}<div class=panel><h3>Confirmed payment history</h3><p class=brief>Each successful payment remains recorded here after paid access expires.</p><div style="overflow-x:auto"><table class=table><thead><tr><th>Paid at (UTC)</th><th>Plan</th><th>Amount</th><th>Reference</th></tr></thead><tbody>{% for payment in payment_history %}<tr><td>{{ payment.paid_at.strftime('%d %b %Y, %H:%M') }}</td><td>{{ payment.plan_key|title }}</td><td>KSh {{ '{:,.2f}'.format(payment.amount_kes) }}</td><td>{{ payment.provider_reference }}</td></tr>{% endfor %}</tbody></table></div></div>{% endif %}
         {% else %}<p class=muted>No paid workspace plan is active. Choose a monthly tier below.</p>{% endif %}
         <div class=split>{% for key in ['starter','growth','scale'] %}<form method=post action="{{ url_for('vanman_features.workspace_plan_checkout') }}" class=card {% if selected_plan == key %}style="border-color:#6d91ff!important;box-shadow:0 0 0 1px #6d91ff!important"{% endif %}><input type=hidden name=csrf_token value="{{ csrf_token() }}"><input type=hidden name=plan_key value="{{ key }}"><strong>{{ key|title }}{% if selected_plan == key %} · SELECTED{% endif %}</strong><div class=price>KSh {{ '{:,.0f}'.format(plans[key].price_kes) }} <small>/ month</small></div><button class='button full'>Continue to Paystack</button></form>{% endfor %}</div>
@@ -217,6 +218,22 @@ def register(app, h):
         w = workspace(user)
         if w.get("role") not in ("owner", "admin"):
             abort(403)
+        # Never create a second recurring charge while this workspace already
+        # has a paid period or an active grace period. Customers manage the
+        # existing subscription through Paystack before starting another plan.
+        with engine().connect() as conn:
+            current = conn.execute(text("""
+                select status,
+                    (current_period_end is null or current_period_end > now()) as period_open,
+                    (grace_ends_at is not null and grace_ends_at > now()) as grace_open
+                from public.v2_workspace_billing_subscriptions
+                where workspace_id=cast(:w as uuid)
+            """), {"w": w["id"]}).mappings().first()
+        if current and workspace_billing_grants_access(
+            current["status"], current["period_open"], current["grace_open"]
+        ):
+            flash("This workspace already has a current subscription. Manage the existing subscription first to avoid duplicate recurring charges.", "error")
+            return redirect(url_for("vanman_features.plan_center"))
         plan_key = (request.form.get("plan_key") or "").strip().lower()
         if plan_key not in ("starter", "growth", "scale"):
             abort(400)
@@ -262,6 +279,42 @@ def register(app, h):
     def plan_payment_return():
         flash("Workspace plan payment is being verified. Your plan changes only after Paystack confirms the payment.", "success")
         return redirect(url_for("vanman_features.plan_center"))
+
+
+    @bp.post("/app/plan/manage")
+    @require_login
+    def workspace_plan_manage_link():
+        user = current_user()
+        w = workspace(user)
+        if w.get("role") not in ("owner", "admin"):
+            abort(403)
+        with engine().connect() as conn:
+            subscription = conn.execute(text("""
+                select paystack_subscription_code
+                from public.v2_workspace_billing_subscriptions
+                where workspace_id=cast(:w as uuid)
+                  and status in ('active','past_due','non_renewing')
+            """), {"w": w["id"]}).mappings().first()
+        code = str((subscription or {}).get("paystack_subscription_code") or "").strip()
+        secret = os.getenv("PAYSTACK_SECRET_KEY", "").strip()
+        if not code or not secret:
+            flash("No manageable Paystack subscription is available for this workspace.", "error")
+            return redirect(url_for("vanman_features.plan_center"))
+        endpoint = "https://api.paystack.co/subscription/" + urllib.parse.quote(code, safe="") + "/manage/link"
+        req = urllib.request.Request(endpoint, headers={"Authorization": "Bearer " + secret},
+                                     method="GET")
+        try:
+            with urllib.request.urlopen(req, timeout=15) as response:
+                result = json.loads(response.read().decode("utf-8"))
+            link = str(((result.get("data") or {}).get("link")) or "")
+            parsed = urllib.parse.urlparse(link)
+            if not result.get("status") or parsed.scheme != "https" or parsed.hostname != "paystack.com":
+                raise RuntimeError("Paystack did not return a valid subscription management link.")
+            return redirect(link)
+        except Exception as exc:
+            current_app.logger.warning("Paystack subscription management link failed: %s", type(exc).__name__)
+            flash("Paystack could not create a subscription management link. Please try again.", "error")
+            return redirect(url_for("vanman_features.plan_center"))
 
 
     @bp.get("/app/admin/launch-readiness")
