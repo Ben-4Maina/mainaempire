@@ -44,6 +44,14 @@ class VanmanV2LandingPageTests(unittest.TestCase):
         self.assertIn(".public-shell{overflow-x:hidden}", body)
         self.assertIn("@media(max-width:360px)", body)
 
+    def test_landing_page_matches_blue_white_mockup_structure(self):
+        with app.test_client() as client:
+            body = client.get("/").get_data(as_text=True)
+        for marker in ("Visual match pass", "background:#fff", "vm-footer-grid",
+                       "Products⌄", "Solutions⌄", "Resources⌄", "Company⌄"):
+            self.assertIn(marker, body)
+        self.assertIn("vm-footer-bottom", body)
+
     def test_landing_page_does_not_display_fake_business_metrics(self):
         with app.test_client() as client:
             body = client.get("/").get_data(as_text=True)
