@@ -239,6 +239,9 @@ img{max-width:100%;height:auto}
 
 </style></head><body class="{% if user %}workspace-shell{% else %}public-shell{% endif %}"><header class=top><a class=brand href="{{ url_for('home') }}"><span>V</span>VANMAN ONE<small>UNIFIED BUSINESS OPERATING SYSTEM</small></a><nav class=nav aria-label="Workspace navigation">{% if user %}
 <a class="nav-link" href="{{ url_for('dashboard') }}">Overview</a>
+<a class="nav-link" href="{{ url_for('vanman_finance_mvp.overview') }}">Business overview</a>
+<a class="nav-link" href="{{ url_for('vanman_finance_mvp.invoices') }}">Invoices</a>
+<a class="nav-link" href="{{ url_for('vanman_finance_mvp.expenses') }}">Expenses</a>
 <a class="nav-link" href="{{ url_for('crm') }}">CRM &amp; Sales</a>
 <a class="nav-link" href="{{ url_for('vanman_suite.product',slug='profitpilot') }}">Finance &amp; Accounting</a>
 <a class="nav-link" href="{{ url_for('vanman_suite.product',slug='commercepilot') }}">Inventory &amp; Fulfilment</a>
@@ -2068,6 +2071,8 @@ from vanman_v2.integrations import register as register_vanman_integrations
 register_vanman_integrations(app, globals())
 from vanman_v2.suite import register as register_vanman_suite
 register_vanman_suite(app, globals())
+from vanman_v2.finance_mvp import register as register_vanman_finance_mvp
+register_vanman_finance_mvp(app, globals())
 
 from vanman_v2.public_quotes import register as register_public_quotes
 register_public_quotes(app, globals())
