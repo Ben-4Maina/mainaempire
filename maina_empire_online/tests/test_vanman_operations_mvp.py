@@ -1,4 +1,5 @@
 import unittest
+from decimal import Decimal
 
 from vanman_v2.operations_mvp import (
     clean_text,
