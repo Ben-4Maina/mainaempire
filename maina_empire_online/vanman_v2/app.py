@@ -1288,10 +1288,18 @@ def paystack_webhook():
        {"sub":sub_code,"customer":customer_code,"email":email})
    return jsonify(ok=True)
   if event_type=="invoice.payment_failed":
-   sub=data.get("subscription") or {};sub_code=str(data.get("subscription_code") or sub.get("subscription_code") or "")[:100]
+   sub=data.get("subscription") or {}
+   sub_code=str(data.get("subscription_code") or (sub.get("subscription_code") if isinstance(sub,dict) else "") or "")[:100]
    invoice=str(data.get("invoice_code") or data.get("id") or "")[:120]
-   if sub_code:
+   if sub_code and invoice:
     with engine().begin() as c:
+     inserted=c.execute(text("""insert into public.v2_webhook_events
+      (provider,event_id,event_type,payload,signature_verified,processed_at)
+      values('paystack',:id,'invoice.payment_failed',cast(:p as jsonb),true,now())
+      on conflict(provider,event_id) do nothing returning id"""),
+      {"id":"workspace-invoice-failed:"+invoice,"p":json.dumps(event)}).first()
+     if not inserted:
+      return jsonify(ok=True,duplicate=True)
      c.execute(text("""update public.v2_workspace_billing_subscriptions set status='past_due',
       grace_ends_at=now()+interval '3 days',last_invoice_code=:invoice,updated_at=now()
       where paystack_subscription_code=:sub and status in ('active','past_due')"""),
