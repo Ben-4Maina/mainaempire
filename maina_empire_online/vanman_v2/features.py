@@ -200,7 +200,7 @@ def register(app, h):
         {% if billing.paystack_subscription_code %}<form method=post action="{{ url_for('vanman_features.workspace_plan_manage_link') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button class="button secondary">Manage subscription or update card with Paystack</button></form>{% endif %}
         {% if payment_history %}<div class=panel><h3>Confirmed payment history</h3><p class=brief>Each successful payment remains recorded here after paid access expires.</p><div style="overflow-x:auto"><table class=table><thead><tr><th>Paid at (UTC)</th><th>Plan</th><th>Amount</th><th>Reference</th></tr></thead><tbody>{% for payment in payment_history %}<tr><td>{{ payment.paid_at.strftime('%d %b %Y, %H:%M') }}</td><td>{{ payment.plan_key|title }}</td><td>KSh {{ '{:,.2f}'.format(payment.amount_kes) }}</td><td>{{ payment.provider_reference }}</td></tr>{% endfor %}</tbody></table></div></div>{% endif %}
         {% else %}<p class=muted>No paid workspace plan is active. Choose a monthly tier below.</p>{% endif %}
-        <div class=split>{% for key in ['starter','growth','scale'] %}<form method=post action="{{ url_for('vanman_features.workspace_plan_checkout') }}" class=card {% if selected_plan == key %}style="border-color:#6d91ff!important;box-shadow:0 0 0 1px #6d91ff!important"{% endif %}><input type=hidden name=csrf_token value="{{ csrf_token() }}"><input type=hidden name=plan_key value="{{ key }}"><strong>{{ key|title }}{% if selected_plan == key %} · SELECTED{% endif %}</strong><div class=price>KSh {{ '{:,.0f}'.format(plans[key].price_kes) }} <small>/ month</small></div><button class='button full'>Continue to Paystack</button></form>{% endfor %}</div>
+        <div class=split>{% for key in ['starter','growth','scale'] %}<form method=post action="{{ url_for('vanman_features.workspace_plan_checkout') }}" class=card data-plan-checkout {% if selected_plan == key %}style="border-color:#6d91ff!important;box-shadow:0 0 0 1px #6d91ff!important"{% endif %}><input type=hidden name=csrf_token value="{{ csrf_token() }}"><input type=hidden name=plan_key value="{{ key }}"><strong>{{ key|title }}{% if selected_plan == key %} · SELECTED{% endif %}</strong><div class=price>KSh {{ '{:,.0f}'.format(plans[key].price_kes) }} <small>/ month</small></div><label class=field>Payment method<select name=channel class=plan-payment-channel><option value=card>Visa / Mastercard · Paystack</option><option value=mpesa>M-PESA · STK Push</option></select></label><label class=field data-plan-phone-label hidden>M-PESA phone number<input name=phone type=tel inputmode=numeric autocomplete=tel placeholder=0712345678 pattern="(?:\\+?254|0)?[17][0-9]{8}" maxlength=13 disabled></label><p class=brief data-plan-payment-note>Card checkout supports recurring monthly billing.</p><button class='button full' data-plan-submit>Continue to secure card checkout</button></form>{% endfor %}</div><script>(function(){document.querySelectorAll('[data-plan-checkout]').forEach(function(form){const method=form.querySelector('.plan-payment-channel'),phoneLabel=form.querySelector('[data-plan-phone-label]'),phone=form.querySelector('[name=phone]'),note=form.querySelector('[data-plan-payment-note]'),button=form.querySelector('[data-plan-submit]');function update(){const mpesa=method.value==='mpesa';phoneLabel.hidden=!mpesa;phone.disabled=!mpesa;phone.required=mpesa;note.textContent=mpesa?'One-time M-PESA payment. Your monthly access starts only after Paystack confirms payment; renew manually each month.':'Card checkout supports recurring monthly billing.';button.textContent=mpesa?'Send M-PESA payment prompt':'Continue to secure card checkout';}method.addEventListener('change',update);update();});})();</script>
         {% if selected_plan == 'enterprise' %}<div class=card><strong>Enterprise quotation</strong><p class=muted>Enterprise pricing and billing terms are agreed after a requirements review. Contact Vanman before payment.</p><a class=button href="mailto:vanmanltd052@gmail.com?subject=Vanman%20Enterprise%20quotation">Request Enterprise quotation</a></div>{% endif %}
         <p class=muted>Recurring billing uses a reusable card authorization through Paystack. M-Pesa remains available for one-time payments/manual renewals. Enterprise is quoted separately. Existing individual product subscriptions are not changed by this workspace plan.</p></section>
         <section class=panel><h2>Existing subscription access records</h2>{% for item in active %}<div class=row><div><strong>Existing module access</strong><small>{{ item.billing_cycle }} · {% if item.ends_at %}valid until {{ item.ends_at.strftime('%d %b %Y') }}{% else %}No expiry recorded{% endif %}</small></div><span class=status>Active</span></div>{% else %}<p class=muted>No active legacy subscription access records are recorded for this workspace.</p>{% endfor %}</section>
@@ -238,9 +238,22 @@ def register(app, h):
         if plan_key not in ("starter", "growth", "scale"):
             abort(400)
         plan = PLANS[plan_key]
+        channel = (request.form.get("channel") or "card").strip().lower()
+        if channel not in ("card", "mpesa"):
+            abort(400)
+        digits = ""
+        if channel == "mpesa":
+            digits = re.sub(r"\\D", "", request.form.get("phone", ""))
+            if len(digits) == 10 and digits.startswith("0"):
+                digits = "254" + digits[1:]
+            elif len(digits) == 9 and digits[0] in ("1", "7"):
+                digits = "254" + digits
+            if not re.fullmatch(r"254[17]\\d{8}", digits):
+                flash("Enter a valid Kenyan M-PESA number, such as 0712345678.", "error")
+                return redirect(url_for("vanman_features.plan_center", selected_plan=plan_key))
         plan_code = os.getenv("PAYSTACK_PLAN_" + plan_key.upper(), "").strip()
-        if not plan_code:
-            flash("This monthly plan is not ready for checkout yet. Vanman must configure its Paystack plan code first.", "error")
+        if channel == "card" and not plan_code:
+            flash("This recurring card plan is not ready for checkout yet. Vanman must configure its Paystack plan code first.", "error")
             return redirect(url_for("vanman_features.plan_center", selected_plan=plan_key))
         reference = "VWS" + secrets.token_hex(12).upper()
         amount = int(plan["price_kes"])
@@ -249,29 +262,45 @@ def register(app, h):
                 (provider_reference,workspace_id,user_id,plan_key,amount_kes,currency,status,customer_email,paystack_plan_code)
                 values(:ref,cast(:w as uuid),cast(:u as uuid),:plan,:amount,'KES','initiated',:email,:code)"""),
                 {"ref": reference, "w": w["id"], "u": user["id"], "plan": plan_key,
-                 "amount": amount, "email": user.get("email", "").lower(), "code": plan_code})
+                 "amount": amount, "email": user.get("email", "").lower(),
+                 "code": plan_code if channel == "card" else None})
         try:
-            callback = url_for("vanman_features.plan_payment_return", _external=True)
-            result = paystack("transaction/initialize", {
-                "email": user["email"], "amount": amount * 100, "currency": "KES",
-                "reference": reference, "plan": plan_code, "callback_url": callback,
-                "metadata": {"billing_type": "workspace_tier", "workspace_id": w["id"],
-                             "plan_key": plan_key, "plan_amount_kes": amount}
-            })
-            auth_url = result.get("authorization_url")
-            if not auth_url:
-                raise RuntimeError("Paystack did not return a secure checkout URL.")
+            metadata = {"billing_type": "workspace_tier", "workspace_id": w["id"],
+                        "plan_key": plan_key, "plan_amount_kes": amount}
+            if channel == "card":
+                callback = url_for("vanman_features.plan_payment_return", _external=True)
+                result = paystack("transaction/initialize", {
+                    "email": user["email"], "amount": amount * 100, "currency": "KES",
+                    "reference": reference, "plan": plan_code, "callback_url": callback,
+                    "metadata": metadata
+                })
+                auth_url = result.get("authorization_url")
+                if not auth_url:
+                    raise RuntimeError("Paystack did not return a secure checkout URL.")
+                display = ""
+            else:
+                result = paystack("charge", {
+                    "email": user["email"], "amount": amount * 100, "currency": "KES",
+                    "reference": reference,
+                    "mobile_money": {"phone": "+" + digits, "provider": "mpesa"},
+                    "metadata": metadata
+                })
+                auth_url = result.get("authorization_url")
+                display = result.get("display_text", "")
             with engine().begin() as conn:
                 conn.execute(text("""update public.v2_workspace_billing_checkouts set status='pending',
                     authorization_url=:url,updated_at=now() where provider_reference=:ref and status='initiated'"""),
                     {"url": auth_url, "ref": reference})
-            return redirect(auth_url)
+            if auth_url:
+                return redirect(auth_url)
+            flash(display or "M-PESA payment prompt sent. Your workspace plan activates only after Paystack confirms payment. M-PESA renewals are manual.", "success")
+            return redirect(url_for("vanman_features.plan_center", selected_plan=plan_key))
         except Exception as exc:
             with engine().begin() as conn:
                 conn.execute(text("""update public.v2_workspace_billing_checkouts set status='failed',
                     updated_at=now() where provider_reference=:ref and status='initiated'"""), {"ref": reference})
             current_app.logger.warning("Workspace plan checkout failed ref=%s error=%s", reference, type(exc).__name__)
-            flash("Paystack could not start this subscription checkout. No workspace plan was activated.", "error")
+            flash("Paystack could not start this payment. No workspace plan was activated.", "error")
             return redirect(url_for("vanman_features.plan_center", selected_plan=plan_key))
 
     @bp.get("/app/plan/payment-return")
