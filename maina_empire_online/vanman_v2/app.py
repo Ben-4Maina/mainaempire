@@ -754,6 +754,41 @@ def home():
 @media(max-width:380px){.vo-hero h1{font-size:35px}.vo-preview-grid{gap:4px}.vo-preview-stat{padding:7px 5px}.vo-preview-stat strong{font-size:16px}.vo .button{font-size:11px}.vo-proof{gap:9px}}
 @media(prefers-reduced-motion:reduce){.vo *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
+/* Unified Vanman homepage visual language: aligned with the main public website. */
+.public-shell .vo,.workspace-shell .vo{--vo-bg:#050812;--vo-panel:#0d1422;--vo-line:#26344b;--vo-muted:#aab6c9;background:radial-gradient(ellipse at 82% 10%,#25208a35,transparent 38%),#050812!important;color:#f7f9ff!important}
+.public-shell .vo-hero,.workspace-shell .vo-hero{border-color:#26344b}
+.public-shell .vo .eyebrow,.workspace-shell .vo .eyebrow{color:#91a9ff!important}
+.public-shell .vo .eyebrow:before,.workspace-shell .vo .eyebrow:before{background:linear-gradient(90deg,#387bff,#883dff)}
+.public-shell .vo-hero h1 span,.workspace-shell .vo-hero h1 span{background:linear-gradient(90deg,#387bff,#883dff);background-clip:text;-webkit-background-clip:text;color:transparent!important}
+.public-shell .vo-hero-copy>p,.workspace-shell .vo-hero-copy>p{color:#c2cbd9!important}
+.public-shell .vo-proof,.workspace-shell .vo-proof{color:#b8c4d7!important}
+.public-shell .vo-proof span:before,.workspace-shell .vo-proof span:before{color:#55e0ae}
+.public-shell .vo-preview,.workspace-shell .vo-preview{border-color:#344663;background:linear-gradient(145deg,#17243c,#080e1b);box-shadow:0 25px 80px #172dff28}
+.public-shell .vo-preview-top,.workspace-shell .vo-preview-top{border-color:#27344b}
+.public-shell .vo-preview-stat,.workspace-shell .vo-preview-stat,.public-shell .vo-preview-panel,.workspace-shell .vo-preview-panel{border-color:#27344b;background:#111b2b}
+.public-shell .vo-preview-stat strong,.workspace-shell .vo-preview-stat strong{color:#f7f9ff!important}
+.public-shell .vo-bars i,.workspace-shell .vo-bars i{background:linear-gradient(180deg,#883dff,#2469ff)}
+.public-shell .vo-section,.workspace-shell .vo-section{border-color:#202b40}
+.public-shell .vo-card,.workspace-shell .vo-card{border-color:#25344b!important;border-radius:14px;background:linear-gradient(145deg,#111c2e,#0b1220)!important}
+.public-shell .vo-card:hover,.workspace-shell .vo-card:hover{border-color:#496b9b!important;background:#142238!important}
+.public-shell .vo-card h3,.workspace-shell .vo-card h3{color:#f7f9ff!important}
+.public-shell .vo-card p,.workspace-shell .vo-card p,.public-shell .vo-step p,.workspace-shell .vo-step p{color:#aab6c9!important}
+.public-shell .vo-icon,.workspace-shell .vo-icon{border:0;background:linear-gradient(140deg,#244fff,#793cff);color:#fff}
+.public-shell .vo-steps,.workspace-shell .vo-steps{border-color:#26344b;background:#0d1422}
+.public-shell .vo-step,.workspace-shell .vo-step{border-color:#26344b}
+.public-shell .vo-step>b,.workspace-shell .vo-step>b{color:#91a9ff}
+.public-shell .vo .button,.workspace-shell .vo .button{border:1px solid #245bff!important;border-radius:10px;background:linear-gradient(135deg,#387bff,#245bff)!important;color:#fff!important;box-shadow:0 7px 18px #3269ff35!important}
+.public-shell .vo .button:hover,.workspace-shell .vo .button:hover{background:linear-gradient(135deg,#548fff,#346dff)!important;border-color:#548fff!important}
+.public-shell .vo .button.secondary,.workspace-shell .vo .button.secondary{background:#111d30!important;color:#e5edff!important;border-color:#3a506e!important;box-shadow:none!important}
+.public-shell .vo .button.secondary:hover,.workspace-shell .vo .button.secondary:hover{background:#1a2c46!important;border-color:#6588ff!important}
+.public-shell .vo-plan.featured,.workspace-shell .vo-plan.featured{border-color:#6588ff!important;background:linear-gradient(155deg,#172747,#0b1423)!important}
+.public-shell .vo-plan .price,.workspace-shell .vo-plan .price{color:#f7f9ff!important}
+.public-shell .vo-plan li:before,.workspace-shell .vo-plan li:before{color:#55e0ae}
+.public-shell .vo-payment-note,.workspace-shell .vo-payment-note{border-color:#3c5276;border-left-color:#6588ff;background:#101d31;color:#dce8ff}
+.public-shell .vo-cta,.workspace-shell .vo-cta{border-color:#344d75;background:radial-gradient(ellipse at 80% 0,#263f8755,transparent 48%),linear-gradient(120deg,#121f34,#0b1220)}
+.public-shell .vo-cta p,.workspace-shell .vo-cta p{color:#b8c4d7!important}
+.public-shell .vo-footer-note,.workspace-shell .vo-footer-note{color:#8593aa!important}
+
 /* Responsive homepage orientation: side-by-side on desktop/laptops, stacked on phones.
    Match shell-specific selector weight so these rules reliably override earlier defaults. */
 .public-shell .vo,.workspace-shell .vo{width:100%;max-width:1320px;margin-left:auto;margin-right:auto}
