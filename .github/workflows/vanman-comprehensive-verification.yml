@@ -21,10 +21,10 @@ on:
         type: boolean
         default: false
       base_url:
-        description: "HTTPS site URL (normally https://vanman-v2.onrender.com)"
+        description: "HTTPS site URL (normally https://mainaempire.onrender.com)"
         required: false
         type: string
-        default: "https://vanman-v2.onrender.com"
+        default: "https://mainaempire.onrender.com"
 
 permissions:
   contents: read
