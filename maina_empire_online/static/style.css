@@ -761,3 +761,39 @@ table td{color:#dce5ed;border-color:#223241}
 @media(prefers-reduced-motion:reduce){
  .shell *,.vm-dashboard *{scroll-behavior:auto!important;transition:none!important}
 }
+
+
+/* 2026 premium Vanman visual system — warm editorial neutrals, restrained brass, crisp data UI */
+:root{--bg:#f5f3ee;--panel:#fffefa;--panel2:#f7f5f0;--line:#e6e0d5;--text:#1d252b;--muted:#73766f;--mint:#b28a4b;--blue:#263e4a;--red:#b84c45}
+body{background:#f5f3ee;color:#1d252b;font-family:Inter,"DM Sans",system-ui,sans-serif;letter-spacing:0}
+.shell{background:#f5f3ee;color:#1d252b}
+.shell .sidebar{background:#202a2d;border-color:#303b3c;box-shadow:none}
+.shell .brand{color:#fff;font-size:13px;letter-spacing:.13em}
+.shell .brand small{color:#b7b8ae}
+.shell .brandmark{background:#c5a36a;color:#1d252b;box-shadow:none;border-radius:8px}
+.shell .navlabel{color:#a9ada5}
+.shell .sidebar nav a{color:#c5c9c1;border-radius:7px}
+.shell .sidebar nav a:hover,.shell .sidebar nav a:focus{background:#344345;color:#fff}
+.shell .sidebottom{border-color:#3b4543;color:#d9d8cf}
+.shell .topbar{background:#fffefa;border-color:#e6e0d5}
+.shell .topbar strong{color:#1d252b}
+.shell .avatar{background:#eee5d6;color:#604a2a}
+.shell .content{max-width:1600px}
+.shell .welcome{background:linear-gradient(110deg,#25383a,#34494a);border:1px solid #405456;border-radius:10px}
+.shell .statcard,.shell .panel,.shell .authcard{background:#fffefa;border-color:#e6e0d5;border-radius:9px;box-shadow:0 5px 20px #252b2b08}
+.shell .statcard span,.shell .pageintro p,.shell .footnote,.shell .tiny{color:#73766f}
+.shell h1,.shell h2,.shell h3{color:#20292c}
+.shell .btn.primary,.shell .primary{background:#b28a4b;color:#fff;border-color:#b28a4b;box-shadow:none}
+.shell .btn.primary:hover,.shell .primary:hover{background:#98713c}
+.shell .btn.secondary,.shell .secondary{background:#f5f2eb;color:#39464a;border-color:#ddd4c5}
+.shell .formgrid input,.shell .formgrid select,.shell .formgrid textarea,.shell .authcard input{background:#fff!important;color:#20292c!important;border-color:#dcd6ca!important;border-radius:6px}
+.shell .formgrid input:focus,.shell .formgrid select:focus,.shell .formgrid textarea:focus,.shell .authcard input:focus{border-color:#b28a4b}
+.shell th{color:#77766d;border-color:#e6e0d5}
+.shell td{color:#394247;border-color:#eee9df}
+.shell .pill.verified{background:#e7f1e9;color:#326344}
+.shell .pill.pending{background:#f6efdf;color:#85652f}
+.shell .alerts .alert.success{background:#e8f2e9;color:#315d3b}
+.shell .alerts .alert.error{background:#f8e9e6;color:#9a4139}
+.shell footer{border-color:#e6e0d5;color:#77766d}
+@media(max-width:720px){.shell .sidebar{width:58px;background:#202a2d}.shell .content{padding:18px 13px}.shell .topbar{height:68px}}
+
