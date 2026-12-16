@@ -304,7 +304,30 @@ body .vm-home .vm-cta h2{color:#202a2d!important}
 body .vm-home .vm-cta p,body .vm-home .vm-note{color:#68736f!important}
 body .vm-home .vm-footer{color:#778079!important}
 
-</style></head><body class="{% if user %}workspace-shell{% else %}public-shell{% endif %}"><header class=top><a class=brand href="{{ url_for('home') }}"><span>V</span>VANMAN ONE<small>UNIFIED BUSINESS OPERATING SYSTEM</small></a><nav class=nav aria-label="Workspace navigation">{% if user %}
+
+/* Vanman V2 branded in-app navigation loader */
+#vanman-loading{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;padding:24px;background:#08110f;color:#f4f1e8;opacity:1;visibility:visible;transition:opacity .22s ease,visibility .22s ease}
+#vanman-loading[hidden]{display:none}
+#vanman-loading .vm-loader-card{width:min(100%,420px);text-align:center}
+#vanman-loading .vm-loader-mark{display:inline-grid;place-items:center;width:58px;height:58px;margin-bottom:20px;border:1px solid #b28a4b;border-radius:12px;background:#263e42;color:#fff;font-size:27px;font-weight:850;letter-spacing:-.06em;box-shadow:0 12px 34px #0006}
+#vanman-loading .vm-loader-name{margin:0;color:#f6f4ef;font-size:clamp(22px,5vw,30px);font-weight:800;letter-spacing:.15em}
+#vanman-loading .vm-loader-caption{margin:10px 0 28px;color:#b8c1b9;font-size:11px;letter-spacing:.19em;text-transform:uppercase}
+#vanman-loading .vm-loader-status{margin:0 0 13px;color:#d6c19c;font-size:13px}
+#vanman-loading .vm-loader-track{height:4px;overflow:hidden;border-radius:20px;background:#263b36}
+#vanman-loading .vm-loader-bar{width:38%;height:100%;border-radius:20px;background:linear-gradient(90deg,#8c6b3b,#d6b779);animation:vm-loading-progress 1.15s ease-in-out infinite alternate}
+@keyframes vm-loading-progress{from{transform:translateX(-15%)}to{transform:translateX(180%)}}
+@media(prefers-reduced-motion:reduce){#vanman-loading .vm-loader-bar{animation:none;width:100%}#vanman-loading{transition:none}}
+</style></head><body class="{% if user %}workspace-shell{% else %}public-shell{% endif %}">
+<div id="vanman-loading" hidden role="status" aria-live="polite" aria-label="Vanman is loading">
+  <div class="vm-loader-card">
+    <div class="vm-loader-mark" aria-hidden="true">V</div>
+    <p class="vm-loader-name">VANMAN</p>
+    <p class="vm-loader-caption">Business operating system</p>
+    <p class="vm-loader-status">Preparing your workspace…</p>
+    <div class="vm-loader-track" aria-hidden="true"><div class="vm-loader-bar"></div></div>
+  </div>
+</div>
+<header class=top><a class=brand href="{{ url_for('home') }}"><span>V</span>VANMAN ONE<small>UNIFIED BUSINESS OPERATING SYSTEM</small></a><nav class=nav aria-label="Workspace navigation">{% if user %}
 <a class="nav-link" href="{{ url_for('dashboard') }}">Overview</a>
 <a class="nav-link" href="{{ url_for('vanman_finance_mvp.overview') }}">Business overview</a>
 <a class="nav-link" href="{{ url_for('vanman_finance_mvp.invoices') }}">Invoices</a>
@@ -330,7 +353,33 @@ body .vm-home .vm-footer{color:#778079!important}
 <a class="nav-link" href="{{ url_for('vanman_features.plan_center') }}">Plan &amp; Access</a>
 
 <form class=inline method=post action="{{ url_for('logout') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button>Sign out</button></form>
-{% else %}{% endif %}</nav></header><main class=wrap>{% for category,msg in messages %}<div class="notice {{ category }}">{{ msg }}</div>{% endfor %}{{ body }}</main><footer class=footer>© {{ year }} Vanman Technologies · Secure business tools</footer></body></html>"""
+{% else %}{% endif %}</nav></header><main class=wrap>{% for category,msg in messages %}<div class="notice {{ category }}">{{ msg }}</div>{% endfor %}{{ body }}</main><footer class=footer>© {{ year }} Vanman Technologies · Secure business tools</footer>
+<script>
+(function(){
+  var loader=document.getElementById("vanman-loading");
+  if(!loader)return;
+  var timer;
+  function show(){loader.hidden=false;document.documentElement.setAttribute("aria-busy","true");}
+  function hide(){loader.hidden=true;document.documentElement.removeAttribute("aria-busy");}
+  document.addEventListener("click",function(event){
+    var link=event.target.closest("a[href]");
+    if(!link||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+    if(link.target&&link.target!=="_self")return;
+    if(link.hasAttribute("download"))return;
+    var url;
+    try{url=new URL(link.href,window.location.href);}catch(e){return;}
+    if(url.origin!==window.location.origin)return;
+    if(url.pathname===window.location.pathname&&url.search===window.location.search&&url.hash)return;
+    if(link.getAttribute("href").trim().charAt(0)==="#")return;
+    window.clearTimeout(timer);
+    timer=window.setTimeout(show,90);
+  },true);
+  window.addEventListener("pageshow",hide);
+  window.addEventListener("pagehide",function(){window.clearTimeout(timer);});
+  window.addEventListener("load",hide);
+})();
+</script>
+</body></html>"""
 
 def page(title,body,**ctx):
  user=current_user()
