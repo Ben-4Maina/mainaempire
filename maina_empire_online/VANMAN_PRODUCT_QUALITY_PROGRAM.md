@@ -1,0 +1,1 @@
+See the repository-level acceptance contract at `docs/VANMAN_PRODUCT_QUALITY_PROGRAM.md`. This mirrored entry point ensures changes to the product quality programme run the comprehensive Vanman verification workflow. The programme defines acceptance criteria; it does not certify untested production gates.
