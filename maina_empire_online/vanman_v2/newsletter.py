@@ -180,17 +180,17 @@ def register_newsletter_routes(app, db_engine, page):
                 conn.execute(text("""
                     insert into public.v2_newsletter_subscribers
                       (email,business_name,industry,status,consent_at,consent_version,consent_copy,
-                       signup_source,consent_ip_hash,token_hash,token_expires_at)
+                       signup_source,token_hash,token_expires_at)
                     values (:email,:business,:industry,'pending',now(),:version,:copy,
-                            'vanman-v2-website',:ip,:token,now()+interval '24 hours')
+                            'vanman-v2-website',:token,now()+interval '24 hours')
                     on conflict (email) do update set
                       business_name=excluded.business_name,industry=excluded.industry,status='pending',
                       consent_at=now(),consent_version=excluded.consent_version,consent_copy=excluded.consent_copy,
-                      signup_source=excluded.signup_source,consent_ip_hash=excluded.consent_ip_hash,
+                      signup_source=excluded.signup_source,consent_ip_hash=null,
                       token_hash=excluded.token_hash,token_expires_at=excluded.token_expires_at,
                       unsubscribed_at=null,brevo_synced_at=null,updated_at=now()
                 """), {"email": email, "business": business, "industry": industry,
-                       "version": CONSENT_VERSION, "copy": CONSENT_COPY, "ip": rate_key_hash, "token": token_hash})
+                       "version": CONSENT_VERSION, "copy": CONSENT_COPY, "token": token_hash})
             _send_confirmation(email, business, token)
             return page("Check your email", """
               <section class=auth><div class=eyebrow>ONE MORE STEP</div><h1>Check your inbox</h1>
