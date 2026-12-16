@@ -186,7 +186,7 @@ def register_newsletter_routes(app, db_engine, page):
                     on conflict (email) do update set
                       business_name=excluded.business_name,industry=excluded.industry,status='pending',
                       consent_at=now(),consent_version=excluded.consent_version,consent_copy=excluded.consent_copy,
-                      signup_source=excluded.signup_source,consent_ip_hash=null,
+                      signup_source=excluded.signup_source,
                       token_hash=excluded.token_hash,token_expires_at=excluded.token_expires_at,
                       unsubscribed_at=null,brevo_synced_at=null,updated_at=now()
                 """), {"email": email, "business": business, "industry": industry,
@@ -240,7 +240,7 @@ def register_newsletter_routes(app, db_engine, page):
         with db_engine.begin() as conn:
             conn.execute(text("""
                 update public.v2_newsletter_subscribers
-                set status='unsubscribed',business_name=null,industry=null,consent_ip_hash=null,
+                set status='unsubscribed',business_name=null,industry=null,
                 unsubscribed_at=now(),brevo_synced_at=null,updated_at=now()
                 where email=:email
             """), {"email": email})
