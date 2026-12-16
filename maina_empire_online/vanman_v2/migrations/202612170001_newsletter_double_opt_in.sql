@@ -10,7 +10,6 @@ create table if not exists public.v2_newsletter_subscribers (
   consent_version varchar(80) not null,
   consent_copy text not null,
   signup_source varchar(120) not null,
-  consent_ip_hash char(64),
   token_hash char(64),
   token_expires_at timestamptz,
   confirmed_at timestamptz,
@@ -26,7 +25,7 @@ create index if not exists v2_newsletter_subscribers_sync_idx
   where status='confirmed' and brevo_synced_at is null;
 
 create table if not exists public.v2_newsletter_rate_limits (
-  ip_hash char(64) primary key,
+  rate_key_hash char(64) primary key,
   window_started_at timestamptz not null default now(),
   request_count integer not null default 0 check (request_count >= 0)
 );
