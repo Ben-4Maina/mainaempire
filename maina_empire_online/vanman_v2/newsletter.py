@@ -156,21 +156,21 @@ def register_newsletter_routes(app, db_engine, page):
             flash("Enter a valid email, business name and industry, and tick the marketing consent box.", "error")
             return redirect(url_for("vanman_newsletter_subscribe"))
         secret = os.getenv("SECRET_KEY", "vanman-newsletter").encode("utf-8")
-        ip_hash = hmac.new(secret, (request.remote_addr or "unknown").encode("utf-8"), hashlib.sha256).hexdigest()
+        rate_key_hash = hmac.new(secret, ("signup:" + email).encode("utf-8"), hashlib.sha256).hexdigest()
         token = secrets.token_urlsafe(32)
         token_hash = _digest(token)
         try:
             with db_engine.begin() as conn:
                 count = conn.execute(text("""
-                    insert into public.v2_newsletter_rate_limits(ip_hash,window_started_at,request_count)
-                    values (:ip,now(),1)
-                    on conflict (ip_hash) do update set
+                    insert into public.v2_newsletter_rate_limits(rate_key_hash,window_started_at,request_count)
+                    values (:rate_key,now(),1)
+                    on conflict (rate_key_hash) do update set
                       request_count=case when v2_newsletter_rate_limits.window_started_at < now()-interval '1 hour'
                         then 1 else v2_newsletter_rate_limits.request_count+1 end,
                       window_started_at=case when v2_newsletter_rate_limits.window_started_at < now()-interval '1 hour'
                         then now() else v2_newsletter_rate_limits.window_started_at end
                     returning request_count
-                """), {"ip": ip_hash}).scalar_one()
+                """), {"rate_key": rate_key_hash}).scalar_one()
                 if int(count) > 5:
                     flash("Too many sign-up attempts. Please try again later.", "error")
                     return redirect(url_for("vanman_newsletter_subscribe"))
@@ -190,7 +190,7 @@ def register_newsletter_routes(app, db_engine, page):
                       token_hash=excluded.token_hash,token_expires_at=excluded.token_expires_at,
                       unsubscribed_at=null,brevo_synced_at=null,updated_at=now()
                 """), {"email": email, "business": business, "industry": industry,
-                       "version": CONSENT_VERSION, "copy": CONSENT_COPY, "ip": ip_hash, "token": token_hash})
+                       "version": CONSENT_VERSION, "copy": CONSENT_COPY, "ip": rate_key_hash, "token": token_hash})
             _send_confirmation(email, business, token)
             return page("Check your email", """
               <section class=auth><div class=eyebrow>ONE MORE STEP</div><h1>Check your inbox</h1>
