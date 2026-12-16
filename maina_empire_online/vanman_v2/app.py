@@ -11,6 +11,7 @@ from sqlalchemy import create_engine,text
 from sqlalchemy.engine import Engine
 from vanman_v2.workspace_access import (workspace_billing_is_valid, route_exempt_from_workspace_plan, dashboard_modules_for_plan)
 from vanman_v2.role_permissions import permission_for_route, role_has_permission
+from vanman_v2.newsletter import register_newsletter_routes
 
 app=Flask(__name__)
 
@@ -418,6 +419,9 @@ def engine():
  return _engine
 
 def configured(): return all(os.getenv(k,"").strip() for k in ("SUPABASE_URL","SUPABASE_ANON_KEY","SUPABASE_DB_URL"))
+
+# Public marketing subscriptions are separate from workspace customer records.
+register_newsletter_routes(app, engine, page)
 
 def auth_call(path,payload=None,token=None):
  base=os.getenv("SUPABASE_URL","").rstrip("/"); anon=os.getenv("SUPABASE_ANON_KEY","")
@@ -888,6 +892,17 @@ def home():
    <p class=vm-note>Feature availability depends on plan entitlements, workspace role and configured integrations. Payment history and existing access grants are not changed by this public page.</p>
   </section>
   <section class=vm-cta><div><div class=vm-eyebrow>Bring your business together</div><h2>One workspace. Clearer work. Better visibility.</h2><p>Create your Vanman account, set up your business workspace and choose the tools that fit your operations.</p></div><a class=vm-button href="{{ url_for('signup') }}">Create your workspace →</a></section>
+  <section class="vm-section" id="updates"><div class=vm-eyebrow>Vanman One updates</div><h2>Practical ideas for running a better business.</h2><p class=vm-section-intro>Get occasional product updates, useful business tips and offers. You must confirm your email before we add you to the mailing list.</p>
+   <form method=post action="{{ url_for('vanman_newsletter_subscribe') }}" class="vm-card" style="max-width:720px;margin-top:22px;gap:12px">
+    <input type=hidden name=csrf_token value="{{ csrf_token() }}">
+    <label class=field>Business name<input name=business_name required minlength=2 maxlength=160 autocomplete=organization></label>
+    <label class=field>Email address<input type=email name=email required maxlength=254 autocomplete=email></label>
+    <label class=field>Industry<select name=industry required><option value="">Choose your industry</option><option>Agriculture</option><option>Construction</option><option>Education</option><option>Finance</option><option>Healthcare</option><option>Hospitality</option><option>Logistics</option><option>Manufacturing</option><option>Professional services</option><option>Retail &amp; wholesale</option><option>Technology</option><option>Other</option></select></label>
+    <div style="position:absolute;left:-10000px" aria-hidden=true><label>Website<input name=website tabindex=-1 autocomplete=off></label></div>
+    <label style="display:flex;align-items:flex-start;gap:9px;color:#53647d;font-size:11px;line-height:1.6"><input type=checkbox name=marketing_consent value=yes required style="margin-top:3px"> I agree to receive occasional Vanman One product updates, business tips and offers by email. I can unsubscribe at any time. Read the <a href="{{ url_for('vanman_newsletter_privacy') }}">privacy notice</a>.</label>
+    <button class=vm-button type=submit>Subscribe for updates →</button>
+   </form>
+  </section>
   <footer class="vm-footer" id="company">
    <div class="vm-footer-grid">
     <div class="vm-footer-brand"><a class=vm-wordmark href="{{ url_for('home') }}"><span class=vm-mark>V</span><span>VANMAN ONE<small>UNIFIED BUSINESS OPERATING SYSTEM</small></span></a><p>One connected workspace for the work that keeps your business moving.</p></div>
