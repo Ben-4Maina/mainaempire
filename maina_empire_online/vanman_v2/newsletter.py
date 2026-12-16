@@ -119,6 +119,16 @@ def _send_confirmation(email, business_name, token):
 
 
 def register_newsletter_routes(app, db_engine, page):
+    @app.get("/privacy")
+    def vanman_newsletter_privacy():
+        return page("Vanman privacy notice", """
+          <section class=auth><div class=eyebrow>PRIVACY NOTICE</div><h1>Marketing email privacy</h1>
+          <p>When you subscribe, Vanman One collects your business name, email address, industry, consent timestamp and the page where you signed up. We use this information to send the product updates, business tips and offers you requested and to record your consent.</p>
+          <p>Your email is not added to the marketing list until you confirm the link we email you. The confirmed mailing list is managed through Brevo. We do not sell your subscriber details. You can unsubscribe at any time using the link in a marketing email.</p>
+          <p>We retain your subscription and consent record while your subscription is active and keep a minimal suppression record after unsubscribe so we do not email you again. For privacy requests, contact <a href="mailto:vanmanltd052@gmail.com">vanmanltd052@gmail.com</a>.</p>
+          <p>This notice applies to the Vanman One marketing subscription form and is separate from information used to operate a paid workspace.</p></section>
+        """)
+
     @app.route("/subscribe", methods=["GET", "POST"])
     def vanman_newsletter_subscribe():
         if request.method == "GET":
