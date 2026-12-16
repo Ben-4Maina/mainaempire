@@ -237,6 +237,73 @@ img{max-width:100%;height:auto}
  .workspace-shell .nav{gap:5px}
 }
 
+
+/* Vanman One premium design refresh: calm mineral palette, editorial hierarchy, no AI-template gradients. */
+:root{color-scheme:light;--vm-bg:#f6f4ef;--vm-surface:#fffefa;--vm-surface-2:#f2efe8;--vm-border:#e5dfd4;--vm-text:#202a2d;--vm-muted:#68736f;--vm-blue:#263e42;--vm-teal:#b28a4b;--vm-radius:8px;--vm-shadow:0 8px 28px #23332b0a}
+html,body{background:#f6f4ef!important;color:#202a2d!important}
+body{font-family:Inter,"DM Sans",system-ui,sans-serif!important;letter-spacing:0}
+.top{background:#fffefa!important;color:#202a2d!important;border-bottom:1px solid #e5dfd4!important;box-shadow:0 3px 16px #1b2a2508!important;backdrop-filter:none!important}
+.brand{color:#202a2d!important;letter-spacing:.1em!important}.brand span{background:#b28a4b!important;color:#fff!important;box-shadow:none!important;border-radius:7px!important}
+.brand small{color:#737a73!important}
+.nav .nav-link{color:#4e5b57!important;border-radius:6px!important}.nav .nav-link:hover{background:#f2efe8!important;border-color:#e5dfd4!important;color:#202a2d!important}
+.nav-menu{color:#4e5b57!important}
+.nav-dropdown{background:#fffefa!important;border-color:#e5dfd4!important;box-shadow:0 15px 40px #24322b18!important}
+.nav-dropdown a{color:#35433f!important}.nav-dropdown a:hover{background:#f3f0e9!important}
+.wrap{max-width:1320px!important;color:#202a2d!important}
+h1,h2,h3,h4,.heading h1,.metric strong{color:#202a2d!important;letter-spacing:-.035em}
+.eyebrow{color:#92713f!important;letter-spacing:.16em}
+.card,.panel,.metric,.auth,.pricing-card,.dash-kpi,.dash-panel,.dash-product-card,.suite-kpi,.plan-card,.suite-action{background:#fffefa!important;color:#202a2d!important;border:1px solid #e5dfd4!important;border-radius:8px!important;box-shadow:0 8px 26px #23332b08!important}
+.card p,.panel p,.muted,.metric span,.metric small,.dash-kpi span,.dash-kpi small,.pricing-hero p{color:#68736f!important}
+.button,.button.primary{background:#263e42!important;color:#fff!important;border:1px solid #263e42!important;border-radius:5px!important;box-shadow:none!important}
+.button:hover{background:#1c3033!important;filter:none!important}
+.button.secondary{background:#f4f1ea!important;color:#35433f!important;border-color:#ded7ca!important}
+input,textarea,select,.field input,.field textarea,.field select{background:#fff!important;color:#202a2d!important;border:1px solid #dcd6ca!important;border-radius:5px!important}
+.table th{background:#f3f0e9!important;color:#68736f!important}.table td,.table th{border-color:#e8e2d8!important}
+.row{border-color:#e8e2d8!important}
+.role,.status{background:#f0eadf!important;color:#765a32!important;border:1px solid #e1d4bf!important}
+.notice{background:#f4f0e7!important;color:#4b5149!important;border-color:#e4dccd!important}
+.notice.success{background:#eaf2eb!important;color:#315d3b!important}.notice.error{background:#f8e9e6!important;color:#9a4139!important}
+.footer{border-color:#e5dfd4!important;color:#788079!important}
+.bundle-panel,.dash-hero{background:#eae5d9!important;color:#202a2d!important}
+a{color:#8c6b3b}
+.auth{background:#fffefa!important}
+@media(max-width:900px){.top{padding:13px 18px!important}.nav{overflow-x:auto!important}.wrap{margin:24px auto 38px!important;padding:0 18px!important}}
+/* Landing page: restrained ivory, deep green-black and brass details. */
+body .vm-home{background:#f6f4ef!important;color:#202a2d!important;border-radius:0!important}
+body .vm-home .vm-nav{background:#fffefa!important;border-color:#e5dfd4!important;box-shadow:none!important}
+body .vm-home .vm-wordmark{color:#202a2d!important}body .vm-home .vm-wordmark small{color:#778078!important}
+body .vm-home .vm-mark{background:#b28a4b!important;color:#fff!important;border-radius:5px!important}
+body .vm-home .vm-navlinks a{color:#45534e!important}
+body .vm-home .vm-navlinks .vm-nav-cta{background:#263e42!important;color:#fff!important;border:1px solid #263e42!important;border-radius:4px!important}
+body .vm-home .vm-hero h1{font-family:Georgia,"Times New Roman",serif!important;font-weight:500!important;color:#202a2d!important;letter-spacing:-.055em!important}
+body .vm-home .vm-hero h1 span{background:none!important;color:#a27b43!important}
+body .vm-home .vm-eyebrow{color:#98723d!important}
+body .vm-home .vm-hero-copy>p{color:#68736f!important}
+body .vm-home .vm-button{background:#263e42!important;border:1px solid #263e42!important;border-radius:4px!important;box-shadow:none!important}
+body .vm-home .vm-button.alt{background:transparent!important;color:#263e42!important;border-color:#cfc8bb!important}
+body .vm-home .vm-proof{color:#68736f!important}
+body .vm-home .vm-preview{background:#263e42!important;border:1px solid #405654!important;border-radius:5px!important;box-shadow:0 24px 55px #20322c18!important}
+body .vm-home .vm-preview-head{border-color:#4a605b!important;color:#f6f3eb!important}
+body .vm-home .vm-kpi,body .vm-home .vm-preview-panel{background:#304846!important;border-color:#4a605b!important;border-radius:4px!important}
+body .vm-home .vm-kpi strong,body .vm-home .vm-preview-panel h3{color:#fff!important}
+body .vm-home .vm-kpi small,body .vm-home .vm-kpi em,body .vm-home .vm-task{color:#d3d8ce!important}
+body .vm-home .vm-bars i{background:#c3a16a!important}
+body .vm-home .vm-section{border-color:#e5dfd4!important}
+body .vm-home .vm-section h2{font-family:Georgia,"Times New Roman",serif!important;font-weight:500!important;color:#202a2d!important}
+body .vm-home .vm-section-intro{color:#68736f!important}
+body .vm-home .vm-card,body .vm-home .vm-division,body .vm-home .vm-steps{background:#fffefa!important;border:1px solid #e5dfd4!important;border-radius:5px!important;box-shadow:none!important}
+body .vm-home .vm-card h3,body .vm-home .vm-division b,body .vm-home .vm-step h3{color:#202a2d!important}
+body .vm-home .vm-card p,body .vm-home .vm-division span,body .vm-home .vm-step p{color:#68736f!important}
+body .vm-home .vm-icon{background:#f0eadf!important;color:#8c6b3b!important;border-radius:4px!important}
+body .vm-home .vm-step{border-color:#e5dfd4!important}
+body .vm-home .vm-price{color:#202a2d!important}
+body .vm-home .vm-plan.featured{background:#f1ede4!important;border-color:#b28a4b!important}
+body .vm-home .vm-plan li{color:#59655f!important}
+body .vm-home .vm-cta{background:#e9e4d9!important;border:1px solid #dcd3c3!important;border-radius:5px!important}
+body .vm-home .vm-cta h2{color:#202a2d!important}
+body .vm-home .vm-cta p,body .vm-home .vm-note{color:#68736f!important}
+body .vm-home .vm-footer{color:#778079!important}
+
 </style></head><body class="{% if user %}workspace-shell{% else %}public-shell{% endif %}"><header class=top><a class=brand href="{{ url_for('home') }}"><span>V</span>VANMAN ONE<small>UNIFIED BUSINESS OPERATING SYSTEM</small></a><nav class=nav aria-label="Workspace navigation">{% if user %}
 <a class="nav-link" href="{{ url_for('dashboard') }}">Overview</a>
 <a class="nav-link" href="{{ url_for('vanman_finance_mvp.overview') }}">Business overview</a>
