@@ -95,7 +95,8 @@ def _send_confirmation(email, business_name, token):
     sender_name = os.getenv("BREVO_SENDER_NAME", "Vanman One").strip() or "Vanman One"
     if not sender:
         raise RuntimeError("Brevo sender is not configured")
-    confirm_url = url_for("vanman_newsletter_confirm", token=token, _external=True)
+    base_url = os.getenv("VANMAN_PUBLIC_URL", "https://vanman-v2.onrender.com").strip().rstrip("/")
+    confirm_url = base_url + url_for("vanman_newsletter_confirm", token=token)
     safe_business = html.escape(business_name or "there")
     safe_url = html.escape(confirm_url, quote=True)
     payload = {
@@ -239,7 +240,8 @@ def register_newsletter_routes(app, db_engine, page):
         with db_engine.begin() as conn:
             conn.execute(text("""
                 update public.v2_newsletter_subscribers
-                set status='unsubscribed',unsubscribed_at=now(),brevo_synced_at=null,updated_at=now()
+                set status='unsubscribed',business_name=null,industry=null,consent_ip_hash=null,
+                unsubscribed_at=now(),brevo_synced_at=null,updated_at=now()
                 where email=:email
             """), {"email": email})
         try:
