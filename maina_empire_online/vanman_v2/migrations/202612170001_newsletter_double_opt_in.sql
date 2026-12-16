@@ -2,8 +2,8 @@
 create table if not exists public.v2_newsletter_subscribers (
   id uuid primary key default gen_random_uuid(),
   email text not null unique check (email = lower(btrim(email))),
-  business_name varchar(160) not null,
-  industry varchar(100) not null,
+  business_name varchar(160),
+  industry varchar(100),
   status varchar(20) not null default 'pending'
     check (status in ('pending','confirmed','unsubscribed')),
   consent_at timestamptz not null,
