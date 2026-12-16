@@ -316,7 +316,7 @@ body .vm-home .vm-footer{color:#778079!important}
 #vanman-loading .vm-loader-track{height:4px;overflow:hidden;border-radius:20px;background:#263b36}
 #vanman-loading .vm-loader-bar{width:38%;height:100%;border-radius:20px;background:linear-gradient(90deg,#8c6b3b,#d6b779);animation:vm-loading-progress 1.15s ease-in-out infinite alternate}
 @keyframes vm-loading-progress{from{transform:translateX(-15%)}to{transform:translateX(180%)}}
-@media(prefers-reduced-motion:reduce){#vanman-loading .vm-loader-bar{animation:none;width:100%}#vanman-loading{transition:none}}
+@media(prefers-reduced-motion:reduce){ #vanman-loading .vm-loader-bar{animation:none;width:100%}#vanman-loading{transition:none}}
 </style></head><body class="{% if user %}workspace-shell{% else %}public-shell{% endif %}">
 <div id="vanman-loading" hidden role="status" aria-live="polite" aria-label="Vanman is loading">
   <div class="vm-loader-card">
