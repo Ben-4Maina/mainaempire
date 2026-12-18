@@ -779,7 +779,7 @@ def home():
  </style>
  <main class=one-landing>
   <nav class=one-nav aria-label="Vanman One navigation">
-   <a class=one-logo href="{{ url_for('home') }}"><i></i>Vanman One</a>
+   <a class=one-logo href="{{ url_for('home') }}"><i></i>VANMAN ONE</a>
    <div class=one-navlinks><a href="#platform">What’s inside</a><a href="#how-it-works">How it works</a><a href="#plans">Pricing</a><a href="{{ url_for('login') }}">Sign in</a><a class=one-nav-cta href="{{ url_for('signup') }}">Create workspace</a></div>
   </nav>
   <header class=one-hero><div class=one-hero-inner>
@@ -837,7 +837,7 @@ def home():
    <p class=one-note>Plan features are controlled by the existing subscription entitlements and workspace permissions.</p>
   </section>
   <section class=one-cta><div><div class=one-eyebrow>Bring your business together</div><h2>Your first customer to your fiftieth employee. One system.</h2><p>Create your Vanman account, choose a plan and manage your operations from one connected workspace.</p></div><a class=one-button href="{{ url_for('signup') }}">Create your workspace →</a></section>
-  <footer class=one-footer id=company><span>© 2026 Vanman One</span><span>Everything your business needs. One connected operating system.</span><span><a href="{{ url_for('privacy_notice') }}">Privacy</a> · <a href="{{ url_for('trust_transparency') }}">Trust</a></span></footer>
+  <footer class=one-footer id=company><span>© 2026 Vanman One</span><span>Everything your business needs. One connected operating system.</span><span><a href="mailto:vanmanltd052@gmail.com">Contact Vanman</a></span></footer>
  </main>""")
 
 def safe_next_path(value):
