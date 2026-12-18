@@ -1,86 +1,73 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#050812">
-<meta name="description" content="Vanman Business OS brings business operations into one connected workspace."><title>Vanman Business OS | Run your business in one place</title>
-<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}"><link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080a09">
+<meta name="description" content="Vanman One connects invoicing, payments, expenses, stock, customers, projects and automation in one business workspace.">
+<title>Vanman One — Run your whole business from one place</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#050812;--panel:#0d1422;--line:#202b40;--muted:#a4b0c4;--blue:#245bff;--violet:#643cff}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 82% 45%,#1c1a7540,transparent 34%),#050812;color:#f7f9ff;font:15px/1.55 Inter,system-ui,sans-serif}.landing{max-width:1440px;margin:auto;padding:0 clamp(18px,4vw,56px)}a{color:inherit}.topnav{height:86px;display:flex;align-items:center;justify-content:space-between;gap:20px;border-bottom:1px solid #ffffff12}.logo{display:flex;align-items:center;gap:10px;text-decoration:none;font-size:25px;font-weight:850;letter-spacing:-.04em}.logo-mark{font-size:40px;font-weight:950;line-height:1;background:linear-gradient(140deg,#397bff,#873eff);background-clip:text;color:transparent}.navlinks{display:flex;align-items:center;gap:clamp(12px,2.5vw,34px)}.navlinks a{text-decoration:none;color:#d7deeb;font-size:14px}.navlinks .getstarted,.primary{background:#1557f5;color:white;border-radius:11px;padding:12px 19px;font-weight:750}.hero{display:grid;grid-template-columns:1.02fr .98fr;gap:30px;align-items:center;padding:54px 0 30px;min-height:440px}.hero h1{font-size:clamp(38px,5.1vw,68px);line-height:1.01;letter-spacing:-.055em;margin:10px 0 18px;max-width:720px}.gradient{background:linear-gradient(90deg,#387bff,#883dff);background-clip:text;color:transparent}.hero p{font-size:17px;color:#c2cbd9;max-width:590px;line-height:1.7}.kicker{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#91a9ff;font-weight:850}.actions{display:flex;gap:13px;flex-wrap:wrap;margin:25px 0}.actions a{text-decoration:none;padding:13px 20px;border-radius:11px;font-weight:750}.secondary{border:1px solid #6d7890;color:#f3f6ff}.checks{display:flex;gap:18px;flex-wrap:wrap;color:#b8c4d7;font-size:12px}.preview{position:relative;min-width:0;padding:15px;border-radius:22px;background:linear-gradient(145deg,#17243c,#080e1b);border:1px solid #56617b;box-shadow:0 25px 80px #172dff28;transform:perspective(1000px) rotateY(-5deg)}.preview-head{display:flex;justify-content:space-between;color:#cbd6e8;font-size:12px;padding:8px}.preview-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.preview-stat,.preview-panel{background:#111b2b;border:1px solid #27344b;border-radius:10px;padding:13px;min-width:0}.preview-stat small,.preview-stat span{display:block;color:#9eacc1;font-size:10px}.preview-stat strong{font-size:16px}.preview-panel{margin-top:10px;min-height:170px}.chart-line{width:100%;height:125px}.mini-bars{display:flex;align-items:end;gap:9px;height:85px;margin-top:16px}.mini-bars i{display:block;flex:1;border-radius:5px 5px 0 0;background:linear-gradient(#714cff,#2469ff);height:var(--h)}.divisions{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:20px 0 28px}.division{padding:14px 12px;border-radius:12px;background:#0d1422;border:1px solid #202b40;min-width:0}.division b{display:block;font-size:13px}.division span{display:block;color:#aab6c9;font-size:11px;line-height:1.4;margin-top:5px}.division .symbol{display:inline-grid;place-items:center;width:30px;height:30px;margin-bottom:9px;border-radius:9px;background:linear-gradient(140deg,#244fff,#793cff);font-weight:850}.trust{border-top:1px solid #ffffff17;padding:22px 0 35px;display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap;color:#aab6c9;font-size:13px}.trust strong{color:#f0f4ff;letter-spacing:.06em}.section{padding:48px 0}.section h2{font-size:32px;letter-spacing:-.04em}.product-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}.product{padding:20px;border:1px solid #202b40;background:#0d1422;border-radius:14px}.product p{color:#aab6c9;font-size:13px}.product a{color:#9bb7ff;font-weight:750;text-decoration:none}.footer{border-top:1px solid #ffffff17;padding:25px 0;color:#8593aa;font-size:12px;display:flex;justify-content:space-between;flex-wrap:wrap}
-@media(max-width:900px){.hero{grid-template-columns:1fr}.preview{transform:none}.divisions{grid-template-columns:repeat(3,1fr)}}@media(max-width:620px){.topnav{height:auto;padding:16px 0;align-items:flex-start}.navlinks{gap:10px;flex-wrap:wrap;justify-content:flex-end}.navlinks a{font-size:12px}.navlinks a:nth-child(2),.navlinks a:nth-child(3){display:none}.logo{font-size:21px}.hero{padding:38px 0 20px}.hero h1{font-size:42px}.divisions{grid-template-columns:repeat(2,minmax(0,1fr))}.product-grid{grid-template-columns:1fr}.preview-grid{grid-template-columns:repeat(3,1fr)}.preview-stat{padding:8px}.preview-stat strong{font-size:13px}}
+:root{color-scheme:dark;--bg:#080a09;--panel:#121614;--panel2:#1a1f1c;--line:#2a312d;--text:#f4f7f5;--muted:#9aa6a0;--em:#10b981;--em2:#34d399;--emdim:#0b3d2c;--warn:#f2b84b;--display:"Bricolage Grotesque",Arial,sans-serif;--body:"IBM Plex Sans",Arial,sans-serif;box-sizing:border-box}
+*,*::before,*::after{box-sizing:inherit}html{scroll-behavior:smooth;scroll-padding-top:24px}body{margin:0;background:var(--bg);color:var(--text);font:400 16px/1.6 var(--body)}a{color:inherit}a:focus-visible,button:focus-visible{outline:2px solid var(--em2);outline-offset:3px}.wrap{max-width:1180px;margin:0 auto;padding:0 24px}h1,h2,h3{font-family:var(--display);line-height:1.06;margin:0;letter-spacing:-.025em}h1{font-size:clamp(2.7rem,6.4vw,5rem);font-weight:800}h2{font-size:clamp(2rem,4vw,3rem);font-weight:700}h3{font-size:1.2rem;font-weight:700}p{margin:0}.muted,.lead{color:var(--muted)}.lead{font-size:1.15rem;max-width:35em}
+header.site-nav{border-bottom:1px solid var(--line)}.site-nav .wrap{display:flex;align-items:center;justify-content:space-between;min-height:70px;gap:18px}.logo{font:800 1.35rem var(--display);text-decoration:none;display:flex;align-items:center;gap:10px;white-space:nowrap}.logo-mark{width:14px;height:14px;background:var(--em);border-radius:4px}.navlinks{display:flex;align-items:center;gap:26px}.navlinks a{text-decoration:none;color:var(--muted);font-size:.94rem}.navlinks a:hover{color:var(--text)}.navlinks .nav-cta{color:#03140d;background:var(--em);padding:10px 16px;border-radius:7px;font-weight:700}
+.btn{display:inline-flex;align-items:center;justify-content:center;background:var(--em);color:#03140d;font-weight:700;padding:13px 21px;border-radius:8px;text-decoration:none;border:1px solid var(--em);font:700 1rem var(--body);cursor:pointer}.btn:hover{background:var(--em2);border-color:var(--em2)}.btn.ghost{background:transparent;color:var(--text);border-color:var(--line)}.btn.ghost:hover{border-color:var(--em);background:#0c1711}
+.hero{padding:76px 0 86px}.hero .wrap{display:grid;grid-template-columns:1.05fr .95fr;gap:52px;align-items:center}.hero .lead{margin:24px 0 30px}.actions{display:flex;gap:12px;flex-wrap:wrap}.hero small{display:block;margin-top:17px;color:var(--muted);font-size:.9rem}.eyebrow{color:var(--em2);font-size:.75rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;margin-bottom:15px}
+.demo{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:23px;box-shadow:0 0 0 1px #000,0 30px 80px -30px #10b98140}.demo-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding-bottom:16px;border-bottom:1px solid var(--line)}.demo-top b{font:700 1.15rem var(--display)}.demo-top span{display:block;color:var(--muted);font-size:.88rem}.status{font-size:.8rem;font-weight:700;padding:5px 11px;border-radius:99px;background:var(--emdim);color:var(--em2);white-space:nowrap}.lines{width:100%;border-collapse:collapse;margin:9px 0 4px;font-size:.93rem}.lines td{padding:10px 0;border-bottom:1px solid var(--line)}.lines td:last-child{text-align:right;font-variant-numeric:tabular-nums}.total td{border:0;font-weight:700;font-size:1.05rem;padding-top:14px}.match{margin:15px 0;padding:13px;border-radius:9px;background:var(--panel2);border:1px dashed #3a5145;color:#b8c8bf;font-size:.88rem}.balances{display:flex;gap:25px;flex-wrap:wrap;font-size:.85rem;color:var(--muted)}.balances strong{display:block;color:var(--text);font:700 1.25rem var(--display);font-variant-numeric:tabular-nums}
+section.content-section{padding:76px 0;border-top:1px solid var(--line)}.section-head{max-width:42em;margin-bottom:42px}.section-head p{color:var(--muted);margin-top:15px}.modules{display:grid;grid-template-columns:1fr 1fr;column-gap:60px}.module{display:grid;grid-template-columns:160px 1fr;gap:18px;padding:21px 0;border-top:1px solid var(--line)}.module h3{color:var(--em2);font-size:1.05rem}.module p{color:var(--muted);font-size:.94rem}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:24px;counter-reset:step}.step{position:relative}.step:before{counter-increment:step;content:counter(step);display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:var(--emdim);color:var(--em2);font:700 .95rem var(--display);margin-bottom:15px}.step p{color:var(--muted);font-size:.94rem;margin-top:8px}
+.plans{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.plan{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:23px 20px;display:flex;flex-direction:column;gap:11px;min-width:0}.plan.featured{border-color:var(--em);background:#0e1a15}.plan .price{font:800 1.8rem var(--display);letter-spacing:-.03em}.plan .price small{font:400 .85rem var(--body);color:var(--muted);letter-spacing:0}.plan p{color:var(--muted);font-size:.9rem;flex:1}.plan .btn{width:100%;margin-top:8px;padding:11px 12px;font-size:.9rem}.note{color:var(--muted);font-size:.85rem;margin-top:18px}
+.closing{border-top:1px solid var(--line);padding:54px 0}.closing .wrap{display:flex;justify-content:space-between;align-items:center;gap:25px;flex-wrap:wrap}.closing h2{max-width:700px;font-size:clamp(1.8rem,3.5vw,2.7rem)}footer{border-top:1px solid var(--line);padding:25px 0 34px;color:var(--muted);font-size:.85rem}footer .wrap{display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap}footer a{color:var(--muted);text-decoration:none}footer a:hover{color:var(--em2)}
+@media(max-width:960px){.hero .wrap{grid-template-columns:1fr}.demo{max-width:720px}.modules{grid-template-columns:1fr}.steps{grid-template-columns:1fr 1fr;row-gap:30px}.plans{grid-template-columns:1fr 1fr}}
+@media(max-width:640px){.wrap{padding:0 18px}.site-nav .wrap{min-height:64px}.navlinks{gap:12px}.navlinks a:not(.nav-cta):not(.signin){display:none}.navlinks .nav-cta{padding:9px 12px;font-size:.82rem}.hero{padding:48px 0 60px}.hero .wrap{gap:35px}.hero .lead{font-size:1rem}.content-section{padding:58px 0!important}.module{grid-template-columns:1fr;gap:5px;padding:18px 0}.steps,.plans{grid-template-columns:1fr}.demo{padding:17px}.balances{gap:18px}.closing{padding:42px 0}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
-<style>
-/* Public website product refresh */
-.public-shell{max-width:1440px;margin:auto}
-.public-shell .hero{min-height:520px;padding-top:76px;padding-bottom:64px}
-.public-shell .hero h1{max-width:760px}
-.public-shell .hero p{font-size:18px;max-width:620px}
-.public-shell .section{padding:64px 0}
-.public-shell .section h2{font-size:clamp(28px,4vw,42px);max-width:780px}
-.public-shell .product-grid{gap:16px}
-.public-shell .product{min-height:190px;display:flex;flex-direction:column;align-items:flex-start}
-.public-shell .product a{margin-top:auto;padding-top:15px}
-.public-shell .division{min-height:124px}
-.public-shell .trust{align-items:center}
-.public-shell .section-kicker{color:#55e0ae;font-size:11px;font-weight:800;letter-spacing:.15em;text-transform:uppercase}
-.public-shell .value-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
-.public-shell .value-card{padding:23px;border:1px solid #253648;background:linear-gradient(145deg,#121e29,#0b121a);border-radius:15px}
-.public-shell .value-card h3{font-size:17px;margin:12px 0 8px}
-.public-shell .value-card p{color:#aab8c8;font-size:13px;line-height:1.7;margin:0}
-.public-shell .value-icon{width:38px;height:38px;border-radius:11px;background:#15372d;color:#70edbd;display:grid;place-items:center;font-weight:900}
-.public-shell .closing-cta{padding:34px;border:1px solid #2d5948;border-radius:18px;background:radial-gradient(ellipse at 80% 0,#1d684b55,transparent 45%),#101c1a;display:flex;align-items:center;justify-content:space-between;gap:20px}
-.public-shell .closing-cta p{color:#b9c9c3;margin:8px 0 0}
-@media(max-width:760px){.public-shell .hero{padding-top:45px;min-height:auto}.public-shell .value-grid{grid-template-columns:1fr}.public-shell .closing-cta{align-items:flex-start;flex-direction:column}.public-shell .section{padding:42px 0}}
-</style>
-<style id="vanman-premium-refresh">
-:root{--lux-ink:#202a2d;--lux-muted:#66716f;--lux-line:#e7e2d8;--lux-paper:#f7f5f0;--lux-gold:#b18a4b;--lux-deep:#243638}
-body{background:var(--lux-paper)!important;color:var(--lux-ink)!important;font-family:Inter,"DM Sans",system-ui,sans-serif!important}
-.landing.public-shell{max-width:none;background:var(--lux-paper)!important;color:var(--lux-ink)!important;padding:0 clamp(18px,5vw,76px)}
-.topnav{height:82px;border-bottom:1px solid var(--lux-line);max-width:1440px;margin:auto}
-.logo{font-size:20px;letter-spacing:.08em;color:var(--lux-ink)}
-.logo-mark{font-size:31px;background:none;color:var(--lux-gold);font-weight:800}
-.navlinks{gap:clamp(12px,2vw,28px)}
-.navlinks a{color:#455352!important;font-size:12px;letter-spacing:.02em}
-.navlinks .getstarted,.primary{background:var(--lux-deep)!important;color:#fff!important;border:1px solid var(--lux-deep);border-radius:4px;padding:13px 19px;box-shadow:none}
-.hero{max-width:1440px;margin:auto;min-height:600px;padding:78px 0 70px;gap:clamp(30px,5vw,80px)}
-.hero h1{font-family:Georgia,"Times New Roman",serif;font-size:clamp(46px,6.4vw,82px);font-weight:500;letter-spacing:-.055em;line-height:1.01;color:var(--lux-ink);max-width:720px}
-.gradient{background:none;color:var(--lux-gold)}
-.kicker{color:#9a7440;font-size:10px;letter-spacing:.2em}
-.hero p{color:var(--lux-muted);font-size:16px;line-height:1.85;max-width:570px}
-.actions{gap:10px}.actions a{border-radius:4px;padding:14px 20px;font-size:12px}
-.secondary{background:transparent!important;border:1px solid #c9c2b5!important;color:var(--lux-ink)!important}
-.checks{color:#626c67;font-size:11px;gap:15px}
-.preview{transform:none;border-radius:5px;padding:17px;background:#243638;border:1px solid #34484a;box-shadow:0 26px 60px #1d2c2b1c}
-.preview-head{color:#f4f0e8;border-color:#405354}
-.preview-grid{gap:8px}
-.preview-stat,.preview-panel{background:#2d4142;border:1px solid #45595a;border-radius:4px}
-.preview-stat small,.preview-stat span{color:#b8c2b9}
-.preview-stat strong{color:#fff;font-weight:600}
-.preview-panel{min-height:175px;color:#f4f0e8}
-.mini-bars i{background:#c5a36a;border-radius:1px}
-.divisions{max-width:1440px;margin:16px auto 50px;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;border-top:1px solid var(--lux-line);border-bottom:1px solid var(--lux-line)}
-.division{background:transparent;border:0;border-right:1px solid var(--lux-line);border-radius:0;padding:20px 14px}
-.division:last-child{border-right:0}
-.division .symbol{background:#eee8dc;color:#7c6037;border-radius:3px;font-size:10px}
-.division b{color:var(--lux-ink);font-size:12px}
-.division span{color:var(--lux-muted)}
-.section{max-width:1440px;margin:auto;padding:70px 0}
-.section h2{font-family:Georgia,"Times New Roman",serif;font-size:clamp(32px,4vw,48px);font-weight:500;color:var(--lux-ink);letter-spacing:-.035em}
-.product-grid{gap:0;border-top:1px solid var(--lux-line);border-left:1px solid var(--lux-line)}
-.product{background:#fbfaf6;border:0;border-right:1px solid var(--lux-line);border-bottom:1px solid var(--lux-line);border-radius:0;padding:25px;min-height:205px}
-.product b{color:var(--lux-ink);font-size:14px}
-.product p{color:var(--lux-muted);line-height:1.8}
-.product a{color:#8b6938}
-.trust{max-width:1440px;margin:auto;border-color:var(--lux-line);color:#6f7770}
-.trust strong{color:var(--lux-ink)}
-.footer{max-width:1440px;margin:auto;border-color:var(--lux-line);color:#7c8179}
-@media(max-width:900px){.hero{grid-template-columns:1fr;padding:52px 0}.preview{max-width:760px}.divisions{grid-template-columns:repeat(3,1fr)}}
-@media(max-width:620px){.landing.public-shell{padding:0 17px}.topnav{height:auto;min-height:72px;padding:15px 0;align-items:center}.navlinks{gap:7px 12px}.navlinks a{font-size:11px}.navlinks a:nth-child(2),.navlinks a:nth-child(3){display:none}.hero{padding:42px 0 28px;min-height:0}.hero h1{font-size:clamp(42px,12vw,58px)}.hero p{font-size:14px}.divisions{grid-template-columns:repeat(2,minmax(0,1fr))}.division{border-bottom:1px solid var(--lux-line)}.product-grid{grid-template-columns:1fr}.product{min-height:0;padding:21px}.section{padding:48px 0}}
-</style>
-</head><body><div class="landing public-shell">
-<header class="topnav"><a class="logo" href="{{ url_for('public_home') }}"><span class="logo-mark">V</span>Vanman</a><nav class="navlinks" aria-label="Main navigation"><a href="#products">Products⌄</a><a href="#solutions">Solutions⌄</a><a href="{{ url_for('saas_products') }}">Pricing</a><a href="{{ url_for('trust_transparency') }}">Resources⌄</a><a href="{{ url_for('trust_transparency') }}">Company⌄</a><a href="{{ url_for('portal_login') }}">Sign in</a><a class="getstarted" href="{{ url_for('portal_register') }}">Get Started</a></nav></header>
-<main><section class="hero"><div><div class="kicker">One connected business workspace</div><h1>Run your business with <span class="gradient">one connected operating system.</span></h1><p>Bring customers, teams, money, projects and automation into one secure workspace. Give every person the tools and visibility they need to move work forward.</p><div class="actions"><a class="primary" href="{{ url_for('portal_register') }}">Create your workspace&nbsp; →</a><a class="secondary" href="mailto:vanmanltd052@gmail.com?subject=Vanman%20demo%20request">Explore the platform&nbsp; ›</a></div><div class="checks"><span>✓ Role-based access</span><span>✓ Transparent subscriptions</span><span>✓ Your business data stays yours</span></div></div>
-<div class="preview" aria-label="Illustrative Vanman dashboard preview"><div class="preview-head"><b>◢ Vanman</b><span>Workspace overview　●</span></div><div class="preview-grid"><div class="preview-stat"><small>Revenue</small><strong>—</strong><span>Verified records</span></div><div class="preview-stat"><small>Orders</small><strong>—</strong><span>Workspace data</span></div><div class="preview-stat"><small>Customers</small><strong>—</strong><span>Connected records</span></div></div><div class="preview-panel"><b>Business performance</b><div class="mini-bars"><i style="--h:28%"></i><i style="--h:48%"></i><i style="--h:38%"></i><i style="--h:70%"></i><i style="--h:57%"></i><i style="--h:88%"></i><i style="--h:76%"></i></div><small style="color:#91a0b6">Illustrative layout · live figures appear after connecting workspace data</small></div></div></section>
-<section id="solutions"><div class="kicker">Connected divisions</div><div class="divisions">
-<article class="division"><span class="symbol">AI</span><b>Maina-AI</b><span>AI tools, automation and API access</span></article><article class="division"><span class="symbol">VL</span><b>Vanguard Logistics</b><span>Shipments, dispatch and tracking</span></article><article class="division"><span class="symbol">CS</span><b>CyberShield AI</b><span>Website and SME cybersecurity</span></article><article class="division"><span class="symbol">DC</span><b>Desk & Cloud</b><span>Productivity, storage and collaboration</span></article><article class="division"><span class="symbol">AN</span><b>Analytics</b><span>Business insights and reports</span></article><article class="division"><span class="symbol">CD</span><b>Connect & Developer</b><span>Integrations, APIs and webhooks</span></article>
+</head>
+<body>
+<header class="site-nav"><div class="wrap">
+<a class="logo" href="{{ url_for('public_home') }}"><span class="logo-mark"></span>Vanman One</a>
+<nav class="navlinks" aria-label="Main navigation"><a href="#modules">What’s inside</a><a href="#how">How it works</a><a href="{{ url_for('saas_products') }}">Pricing</a><a class="signin" href="{{ url_for('portal_login') }}">Sign in</a><a class="nav-cta" href="{{ url_for('portal_register') }}">Create workspace</a></nav>
+</div></header>
+<main>
+<section class="hero"><div class="wrap">
+<div><div class="eyebrow">One connected business workspace</div><h1>Run your entire business from one place.</h1><p class="lead">Invoices, payments, expenses, stock, customers and projects share one workspace and one set of numbers. No more stitching separate subscriptions together.</p><div class="actions"><a class="btn" href="{{ url_for('portal_register') }}">Create your workspace</a><a class="btn ghost" href="#modules">See what’s inside</a></div><small>Plans from KSh 1,000 a month. Secure checkout through Paystack.</small></div>
+<aside class="demo" aria-label="Illustrative invoice preview">
+<div class="demo-top"><div><b>Invoice preview · INV-1042</b><span>Example business invoice · Kenyan shillings</span></div><span class="status">Example</span></div>
+<table class="lines"><tbody><tr><td>Cement, 50 kg × 20</td><td>KSh 14,000</td></tr><tr><td>Delivery</td><td>KSh 1,500</td></tr><tr><td>Labour, 1 day</td><td>KSh 3,000</td></tr><tr class="total"><td>Total</td><td>KSh 18,500</td></tr></tbody></table>
+<div class="match">Payments received through connected payment channels can be reconciled against the corresponding invoice. This is a visual example, not a live transaction.</div>
+<div class="balances"><div>Outstanding<strong>KSh 18,500</strong></div><div>Payment tracking<strong>Connected records</strong></div></div>
+</aside>
 </div></section>
-<section class="section" id="products"><div class="kicker">The Vanman product family</div><h2>Everything connected. One workspace.</h2><div class="product-grid"><article class="product"><b>Vanman CRM</b><p>Customer records, leads, pipeline and follow-up activity.</p><a href="{{ url_for('saas_product_detail',slug='vanman-crm') }}">Explore CRM →</a></article><article class="product"><b>WorkflowGenius</b><p>Repeatable workflows, ownership and approval tracking.</p><a href="{{ url_for('saas_product_detail',slug='workflowgenius') }}">Explore workflows →</a></article><article class="product"><b>CommercePilot</b><p>Product records, inventory movements and order workflows.</p><a href="{{ url_for('saas_product_detail',slug='commercepilot') }}">Explore commerce →</a></article><article class="product"><b>SupportBot</b><p>Support requests, knowledge review and human handoffs.</p><a href="{{ url_for('saas_product_detail',slug='supportbot') }}">Explore support →</a></article><article class="product"><b>ProfitPilot</b><p>Income, expenses and documented financial visibility.</p><a href="{{ url_for('saas_product_detail',slug='profitpilot') }}">Explore analytics →</a></article><article class="product"><b>One Vanman account</b><p>Access your workspace and available products in one place.</p><a href="{{ url_for('portal_register') }}">Create account →</a></article></div></section></main>
-<div class="trust"><strong>VANMAN BUSINESS OS</strong><span>One workspace for connected business operations</span><span><a href="{{ url_for('privacy_notice') }}">Privacy Notice</a>　·　<a href="{{ url_for('trust_transparency') }}">Trust & privacy</a>　·　<a href="mailto:vanmanltd052@gmail.com">Contact</a></span></div><footer class="footer"><span>© 2026 Vanman Business OS</span><span>Built for businesses across Africa and beyond</span></footer></div></body></html>
+<section class="content-section" id="modules"><div class="wrap"><div class="section-head"><div class="eyebrow">One system · shared business data</div><h2>Everything your growing business keeps in separate tools.</h2><p>Connected workflows reduce duplicate entry: a sale can update the customer record, stock movement and financial view in one workspace.</p></div>
+<div class="modules">
+<article class="module"><h3>Sales and customers</h3><p>Leads, pipelines, quotations, follow-ups and the full history of every customer.</p></article>
+<article class="module"><h3>Invoices and payments</h3><p>Create invoices and receipts, share them with customers, and reconcile M-Pesa and bank payments.</p></article>
+<article class="module"><h3>Expenses</h3><p>Capture business expenses and use AI-assisted receipt reading to extract vendor, amount and category for review.</p></article>
+<article class="module"><h3>Inventory and retail</h3><p>Stock levels, purchases, suppliers, warehouses, point of sale and low-stock alerts.</p></article>
+<article class="module"><h3>Projects and field work</h3><p>Tasks, deadlines, approvals and technician scheduling with labour and materials tracking.</p></article>
+<article class="module"><h3>Support and messaging</h3><p>Customer support, internal messaging, a shared knowledge base and AI-assisted support workflows.</p></article>
+<article class="module"><h3>Reports and forecasts</h3><p>Revenue, expenses, net profit and outstanding balances, with reporting based on workspace records.</p></article>
+<article class="module"><h3>Ask Vanman</h3><p>Ask plain-language questions about your business and get help interpreting your workspace information.</p></article>
+<article class="module"><h3>People and access</h3><p>Invite staff, assign roles and control who can view or change workspace information.</p></article>
+<article class="module"><h3>Files and integrations</h3><p>Keep business documents together and connect supported outside services.</p></article>
+</div></div></section>
+<section class="content-section" id="how"><div class="wrap"><div class="section-head"><div class="eyebrow">A clear start</div><h2>Get your business workspace running.</h2></div><div class="steps">
+<div class="step"><h3>Register</h3><p>Create an account for your business and set up your workspace.</p></div>
+<div class="step"><h3>Choose a plan</h3><p>Pick the subscription that fits your business and team.</p></div>
+<div class="step"><h3>Pay securely</h3><p>Complete checkout through Paystack. Access is governed by verified subscription status.</p></div>
+<div class="step"><h3>Invite your team</h3><p>Add employees, assign roles and begin managing your operations.</p></div>
+</div></div></section>
+<section class="content-section" id="plans"><div class="wrap"><div class="section-head"><div class="eyebrow">Straightforward monthly pricing</div><h2>One price per month. No per-tool fees.</h2><p>Choose a plan and continue to the live Vanman subscription and checkout page.</p></div>
+<div class="plans">
+<article class="plan"><h3>Starter</h3><div class="price">KSh 1,000<small> /month</small></div><p>For sole traders and new shops that need invoicing and a clear view of money in and out.</p><a class="btn ghost" href="{{ url_for('saas_products') }}">Choose Starter</a></article>
+<article class="plan featured"><h3>Growth</h3><div class="price">KSh 2,500<small> /month</small></div><p>For businesses with staff, regular customers and stock to track.</p><a class="btn" href="{{ url_for('saas_products') }}">Choose Growth</a></article>
+<article class="plan"><h3>Scale</h3><div class="price">KSh 5,000<small> /month</small></div><p>For busy teams running projects, field jobs and several moving parts at once.</p><a class="btn ghost" href="{{ url_for('saas_products') }}">Choose Scale</a></article>
+<article class="plan"><h3>Enterprise</h3><div class="price">Custom</div><p>For larger operations that need tailored setup, integrations and support.</p><a class="btn ghost" href="mailto:vanmanltd052@gmail.com?subject=Vanman%20Enterprise%20enquiry">Talk to us</a></article>
+</div><p class="note">Plan entitlements and available features are confirmed on the subscription page before checkout.</p>
+</div></section>
+<section class="closing"><div class="wrap"><h2>From your first customer to your fiftieth employee. One system.</h2><a class="btn" href="{{ url_for('portal_register') }}">Create your workspace</a></div></section>
+</main>
+<footer><div class="wrap"><span>© 2026 Vanman One</span><span>Everything your business needs. One connected operating system.</span><span><a href="{{ url_for('privacy_notice') }}">Privacy</a> · <a href="{{ url_for('trust_transparency') }}">Trust</a> · <a href="mailto:vanmanltd052@gmail.com">Contact</a></span></div></footer>
+</body></html>
