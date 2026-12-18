@@ -182,7 +182,9 @@ def main():
     did=run_once(engine)
     from vanman_v2.notifications import send_one
     did_email=send_one(engine)
-    if not did and not did_email:time.sleep(5)
+    from vanman_v2.automation_centre import run_scheduled_once
+    did_automation=run_scheduled_once(engine)>0
+    if not did and not did_email and not did_automation:time.sleep(5)
    except Exception:
     log.exception("Worker cycle failed");time.sleep(10)
  finally:engine.dispose()

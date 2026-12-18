@@ -336,6 +336,7 @@ body .vm-home .vm-footer{color:#778079!important}
 <a class="nav-link" href="{{ url_for('vanman_ops_mvp.team_messages') }}">Team messages</a>
 <a class="nav-link" href="{{ url_for('vanman_ops_mvp.knowledge_base') }}">Knowledge base</a>
 <a class="nav-link" href="{{ url_for('vanman_ops_mvp.approvals') }}">Approvals</a>
+<a class="nav-link" href="{{ url_for('vanman_automation.index') }}">Automation Centre</a>
 <a class="nav-link" href="{{ url_for('vanman_ops_mvp.field_service') }}">Field service</a>
 <a class="nav-link" href="{{ url_for('crm') }}">CRM &amp; Sales</a>
 <a class="nav-link" href="{{ url_for('vanman_suite.product',slug='profitpilot') }}">Finance &amp; Accounting</a>
@@ -2339,6 +2340,9 @@ from vanman_v2.finance_mvp import register as register_vanman_finance_mvp
 register_vanman_finance_mvp(app, globals())
 from vanman_v2.operations_mvp import register as register_vanman_ops_mvp
 register_vanman_ops_mvp(app, globals())
+
+from vanman_v2.automation_centre import register as register_vanman_automation
+register_vanman_automation(app, globals())
 
 from vanman_v2.public_quotes import register as register_public_quotes
 register_public_quotes(app, globals())
