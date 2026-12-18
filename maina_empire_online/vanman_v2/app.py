@@ -841,6 +841,69 @@ def home():
  @media(max-width:620px){.vm-home{padding:0 15px}.vm-home .vm-nav{margin:0 -15px;padding:14px 15px}.vm-home .vm-navlinks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:7px}.vm-home .vm-navlinks a{justify-content:center;min-height:39px;padding:8px 5px;border:1px solid #e0e8f2;border-radius:8px;background:#f8faff;font-size:10px}.vm-home .vm-navlinks .vm-nav-cta{background:#2468d5;border-color:#2468d5}.vm-home .vm-hero{margin:0 -15px;padding:40px 15px 48px}.vm-home .vm-hero h1{font-size:clamp(38px,10vw,52px)}.vm-home .vm-footer{margin:36px -15px 0;padding:30px 15px 16px}.vm-footer-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 18px}.vm-footer-brand{grid-column:1/-1}.vm-footer-bottom{display:grid;gap:8px}}
  @media(max-width:360px){.vm-home{padding:0 10px}.vm-home .vm-nav{margin:0 -10px;padding:12px 10px}.vm-home .vm-hero{margin:0 -10px;padding:34px 10px 40px}.vm-home .vm-footer{margin:30px -10px 0;padding:26px 10px 14px}.vm-footer-grid{gap:18px 12px}.vm-footer-grid a{font-size:10px}}
  @media(prefers-reduced-motion:reduce){.vm-home *{scroll-behavior:auto!important;transition:none!important}}
+
+ /* Vanman One reference refresh: charcoal, emerald and calm editorial layout. */
+ @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap');
+ body.public-shell{background:#080a09!important;color:#f4f7f5!important}
+ .public-shell .wrap{width:100%!important;max-width:none!important;margin:0!important;padding:0!important}
+ .vm-home{--vm-line:#2a312d;--vm-muted:#9aa6a0;width:100%;max-width:none;padding:0 max(24px,calc((100% - 1180px)/2));background:#080a09!important;color:#f4f7f5!important;border-radius:0!important}
+ .vm-home,.vm-home *{font-family:"IBM Plex Sans",system-ui,sans-serif}
+ .vm-home h1,.vm-home h2,.vm-home h3,.vm-home .vm-wordmark,.vm-home .vm-price{font-family:"Bricolage Grotesque",system-ui,sans-serif}
+ .vm-home .vm-nav{margin:0 calc(-1 * max(24px,calc((100vw - 1180px)/2)));padding:15px max(24px,calc((100vw - 1180px)/2));background:#080a09!important;border-color:#2a312d!important;box-shadow:none!important}
+ .vm-home .vm-wordmark{color:#f4f7f5!important}.vm-home .vm-wordmark small{color:#9aa6a0!important}
+ .vm-home .vm-mark{background:#10b981!important;color:#03140d!important;border-radius:5px!important;box-shadow:none!important}
+ .vm-home .vm-navlinks a{color:#c3cdc7!important}.vm-home .vm-navlinks a:hover{color:#34d399!important}
+ .vm-home .vm-navlinks .vm-nav-cta{background:#10b981!important;color:#03140d!important;border:1px solid #10b981!important;border-radius:8px!important}
+ .vm-home .vm-hero{margin:0 calc(-1 * max(24px,calc((100vw - 1180px)/2)));padding:clamp(54px,7vw,88px) max(24px,calc((100vw - 1180px)/2)) 72px;background:#080a09!important;box-shadow:none!important;clip-path:none!important}
+ .vm-home .vm-eyebrow{color:#34d399!important}.vm-home .vm-eyebrow:before{background:#10b981!important}
+ .vm-home .vm-hero h1{font-size:clamp(43px,6vw,76px)!important;color:#f4f7f5!important;letter-spacing:-.055em!important}
+ .vm-home .vm-hero h1 span{background:none!important;color:#34d399!important}
+ .vm-home .vm-hero-copy>p{color:#aeb9b2!important;font-size:16px!important}
+ .vm-home .vm-button{background:#10b981!important;color:#03140d!important;border:1px solid #10b981!important;border-radius:8px!important;box-shadow:none!important}
+ .vm-home .vm-button:hover{background:#34d399!important;filter:none!important}
+ .vm-home .vm-button.alt{background:transparent!important;color:#f4f7f5!important;border-color:#46534b!important}
+ .vm-home .vm-proof{color:#aeb9b2!important}.vm-home .vm-proof span:before{color:#34d399!important}
+ .vm-home .vm-preview{background:#121614!important;border:1px solid #2a312d!important;border-radius:14px!important;box-shadow:0 24px 70px #0008!important}
+ .vm-home .vm-preview-head{color:#f4f7f5!important;border-color:#2a312d!important}.vm-home .vm-preview-head small{color:#9aa6a0!important}
+ .vm-home .vm-kpi,.vm-home .vm-preview-panel{background:#1a1f1c!important;border-color:#303a34!important;border-radius:8px!important}
+ .vm-home .vm-kpi small,.vm-home .vm-kpi em,.vm-home .vm-task,.vm-home .vm-caption{color:#9aa6a0!important}
+ .vm-home .vm-kpi strong,.vm-home .vm-preview-panel h3{color:#f4f7f5!important}
+ .vm-home .vm-bars i{background:linear-gradient(#34d399,#0b8057)!important}
+ .vm-home .vm-section{border-color:#2a312d!important;color:#f4f7f5!important}
+ .vm-home .vm-section h2{color:#f4f7f5!important;font-family:"Bricolage Grotesque",system-ui,sans-serif!important}
+ .vm-home .vm-section-intro{color:#9aa6a0!important}
+ .vm-home .vm-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:0 36px!important}
+ .vm-home .vm-card{background:transparent!important;border:0!important;border-top:1px solid #2a312d!important;border-radius:0!important;box-shadow:none!important;padding:20px 0!important;min-height:0!important}
+ .vm-home .vm-card:hover{transform:none!important;border-color:#34d399!important;box-shadow:none!important}
+ .vm-home .vm-card h3{color:#34d399!important}.vm-home .vm-card p{color:#9aa6a0!important}
+ .vm-home .vm-icon{background:#0b3d2c!important;color:#34d399!important;border-radius:7px!important}
+ .vm-home .vm-division{background:#121614!important;border:1px solid #2a312d!important;border-radius:9px!important;color:#f4f7f5!important;box-shadow:none!important}
+ .vm-home .vm-division b{color:#f4f7f5!important}.vm-home .vm-division span{color:#9aa6a0!important}
+ .vm-home .vm-steps{background:#121614!important;border:1px solid #2a312d!important;border-radius:10px!important}
+ .vm-home .vm-step{border-color:#2a312d!important}.vm-home .vm-step b{color:#34d399!important}
+ .vm-home .vm-step h3{color:#f4f7f5!important}.vm-home .vm-step p{color:#9aa6a0!important}
+ .vm-home .vm-price{color:#f4f7f5!important}.vm-home .vm-price small{color:#9aa6a0!important}
+ .vm-home #plans .vm-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:14px!important}
+ .vm-home #plans .vm-card{padding:22px 18px!important;border:1px solid #2a312d!important;border-radius:11px!important;background:#121614!important}
+ .vm-home .vm-plan.featured{background:#0e2119!important;border-color:#10b981!important}
+ .vm-home .vm-plan li{color:#b4c0b8!important}.vm-home .vm-plan li:before{color:#34d399!important}
+ .vm-home .vm-note{color:#9aa6a0!important}
+ .vm-home .vm-cta{background:#121614!important;border:1px solid #2a312d!important;border-radius:12px!important}
+ .vm-home .vm-cta h2{color:#f4f7f5!important}.vm-home .vm-cta p{color:#9aa6a0!important}
+ .vm-home .vm-footer{background:#080a09!important;color:#9aa6a0!important;border-top:1px solid #2a312d!important}
+ .vm-home .vm-footer-grid b{color:#f4f7f5!important}.vm-home .vm-footer-grid a{color:#aeb9b2!important}
+ .vm-home .vm-footer-grid a:hover{color:#34d399!important}.vm-home .vm-footer-brand p{color:#9aa6a0!important}
+ .vm-home .vm-footer-bottom{border-color:#2a312d!important;color:#7f8c84!important}
+ @media(max-width:900px){.vm-home #plans .vm-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+ @media(max-width:620px){
+  .vm-home{padding:0 16px!important}
+  .vm-home .vm-nav{margin:0 -16px!important;padding:14px 16px!important}
+  .vm-home .vm-hero{margin:0 -16px!important;padding:40px 16px 48px!important}
+  .vm-home .vm-grid,.vm-home #plans .vm-grid{grid-template-columns:minmax(0,1fr)!important;gap:0!important}
+  .vm-home .vm-cta{margin-left:0!important;margin-right:0!important}
+  .vm-home .vm-footer{margin:34px -16px 0!important;padding:28px 16px 16px!important}
+ }
+ @media(prefers-reduced-motion:reduce){.vm-home *{transition:none!important;animation:none!important}}
  </style>
  <main class=vm-home>
   <nav class=vm-nav aria-label="Vanman main navigation">
@@ -849,8 +912,8 @@ def home():
   </nav>
   <section class=vm-hero>
    <div class=vm-hero-copy><div class=vm-eyebrow>One connected business workspace</div>
-    <h1>Run every part of your business. <span>In one place.</span></h1>
-    <p>Vanman brings customers, sales, finance, inventory, projects, people and customer support into one organised workspace — with clear access controls and tools that grow with your business.</p>
+    <h1>Run your entire business from <span>one place.</span></h1>
+    <p>Invoices, payments, expenses, stock, customers and projects share one workspace and one set of numbers. No more stitching separate tools together.</p>
     <div class=vm-actions><a class=vm-button href="{{ url_for('signup') }}">Create your business workspace →</a><a class="vm-button alt" href="{{ url_for('vanman_features.public_plan_comparison') }}">Explore plans</a></div>
     <div class=vm-proof><span>One company workspace</span><span>Role-based permissions</span><span>Paystack-verified access</span></div>
     <p class=vm-note><strong>PAYSTACK PAYMENT REQUIRED BEFORE PAID DASHBOARD ACCESS.</strong> Complete checkout and wait for verified payment confirmation before paid workspace tools unlock.</p>
