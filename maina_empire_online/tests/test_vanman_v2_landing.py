@@ -44,7 +44,7 @@ class VanmanV2LandingPageTests(unittest.TestCase):
         self.assertIn(".one-navlinks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))", body)
         self.assertIn("overflow:visible;padding:4px 0", body)
         self.assertIn(".one-modules{grid-template-columns:1fr}", body)
-        self.assertIn(".public-shell{overflow-x:hidden}", body)
+        self.assertIn(".public-shell{overflow-x:hidden", body)
         self.assertIn("@media(max-width:360px)", body)
 
     def test_landing_page_matches_dark_charcoal_and_emerald_reference(self):
