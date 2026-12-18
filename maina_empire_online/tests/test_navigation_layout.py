@@ -20,35 +20,49 @@ class NavigationLayoutTests(unittest.TestCase):
         self.assertIn("@media(max-width:900px){", self.source)
         self.assertIn(".workspace-shell .nav{top:68px;width:220px", self.source)
 
-    def test_public_homepage_has_new_integrated_platform_layout(self):
-        self.assertIn("Run every part of your business.", self.source)
-        self.assertIn("vm-preview", self.source)
-        self.assertIn("The tools that keep your business moving.", self.source)
-        self.assertIn("From sign-up to your workspace in four steps.", self.source)
-        self.assertIn("Start with what you need. Expand as you grow.", self.source)
+    def test_public_homepage_has_the_vanman_one_reference_layout(self):
+        for marker in (
+            "Run your entire business",
+            "one-demo",
+            "Everything your growing business keeps in separate tools.",
+            "Set up your business workspace in four steps.",
+            "One price per month. No per-tool fees.",
+        ):
+            self.assertIn(marker, self.source)
 
-    def test_public_homepage_uses_consistent_blue_business_brand(self):
-        self.assertIn(".vm-home", self.source)
-        self.assertIn(".vm-card", self.source)
-        self.assertIn(".vm-button", self.source)
-        self.assertIn("linear-gradient(135deg,#438cf1,#245bc4)", self.source)
+    def test_public_homepage_uses_dark_charcoal_and_emerald_brand(self):
+        for marker in (
+            ".one-landing",
+            ".one-module",
+            ".one-button",
+            "--one-bg:#080a09",
+            "--one-em:#10b981",
+            "--one-em2:#34d399",
+        ):
+            self.assertIn(marker, self.source)
 
     def test_homepage_does_not_publish_fake_business_metrics(self):
-        self.assertIn("Illustrative interface", self.source)
-        self.assertIn("live figures come from workspace records", self.source)
-        self.assertIn("SALES PIPELINE</small><strong>—</strong>", self.source)
-        self.assertIn("Recorded opportunities", self.source)
+        for marker in (
+            "Illustrative interface",
+            "live figures come from workspace records",
+            "Recorded opportunities",
+            "this preview does not process a payment",
+        ):
+            self.assertIn(marker, self.source)
+        self.assertNotIn("KSh 212,400", self.source)
+        self.assertNotIn("Payment matched.", self.source)
 
     def test_public_homepage_phone_layout_is_single_column_and_overflow_safe(self):
-        self.assertIn("@media(max-width:620px)", self.source)
-        self.assertIn(".vm-actions{display:grid;grid-template-columns:1fr}", self.source)
-        self.assertIn(".vm-grid,.vm-division-grid,.vm-steps{grid-template-columns:1fr}", self.source)
-        self.assertIn(".vm-preview-lower{grid-template-columns:1fr}", self.source)
+        self.assertIn("@media(max-width:640px)", self.source)
+        self.assertIn(".one-actions{display:grid;grid-template-columns:1fr}", self.source)
+        self.assertIn(".one-steps,.one-plans{grid-template-columns:1fr}", self.source)
+        self.assertIn(".one-modules{grid-template-columns:1fr}", self.source)
+        self.assertIn(".public-shell{overflow-x:hidden", self.source)
 
     def test_public_homepage_has_tablet_and_desktop_breakpoints(self):
-        self.assertIn("@media(max-width:900px)", self.source)
-        self.assertIn(".vm-grid{grid-template-columns:repeat(2,minmax(0,1fr))}", self.source)
-        self.assertIn("grid-template-columns:minmax(0,1.05fr) minmax(340px,.95fr)", self.source)
+        self.assertIn("@media(max-width:960px)", self.source)
+        self.assertIn(".one-plans{grid-template-columns:repeat(2,minmax(0,1fr))}", self.source)
+        self.assertIn("grid-template-columns:1.05fr .95fr", self.source)
 
     def test_workspace_navigation_uses_compact_horizontal_mobile_layout(self):
         self.assertIn(".workspace-shell .nav{position:relative;inset:auto;width:100%", self.source)
