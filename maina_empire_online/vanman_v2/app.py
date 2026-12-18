@@ -788,13 +788,13 @@ def home():
     <p class=one-lead>Invoices, payments, expenses, stock, customers and projects share one workspace and one set of numbers. No more stitching five subscriptions together.</p>
     <div class=one-actions><a class=one-button href="{{ url_for('signup') }}">Create your workspace</a><a class="one-button ghost" href="#platform">See what’s inside</a></div>
     <div class=one-proof><span>One business workspace</span><span>Role-based access</span><span>Paystack-verified payments</span></div>
-    <p class=one-note>Plans from KSh 1,000 a month. Paid workspace access is enabled only after verified Paystack payment.</p>
+    <p class=one-note>Plans from KSh 1,000 a month. PAYSTACK PAYMENT REQUIRED BEFORE PAID DASHBOARD ACCESS. Pending or failed payments do not unlock paid features.</p>
    </div>
    <div class=one-demo id=example-invoice aria-label="Illustrative example invoice">
     <div class=one-demo-top><div><b>Example invoice INV-1042</b><small>Mwangi Hardware · sample due date 20 Dec</small></div><span class=one-sample>EXAMPLE</span></div>
     <table class=one-lines><tr><td>Cement, 50 kg × 20</td><td>KSh 14,000</td></tr><tr><td>Delivery, Ruiru</td><td>KSh 1,500</td></tr><tr><td>Labour, 1 day</td><td>KSh 3,000</td></tr><tr class=total><td>Total</td><td>KSh 18,500</td></tr></table>
     <div class=one-match>This is an illustrative invoice preview. Real payments are handled through secure Paystack checkout and verified server-side; this preview does not process a payment.</div>
-    <p class=one-demo-note>Sample figures only · no customer account or transaction is created by this preview.</p>
+    <p class=one-demo-note>Illustrative interface · Recorded opportunities and live figures come from workspace records. Sample figures only; no customer account or transaction is created by this preview.</p>
    </div>
   </div></header>
   <section class=one-section id=platform>
@@ -806,12 +806,15 @@ def home():
     <article class=one-module><h3>Projects &amp; Workflows</h3><p>Tasks, deadlines, approvals, recurring processes and service delivery.</p></article>
     <article class=one-module><h3>Invoices &amp; Payments</h3><p>Create invoices and receipts, track due balances and use Paystack-confirmed payment status.</p></article>
     <article class=one-module><h3>Expenses</h3><p>Record daily expenses and keep supporting notes and documents organised.</p></article>
-    <article class=one-module><h3>Support &amp; Messaging</h3><p>Customer requests, internal messages, knowledge resources and team hand-offs.</p></article>
-    <article class=one-module><h3>Reports &amp; Forecasts</h3><p>Review revenue, expenses, net profit and outstanding balances using your records.</p></article>
+    <article class=one-module><h3>Support &amp; Communications</h3><p>Customer requests, internal messaging, knowledge resources and team hand-offs.</p></article>
+    <article class=one-module><h3>Analytics &amp; Growth</h3><p>Review revenue, expenses, net profit, outstanding balances and business performance using your records.</p></article>
+    <article class=one-module><h3>Reports &amp; Forecasts</h3><p>Explore business trends and forward-looking scenarios based on available records.</p></article>
     <article class=one-module><h3>Vanman Intelligence</h3><p>Ask plain-language questions and get business insights from available workspace data.</p></article>
     <article class=one-module><h3>People &amp; Permissions</h3><p>Invite employees, assign roles and decide who can see or change business information.</p></article>
     <article class=one-module><h3>Field Service</h3><p>Organise jobs, appointments, technicians, deadlines and service activity in one place.</p></article>
-    <article class=one-module><h3>Files &amp; Integrations</h3><p>Keep business documents together and connect external services when you authorise them.</p></article>
+    <article class=one-module><h3>Orders &amp; Invoices</h3><p>Track order status, invoice records, payment references and fulfilment progress.</p></article>
+    <article class=one-module><h3>Files &amp; Documents</h3><p>Keep contracts, reports and business documents organised by workspace.</p></article>
+    <article class=one-module><h3>Connect &amp; Developer</h3><p>Manage APIs, webhooks and external services only when you authorise them.</p></article>
    </div>
   </section>
   <section class=one-section id=divisions><div class=one-head><div class=one-eyebrow>Connected divisions</div><h2>One consistent experience across your business.</h2><p>Vanman One brings your business operations together while specialist divisions remain clearly organised.</p></div>
@@ -834,7 +837,7 @@ def home():
     <article class=one-plan><h3>Scale</h3><div class=one-price>KSh 5,000<small> / month</small></div><p>For busy teams running projects, field jobs and several moving parts at once.</p><a class="one-button ghost" href="{{ url_for('vanman_features.public_plan_comparison') }}">Choose Scale</a></article>
     <article class=one-plan><h3>Enterprise</h3><div class=one-price>Custom</div><p>For larger operations that need tailored setup, integrations and support.</p><a class="one-button ghost" href="mailto:vanmanltd052@gmail.com?subject=Vanman%20Enterprise">Talk to us</a></article>
    </div>
-   <p class=one-note>Plan features are controlled by the existing subscription entitlements and workspace permissions.</p>
+   <p class=one-note>Plan features are controlled by existing subscription entitlements and workspace permissions. Payment history and existing access grants are not changed by this public page.</p>
   </section>
   <section class=one-cta><div><div class=one-eyebrow>Bring your business together</div><h2>Your first customer to your fiftieth employee. One system.</h2><p>Create your Vanman account, choose a plan and manage your operations from one connected workspace.</p></div><a class=one-button href="{{ url_for('signup') }}">Create your workspace →</a></section>
   <footer class=one-footer id=company><span>© 2026 Vanman One</span><span>Everything your business needs. One connected operating system.</span><span><a href="mailto:vanmanltd052@gmail.com">Contact Vanman</a></span></footer>
