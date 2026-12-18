@@ -72,6 +72,7 @@ ROUTE_PERMISSION_PREFIXES = (
     ("/app/suite/profitpilot", "finance"),
     ("/app/suite/commercepilot", "inventory"),
     ("/app/suite/workflowgenius", "automation"),
+    ("/app/automation", "automation"),
     ("/app/suite/supportbot", "support"),
     ("/app/desk", "support"),
     ("/app/analytics", "analytics"),
