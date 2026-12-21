@@ -27,7 +27,7 @@ def compose_priorities(overdue_invoices=(), stale_deals=(), open_tickets=(), low
             continue
         items.append({
             "priority": "High", "kind": "Payment follow-up",
-            "title": "Collect payment · " + str(row.get("invoice_number") or row.get("title") or "Invoice"),
+            "title": "Collect payment · " + str((row.get("metadata") or {}).get("invoice_number") or row.get("title") or "Invoice"),
             "detail": "KSh " + format(balance, ",.2f") + " outstanding",
             "url": "/app/invoices", "amount": balance,
         })
