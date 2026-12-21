@@ -95,7 +95,7 @@ def register(app, helpers):
         expenses = [r for r in rows if r["record_type"] == "expense"]
         income = [r for r in rows if r["record_type"] == "income"]
         revenue = sum((Decimal(str(r["amount_kes"] or 0)) for r in income), Decimal("0"))
-        expense_total = sum((Decimal(str(r["amount_kes"] or 0)) for r in expenses), Decimal("0"))
+        expense_total = sum((Decimal(str(r["amount_kes"] or 0)) for r in expenses if r.get("status") == "completed"), Decimal("0"))
         receivables = sum((max(Decimal("0"), Decimal(str(r["amount_kes"] or 0)) -
                               Decimal(str((r.get("metadata") or {}).get("paid_amount_kes", "0"))))
                            for r in invoices), Decimal("0"))
@@ -119,6 +119,7 @@ def register(app, helpers):
         <div class=mvp-actions>
           <a class=mvp-action href="{{ url_for('vanman_finance_mvp.invoices') }}"><strong>＋ Create an invoice</strong><small>Issue an invoice and record partial or full payments.</small></a>
           <a class=mvp-action href="{{ url_for('vanman_finance_mvp.expenses') }}"><strong>＋ Record an expense</strong><small>Capture daily business costs with a category and payment method.</small></a>
+          <a class=mvp-action href="{{ url_for('vanman_finance_mvp.receipt_inbox') }}"><strong>▣ Receipt inbox</strong><small>Capture receipts, review details and approve expenses before they affect totals.</small></a>
           <a class=mvp-action href="{{ url_for('vanman_suite.product',slug='profitpilot') }}"><strong>Finance records</strong><small>Open existing finance records and history.</small></a>
         </div>
         <p class=muted style="margin-top:16px">This is an operational cash-recording view, not statutory double-entry accounting, tax filing or a bank statement. Only payments you record here are included; bank/M-Pesa reconciliation is not automatic yet.</p>
@@ -302,9 +303,122 @@ def register(app, helpers):
         <label class=field>Amount (KSh)<input name=amount_kes type=number min=0.01 step=0.01 required></label>
         <label class=field>Category<select name=category>{% for c in categories %}<option>{{ c }}</option>{% endfor %}</select></label>
         <label class=field>Payment method<select name=method>{% for m in methods %}<option>{{ m }}</option>{% endfor %}</select></label>
-        <label class=field>Date<input name=expense_date type=date></label><button class=button>Save expense</button></form></section>
-        <section class=panel><h2>Recent expenses</h2>{% for r in rows %}<div class=row><div><strong>{{ r.title }}</strong><small>{{ r.metadata.category }} · {{ r.metadata.payment_method }}</small></div><strong>KSh {{ '{:,.2f}'.format(r.amount_kes or 0) }}</strong></div>{% else %}<p class=muted>No expenses recorded yet.</p>{% endfor %}</section></div>
+        <label class=field>Date<input name=expense_date type=date></label><button class=button>Save expense</button></form>
+        <p class=muted><a href="{{ url_for('vanman_finance_mvp.receipt_inbox') }}">Capture a receipt for review →</a></p></section>
+        <section class=panel><h2>Recent expenses</h2>{% for r in rows %}<div class=row><div><strong>{{ r.title }}</strong><small>{{ r.metadata.category }} · {{ r.metadata.payment_method }} · {{ r.status|replace('_',' ')|title }}</small></div><strong>KSh {{ '{:,.2f}'.format(r.amount_kes or 0) }}</strong></div>{% else %}<p class=muted>No expenses recorded yet.</p>{% endfor %}</section></div>
         """, rows=rows, categories=CATEGORIES, methods=PAYMENT_METHODS)
+
+
+    @bp.route("/app/expenses/receipt", methods=["GET", "POST"])
+    @require_login
+    def receipt_inbox():
+        user = current_user()
+        w = workspace(user)
+        from vanman_v2.role_permissions import role_has_permission
+        if not role_has_permission(w.get("role"), "finance.read" if request.method == "GET" else "finance.write"):
+            abort(403)
+        if request.method == "POST":
+            try:
+                vendor = _text(request.form.get("vendor"), "vendor", 2, 120)
+                amount = _money(request.form.get("amount_kes"), "receipt")
+                category = str(request.form.get("category") or "").strip()
+                method = str(request.form.get("method") or "").strip()
+                date = (request.form.get("expense_date") or "").strip() or None
+                reference = _text(request.form.get("receipt_reference"), "receipt reference", 2, 100)
+                note = str(request.form.get("note") or "").strip()[:500]
+                if category not in CATEGORIES or method not in PAYMENT_METHODS:
+                    raise ValueError("Choose a valid expense category and payment method.")
+                if date and not re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}", date):
+                    raise ValueError("Choose a valid receipt date.")
+                rid = str(uuid4())
+                metadata = json.dumps({
+                    "vendor": vendor, "category": category, "payment_method": method,
+                    "expense_date": date, "receipt_reference": reference, "receipt_note": note,
+                    "source": "receipt_inbox", "review_status": "pending",
+                    "human_confirmed_details": True,
+                })
+                with user_db(user) as conn:
+                    conn.execute(text("""
+                        insert into public.v2_suite_records
+                          (id,workspace_id,created_by,product_key,record_type,title,
+                           details,amount_kes,status,metadata)
+                        values(cast(:id as uuid),cast(:w as uuid),cast(:u as uuid),
+                          'profitpilot','expense',:title,:details,:amount,'pending_review',cast(:metadata as jsonb))
+                    """), {"id": rid, "w": w["id"], "u": user["id"],
+                           "title": vendor, "details": category + " · " + method,
+                           "amount": amount, "metadata": metadata})
+                flash("Receipt details saved to the review inbox. They are excluded from expense totals until approved.", "success")
+                return redirect(url_for("vanman_finance_mvp.receipt_inbox"))
+            except ValueError as exc:
+                flash(str(exc), "error")
+        with user_db(user) as conn:
+            pending = [dict(row) for row in conn.execute(text("""
+                select id::text,title,details,amount_kes,status,metadata,created_at
+                  from public.v2_suite_records
+                 where workspace_id=cast(:w as uuid) and product_key='profitpilot'
+                   and record_type='expense' and status='pending_review'
+                 order by created_at asc limit 200
+            """), {"w": w["id"]}).mappings()]
+            reviewed = [dict(row) for row in conn.execute(text("""
+                select id::text,title,amount_kes,status,metadata,updated_at
+                  from public.v2_suite_records
+                 where workspace_id=cast(:w as uuid) and product_key='profitpilot'
+                   and record_type='expense' and metadata->>'source'='receipt_inbox'
+                   and status='completed'
+                 order by updated_at desc limit 30
+            """), {"w": w["id"]}).mappings()]
+        return page("Receipt inbox", """
+        <div class=heading><div><div class=eyebrow>FINANCE · EXPENSE CONTROL</div><h1>Receipt inbox</h1>
+        <p class=muted>Capture receipt details, check them, and approve them before they enter your expense totals.</p></div>
+        <a class="button secondary" href="{{ url_for('vanman_finance_mvp.overview') }}">Business overview</a></div>
+        <div class=split><section class=panel><h2>Capture receipt details</h2>
+        <form method=post><input type=hidden name=csrf_token value="{{ csrf_token() }}">
+        <label class=field>Vendor / merchant<input name=vendor required maxlength=120></label>
+        <label class=field>Receipt number / M-Pesa reference<input name=receipt_reference required minlength=2 maxlength=100></label>
+        <label class=field>Amount (KSh)<input name=amount_kes type=number min=0.01 step=0.01 required></label>
+        <label class=field>Category<select name=category>{% for c in categories %}<option>{{ c }}</option>{% endfor %}</select></label>
+        <label class=field>Payment method<select name=method>{% for m in methods %}<option>{{ m }}</option>{% endfor %}</select></label>
+        <label class=field>Receipt date<input name=expense_date type=date></label>
+        <label class=field>Notes (optional)<textarea name=note maxlength=500 placeholder="What was purchased? Add details to help the reviewer."></textarea></label>
+        <button class=button>Save for review</button></form></section>
+        <section class=panel><h2>Awaiting approval · {{ pending|length }}</h2>
+        {% for r in pending %}<div class=row><div><strong>{{ r.title }} · KSh {{ '{:,.2f}'.format(r.amount_kes or 0) }}</strong>
+        <small>{{ r.metadata.category }} · {{ r.metadata.payment_method }} · Ref {{ r.metadata.receipt_reference }}</small>
+        <small>{{ r.metadata.expense_date or 'Date not supplied' }} · {{ r.metadata.receipt_note or 'No notes' }}</small></div>
+        <form method=post action="{{ url_for('vanman_finance_mvp.approve_receipt',receipt_id=r.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button class="button small">Approve expense</button></form></div>
+        {% else %}<p class=muted>No receipts awaiting review.</p>{% endfor %}</section></div>
+        <section class=panel style="margin-top:18px"><h2>Recently approved receipts</h2>
+        {% for r in reviewed %}<div class=row><div><strong>{{ r.title }}</strong><small>{{ r.metadata.receipt_reference }} · {{ r.metadata.category }}</small></div><strong>KSh {{ '{:,.2f}'.format(r.amount_kes or 0) }}</strong></div>
+        {% else %}<p class=muted>No approved receipts yet.</p>{% endfor %}</section>
+        <p class=muted>Receipt details are entered by a team member and must be checked against the original receipt. This release does not perform image OCR or connect to bank/M-Pesa statements. Approval records the expense in this workspace only.</p>
+        """, pending=pending, reviewed=reviewed, categories=CATEGORIES, methods=PAYMENT_METHODS)
+
+    @bp.post("/app/expenses/receipt/<receipt_id>/approve")
+    @require_login
+    def approve_receipt(receipt_id):
+        user = current_user()
+        w = workspace(user)
+        from vanman_v2.role_permissions import role_has_permission
+        if not role_has_permission(w.get("role"), "finance.write"):
+            abort(403)
+        with user_db(user) as conn:
+            result = conn.execute(text("""
+                update public.v2_suite_records
+                   set status='completed',
+                       metadata=metadata || jsonb_build_object(
+                           'review_status','approved',
+                           'approved_by_workspace_user',cast(:u as text),
+                           'approved_at',now()::text),
+                       updated_at=now()
+                 where id=cast(:id as uuid) and workspace_id=cast(:w as uuid)
+                   and product_key='profitpilot' and record_type='expense'
+                   and status='pending_review' and metadata->>'source'='receipt_inbox'
+                returning id
+            """), {"id": receipt_id, "w": w["id"], "u": user["id"]}).first()
+        if not result:
+            abort(404)
+        flash("Receipt approved. The expense is now included in your recorded totals.", "success")
+        return redirect(url_for("vanman_finance_mvp.receipt_inbox"))
 
 
     @bp.get("/app/finance/export.csv")
