@@ -318,6 +318,56 @@ body .vm-home .vm-footer{color:#778079!important}
 #vanman-loading .vm-loader-bar{width:38%;height:100%;border-radius:20px;background:linear-gradient(90deg,#8c6b3b,#d6b779);animation:vm-loading-progress 1.15s ease-in-out infinite alternate}
 @keyframes vm-loading-progress{from{transform:translateX(-15%)}to{transform:translateX(180%)}}
 @media(prefers-reduced-motion:reduce){ #vanman-loading .vm-loader-bar{animation:none;width:100%}#vanman-loading{transition:none}}
+ 
+/* Vanman One workspace experience refresh — compact navigation, clear hierarchy, responsive daily cockpit. */
+.workspace-shell{color-scheme:dark;background:#0b1210!important;color:#eef2eb!important}
+.workspace-shell .top{position:sticky;top:0;z-index:120;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:12px clamp(14px,2.4vw,34px);background:rgba(13,24,20,.96)!important;border-bottom:1px solid #2c4035!important;box-shadow:0 8px 24px #0003!important;backdrop-filter:blur(14px)}
+.workspace-shell .brand{display:flex;align-items:center;gap:9px;color:#f4f3eb!important;font-size:13px;letter-spacing:.13em;white-space:nowrap}
+.workspace-shell .brand span{display:inline-grid;place-items:center;width:36px;height:36px;margin:0;background:#b48b50!important;color:#101812!important;border-radius:9px!important;font-weight:900}
+.workspace-shell .brand small{margin:0 0 0 2px;color:#a9b5a9!important;font-size:8px;letter-spacing:.13em}
+.workspace-shell .nav{order:0;flex:1 1 680px;width:auto;max-width:none;min-width:0;margin:0;padding:0;border:0;display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px;overflow:visible;background:transparent;box-shadow:none}
+.workspace-shell .nav .nav-link,.workspace-shell .nav-menu summary{display:inline-flex;align-items:center;justify-content:center;min-height:37px;padding:8px 11px;border:1px solid #34483d!important;border-radius:8px!important;background:#172720!important;color:#dce7dd!important;font-size:11px;font-weight:700;letter-spacing:.01em;white-space:nowrap;cursor:pointer}
+.workspace-shell .nav .nav-link:hover,.workspace-shell .nav-menu[open] summary{background:#243a2e!important;border-color:#b48b50!important;color:#fff!important}
+.workspace-shell .nav-menu{position:relative;display:block;flex:0 0 auto;width:auto;min-width:0;padding:0;border:0;background:transparent;color:#e8eee7;font-size:11px}
+.workspace-shell .nav-menu summary{list-style:none}.workspace-shell .nav-menu summary::-webkit-details-marker{display:none}
+.workspace-shell .nav-menu summary:after{content:"⌄";margin-left:8px;color:#c4a36f}
+.workspace-shell .nav-dropdown{position:absolute;top:43px;left:0;right:auto;z-index:150;display:block;min-width:225px;max-height:70vh;overflow:auto;padding:7px;background:#14221b!important;border:1px solid #3a5143!important;border-radius:11px!important;box-shadow:0 18px 42px #0009!important}
+.workspace-shell .nav-dropdown a{display:flex;align-items:center;min-height:38px;padding:9px 11px;border-radius:7px;color:#e2e9e1!important;font-size:12px;font-weight:600;text-decoration:none}
+.workspace-shell .nav-dropdown a:hover{background:#263c30!important;color:#fff!important}
+.workspace-shell .nav form{flex:0 0 auto;margin:0;padding:0;border:0}
+.workspace-shell .nav form button{min-height:36px;padding:8px 11px;border:1px solid #624b35!important;border-radius:8px!important;background:#33271d!important;color:#f0d8b4!important;font-size:11px;font-weight:700}
+.workspace-shell .wrap{width:100%;max-width:1480px;margin:0 auto;padding:clamp(16px,2.3vw,34px);min-height:calc(100vh - 135px);background:#0b1210!important;color:#eef2eb!important}
+.workspace-shell .wrap h1,.workspace-shell .wrap h2,.workspace-shell .wrap h3,.workspace-shell .wrap h4,.workspace-shell .wrap strong{color:#f1f3ec!important}
+.workspace-shell .wrap .muted,.workspace-shell .wrap p,.workspace-shell .wrap small{color:#aab7ac}
+.workspace-shell .card,.workspace-shell .panel,.workspace-shell .metric,.workspace-shell .auth,.workspace-shell .pricing-card,.workspace-shell .dash-kpi,.workspace-shell .dash-panel,.workspace-shell .dash-product-card,.workspace-shell .suite-kpi,.workspace-shell .plan-card,.workspace-shell .suite-action{background:#121e18!important;color:#edf2eb!important;border:1px solid #2c4034!important;border-radius:13px!important;box-shadow:0 12px 28px #0003!important}
+.workspace-shell .button,.workspace-shell .button.primary{background:#b48b50!important;border:1px solid #b48b50!important;color:#101812!important;border-radius:8px!important;box-shadow:none!important}
+.workspace-shell .button:hover{background:#c69e62!important;border-color:#c69e62!important}
+.workspace-shell .button.secondary{background:#1a2a21!important;color:#e7eee6!important;border-color:#405748!important}
+.workspace-shell input,.workspace-shell textarea,.workspace-shell select,.workspace-shell .field input,.workspace-shell .field textarea,.workspace-shell .field select{background:#0d1712!important;color:#edf2eb!important;border:1px solid #344a3b!important;border-radius:8px!important}
+.workspace-shell .table th{background:#1a2a21!important;color:#c5d1c4!important}
+.workspace-shell .table td,.workspace-shell .table th,.workspace-shell .row{border-color:#2c4034!important;color:#e2e9e1}
+.workspace-shell .role,.workspace-shell .status{background:#263a2d!important;color:#d8e7d6!important;border:1px solid #46604a!important}
+.workspace-shell .notice{background:#1a2b21!important;color:#e4ede3!important;border-color:#405b47!important}
+.workspace-shell .notice.success{background:#173326!important;color:#d5f0df!important}.workspace-shell .notice.error{background:#3a211e!important;color:#f7d8d2!important}
+.workspace-shell .footer{margin:0;padding:22px clamp(16px,2.3vw,34px);background:#09100d!important;border-top:1px solid #26392e!important;color:#91a093!important}
+.workspace-shell .one-hero{background:radial-gradient(circle at 85% 12%,#b48b5022,transparent 33%),linear-gradient(125deg,#14231b,#1b3025 65%,#243b2d)!important;border:1px solid #405844!important;border-radius:15px!important}
+.workspace-shell .one-panel,.workspace-shell .one-kpi{background:#121e18!important;border-color:#2c4034!important;border-radius:13px!important}
+.workspace-shell .one-kpi strong{color:#f1f3ec!important}
+.workspace-shell .one-module{background:#14221b!important;border-color:#30483a!important;border-radius:12px!important}
+.workspace-shell .one-module:hover{border-color:#b48b50!important}
+.workspace-shell .one-module .module-icon{background:#2a3d2e!important;color:#dfc18e!important;border-radius:8px!important}
+.workspace-shell .one-module .module-open,.workspace-shell .one-link{color:#d6b477!important}
+.workspace-shell .one-section-head p,.workspace-shell .one-muted{color:#aab7ac!important}
+.workspace-shell .eyebrow{color:#d0ad73!important}
+@media(max-width:900px){.workspace-shell .top{position:relative;gap:10px}.workspace-shell .nav{flex:1 1 100%;justify-content:flex-start;gap:6px}.workspace-shell .wrap{padding:18px 16px}}
+@media(max-width:640px){
+ .workspace-shell .top{padding:11px 12px}.workspace-shell .brand{font-size:12px}.workspace-shell .brand small{font-size:7px}
+ .workspace-shell .nav{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;overflow-y:visible;padding:7px 0 5px;scrollbar-width:thin}
+ .workspace-shell .nav .nav-link,.workspace-shell .nav-menu summary,.workspace-shell .nav form button{flex:0 0 auto;min-height:34px;padding:7px 9px;font-size:10px}
+ .workspace-shell .nav-menu[open] .nav-dropdown{position:fixed;top:auto;left:10px;right:10px;bottom:10px;min-width:0;max-height:65vh;z-index:300}
+ .workspace-shell .wrap{padding:15px 11px}.workspace-shell .one-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace-shell .one-module-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:420px){.workspace-shell .one-kpis,.workspace-shell .one-module-grid{grid-template-columns:minmax(0,1fr)}.workspace-shell .brand small{display:none}}
 </style></head><body class="{% if user %}workspace-shell{% else %}public-shell{% endif %}">
 <div id="vanman-loading" hidden role="status" aria-live="polite" aria-label="Vanman is loading">
   <div class="vm-loader-card">
@@ -329,31 +379,22 @@ body .vm-home .vm-footer{color:#778079!important}
   </div>
 </div>
 <header class=top><a class=brand href="{{ url_for('home') }}"><span>V</span>VANMAN ONE<small>UNIFIED BUSINESS OPERATING SYSTEM</small></a><nav class=nav aria-label="Workspace navigation">{% if user %}
-<a class="nav-link" href="{{ url_for('dashboard') }}">Overview</a>
-<a class="nav-link" href="{{ url_for('vanman_finance_mvp.overview') }}">Business overview</a>
-<a class="nav-link" href="{{ url_for('vanman_finance_mvp.invoices') }}">Invoices</a>
-<a class="nav-link" href="{{ url_for('vanman_finance_mvp.expenses') }}">Expenses</a>
-<a class="nav-link" href="{{ url_for('vanman_ops_mvp.team_messages') }}">Team messages</a>
-<a class="nav-link" href="{{ url_for('vanman_ops_mvp.knowledge_base') }}">Knowledge base</a>
-<a class="nav-link" href="{{ url_for('vanman_ops_mvp.approvals') }}">Approvals</a>
-<a class="nav-link" href="{{ url_for('vanman_automation.index') }}">Automation Centre</a>
-<a class="nav-link" href="{{ url_for('vanman_ops_mvp.field_service') }}">Field service</a>
-<a class="nav-link" href="{{ url_for('crm') }}">CRM &amp; Sales</a>
-<a class="nav-link" href="{{ url_for('vanman_suite.product',slug='profitpilot') }}">Finance &amp; Accounting</a>
-<a class="nav-link" href="{{ url_for('vanman_suite.product',slug='commercepilot') }}">Inventory &amp; Fulfilment</a>
-<a class="nav-link" href="{{ url_for('vanman_suite.product',slug='workflowgenius') }}">Projects &amp; Workflows</a>
-<a class="nav-link" href="{{ url_for('vanman_suite.product',slug='supportbot') }}">Support &amp; Communications</a>
-<a class="nav-link" href="{{ url_for('vanman_features.business_insights') }}">Analytics &amp; Growth</a>
-<a class="nav-link" href="{{ url_for('revenue_forecast') }}">Forecasts</a>
-<a class="nav-link" href="{{ url_for('vanman_ai.assistant') }}">Vanman Intelligence</a>
-<a class="nav-link" href="{{ url_for('vanman_features.team') }}">People &amp; Permissions</a>
-<a class="nav-link" href="{{ url_for('my_orders') }}">Orders &amp; Invoices</a>
-<a class="nav-link" href="/app/files">Files &amp; Documents</a>
-<a class="nav-link" href="{{ url_for('developer_apps') }}">Connect &amp; Developer</a>
-<a class="nav-link" href="{{ url_for('vanman_features.business_settings') }}">Business Settings</a>
-<a class="nav-link" href="{{ url_for('vanman_account.account_home') }}">Account &amp; Security</a>
-<a class="nav-link" href="{{ url_for('vanman_features.plan_center') }}">Plan &amp; Access</a>
-
+<a class="nav-link nav-home" href="{{ url_for('dashboard') }}">Overview</a>
+<details class="nav-menu"><summary>Work</summary><div class=nav-dropdown>
+<a href="{{ url_for('crm') }}">CRM &amp; Sales</a><a href="{{ url_for('vanman_suite.product',slug='workflowgenius') }}">Projects &amp; Workflows</a><a href="{{ url_for('vanman_ops_mvp.field_service') }}">Field service &amp; scheduling</a><a href="{{ url_for('vanman_ops_mvp.approvals') }}">Approvals</a>
+</div></details>
+<details class="nav-menu"><summary>Money &amp; stock</summary><div class=nav-dropdown>
+<a href="{{ url_for('vanman_finance_mvp.overview') }}">Business overview</a><a href="{{ url_for('vanman_finance_mvp.invoices') }}">Invoices &amp; receipts</a><a href="{{ url_for('vanman_finance_mvp.expenses') }}">Expenses</a><a href="{{ url_for('vanman_suite.product',slug='profitpilot') }}">Finance &amp; Accounting</a><a href="{{ url_for('vanman_suite.product',slug='commercepilot') }}">Inventory &amp; Fulfilment</a><a href="{{ url_for('revenue_forecast') }}">Forecasts</a><a href="{{ url_for('my_orders') }}">Orders</a>
+</div></details>
+<details class="nav-menu"><summary>Customers &amp; team</summary><div class=nav-dropdown>
+<a href="{{ url_for('vanman_suite.product',slug='supportbot') }}">Support &amp; Communications</a><a href="{{ url_for('vanman_ops_mvp.team_messages') }}">Team messages</a><a href="{{ url_for('vanman_ops_mvp.knowledge_base') }}">Knowledge base</a><a href="{{ url_for('vanman_features.team') }}">People &amp; Permissions</a>
+</div></details>
+<details class="nav-menu"><summary>Insights &amp; automation</summary><div class=nav-dropdown>
+<a href="{{ url_for('vanman_features.business_insights') }}">Analytics &amp; Growth</a><a href="{{ url_for('vanman_ai.assistant') }}">Vanman Intelligence</a><a href="{{ url_for('vanman_automation.index') }}">Automation Centre</a>
+</div></details>
+<details class="nav-menu"><summary>Workspace settings</summary><div class=nav-dropdown>
+<a href="/app/files">Files &amp; Documents</a><a href="{{ url_for('developer_apps') }}">Connect &amp; Developer</a><a href="{{ url_for('vanman_features.business_settings') }}">Business Settings</a><a href="{{ url_for('vanman_account.account_home') }}">Account &amp; Security</a><a href="{{ url_for('vanman_features.plan_center') }}">Plan &amp; Access</a>
+</div></details>
 <form class=inline method=post action="{{ url_for('logout') }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button>Sign out</button></form>
 {% else %}{% endif %}</nav></header><main class=wrap>{% for category,msg in messages %}<div class="notice {{ category }}">{{ msg }}</div>{% endfor %}{{ body }}</main><footer class=footer>© {{ year }} Vanman Technologies · Secure business tools</footer>
 <script>
@@ -1025,6 +1066,12 @@ def dashboard():
   orders=[dict(x) for x in c.execute(text("""select order_number,status,amount_kes,created_at
     from public.v2_service_orders where workspace_id=cast(:w as uuid)
     order by created_at desc limit 8"""),{"w":w["id"]}).mappings()]
+ setup_steps=[
+  {"title":"Add your first customer","description":"Build your customer and supplier directory.","done":int(stats["contacts"])>0,"href":url_for("crm")},
+  {"title":"Record your first sale","description":"Create an invoice and track the payment.","done":int(stats["paid_orders"])>0,"href":url_for("vanman_finance_mvp.invoices")},
+  {"title":"Track your business expenses","description":"Record spending so your net result is more useful.","done":float(stats["finance_expenses"] or 0)>0,"href":url_for("vanman_finance_mvp.expenses")},
+ ]
+ setup_progress=round(sum(1 for step in setup_steps if step["done"])/len(setup_steps)*100)
  return page("Vanman One · Business overview","""<style>
  .one-hero{position:relative;overflow:hidden;background:radial-gradient(circle at 88% 12%,#31599a66 0,transparent 34%),linear-gradient(125deg,#0b1425,#142b4c 62%,#1a3c68);border:1px solid #29466e;border-radius:22px;padding:30px;margin:4px 0 22px;color:#f5f8ff;display:flex;justify-content:space-between;align-items:center;gap:22px;flex-wrap:wrap}
  .one-hero h1{font-size:clamp(28px,4vw,40px);line-height:1.08;letter-spacing:-.045em;margin:8px 0}.one-hero p{color:#c4d3e9;max-width:650px;line-height:1.6;margin:8px 0 0}
@@ -1064,8 +1111,26 @@ def dashboard():
  </div>
  <div class=one-main-grid><section class=one-panel><h2>Revenue performance</h2><p class=one-muted>Monthly verified revenue · last six months</p><div class=one-bars>{% for m in trend %}<div class=one-bar-col><div class=one-bar title="KSh {{ '{:,.2f}'.format(m.revenue) }}" style="height:{{ m.bar }}%"></div><small>{{ m.label }}</small></div>{% endfor %}</div><p class=one-muted style='margin-top:12px'>Only confirmed paid, queued, processing or delivered orders are counted. This is historical activity, not a forecast.</p></section>
  <section class=one-panel><div style='display:flex;justify-content:space-between;gap:8px;align-items:center'><h2>Finance overview</h2><a class=one-link href="{{ url_for('vanman_features.business_insights') }}">Financial analysis →</a></div><p class=one-muted>Recorded income and expenses. Management records are not audited accounts.</p><div style='display:flex;align-items:center;gap:20px;flex-wrap:wrap'><div style='width:145px;height:145px;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#4f8cf5 0 {{ income_share }}%,#e59b62 {{ income_share }}% 100%)'><div style='width:88px;height:88px;border-radius:50%;background:#101b2b;display:grid;place-items:center;text-align:center;color:#fff;font-size:11px'><strong>KSh {{ '{:,.0f}'.format(stats.net_recorded_result) }}</strong><br>Net result</div></div><div style='flex:1;min-width:180px;font-size:12px;color:#cbd6e6'><p>Recorded income <strong style='float:right'>KSh {{ '{:,.2f}'.format(stats.finance_income) }}</strong></p><p>Recorded expenses <strong style='float:right'>KSh {{ '{:,.2f}'.format(stats.finance_expenses) }}</strong></p><p>Net recorded result <strong style='float:right'>KSh {{ '{:,.2f}'.format(stats.net_recorded_result) }}</strong></p><p>Open pipeline <strong style='float:right'>KSh {{ '{:,.2f}'.format(stats.pipeline_value) }}</strong></p></div></div>{% if not finance_total %}<p class=one-muted>No income or expense entries recorded yet; the chart will populate as records are added.</p>{% endif %}</section></div>
+ <section class=one-panel style="margin:18px 0 22px">
+ <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap">
+  <div><div class=eyebrow>YOUR FIRST STEPS</div><h2 style="margin:5px 0">Business setup checklist</h2><p class=one-muted style="margin:4px 0">A short guide to getting useful information into your workspace.</p></div>
+  <div style="min-width:150px"><strong style="font-size:20px">{{ setup_progress }}%</strong><div style="height:7px;margin-top:7px;border-radius:20px;background:#2a3b30;overflow:hidden"><div style="height:100%;width:{{ setup_progress }}%;background:#b48b50;border-radius:20px"></div></div><small>{{ setup_steps|selectattr('done')|list|length }} of {{ setup_steps|length }} complete</small></div>
+ </div>
+ <div class=one-setup-grid>{% for step in setup_steps %}<a class=one-setup-step href="{{ step.href }}"><span>{% if step.done %}✓{% else %}{{ loop.index }}{% endif %}</span><div><strong>{{ step.title }}</strong><small>{{ step.description }}</small></div><em>{% if step.done %}Complete{% else %}Start →{% endif %}</em></a>{% endfor %}</div>
+ </section>
+ <style>.one-setup-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}.one-setup-step{display:flex;align-items:flex-start;gap:10px;padding:13px;border:1px solid #2c4034;border-radius:10px;background:#0e1913;text-decoration:none;color:#edf2eb}.one-setup-step>span{display:grid;place-items:center;flex:0 0 25px;height:25px;border-radius:50%;background:#2a3d2e;color:#dfc18e;font-size:11px;font-weight:800}.one-setup-step strong{display:block;font-size:12px}.one-setup-step small{display:block;margin-top:4px;font-size:10px;line-height:1.5;color:#aab7ac}.one-setup-step em{margin-left:auto;color:#d6b477;font-size:10px;font-style:normal;white-space:nowrap}@media(max-width:760px){.one-setup-grid{grid-template-columns:1fr}}</style>
+ <section class=one-section-head><div><div class=eyebrow>GET WORK DONE</div><h2>Quick actions</h2><p>Start common jobs without hunting through menus.</p></div></section>
+ <section class=one-quick-grid aria-label="Quick actions">
+ <a class=one-quick href="{{ url_for('vanman_finance_mvp.invoices') }}"><span>01</span><strong>Create an invoice</strong><small>Bill a customer and track payment.</small></a>
+ <a class=one-quick href="{{ url_for('vanman_finance_mvp.expenses') }}"><span>02</span><strong>Record an expense</strong><small>Keep business spending up to date.</small></a>
+ <a class=one-quick href="{{ url_for('crm') }}"><span>03</span><strong>Add a customer</strong><small>Save a lead, customer or supplier contact.</small></a>
+ <a class=one-quick href="{{ url_for('vanman_ops_mvp.field_service') }}"><span>04</span><strong>Schedule a job</strong><small>Assign a technician and plan a visit.</small></a>
+ <a class=one-quick href="{{ url_for('vanman_ops_mvp.approvals') }}"><span>05</span><strong>Review approvals</strong><small>Keep decisions moving with accountability.</small></a>
+ <a class=one-quick href="{{ url_for('vanman_automation.index') }}"><span>06</span><strong>Automate a routine</strong><small>Set up repeatable internal tasks.</small></a>
+ </section>
+ <style>.one-quick-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin:12px 0 26px}.one-quick{display:flex;flex-direction:column;gap:7px;min-height:125px;padding:16px;border:1px solid #2c4034;border-radius:12px;background:#121e18;color:#edf2eb;text-decoration:none;transition:border-color .16s,transform .16s}.one-quick:hover{border-color:#b48b50;transform:translateY(-2px)}.one-quick span{color:#d0ad73;font-size:10px;font-weight:800;letter-spacing:.12em}.one-quick strong{font-size:14px;color:#f1f3ec}.one-quick small{font-size:11px;line-height:1.5;color:#aab7ac}@media(max-width:760px){.one-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:440px){.one-quick-grid{grid-template-columns:1fr}}</style>
  <section class=one-panel><div style='display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap'><div><h2>Recent business activity</h2><p class=one-muted>Latest orders recorded in this workspace</p></div><a class=one-link href="{{ url_for('my_orders') }}">View all orders →</a></div>{% for o in orders %}<div class=row><div><strong>{{ o.order_number }}</strong><small>{{ o.created_at.strftime('%d %b %Y') }} · KSh {{ '{:,.2f}'.format(o.amount_kes) }}</small></div><span class=status>{{ o.status|replace('_',' ')|title }}</span></div>{% else %}<p class=one-muted>No orders have been recorded yet. Open a module to start managing your business.</p>{% endfor %}</section>
- """,u=u,w=w,stats=stats,orders=orders,trend=trend,mix=mix,plan_key=plan_key,dashboard_modules=dashboard_modules,finance_total=finance_total,income_share=income_share)
+ """,u=u,w=w,stats=stats,orders=orders,trend=trend,mix=mix,plan_key=plan_key,dashboard_modules=dashboard_modules,finance_total=finance_total,income_share=income_share,setup_steps=setup_steps,setup_progress=setup_progress)
 
 @app.route("/app/forecast",methods=["GET"])
 @require_login
