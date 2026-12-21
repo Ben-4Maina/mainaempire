@@ -368,6 +368,12 @@ body .vm-home .vm-footer{color:#778079!important}
  .workspace-shell .wrap{padding:15px 11px}.workspace-shell .one-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace-shell .one-module-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:420px){.workspace-shell .one-kpis,.workspace-shell .one-module-grid{grid-template-columns:minmax(0,1fr)}.workspace-shell .brand small{display:none}}
+
+/* Accessibility fix: keep workspace dropdowns readable on every screen size. */
+.workspace-shell .nav-menu[open] .nav-dropdown{background:#14221b!important;background-color:#14221b!important;border:1px solid #536b58!important;box-shadow:0 18px 42px #000b!important;color:#f2f5ed!important}
+.workspace-shell .nav-menu[open] .nav-dropdown a{color:#f0f4ec!important;background:transparent!important;text-decoration:none!important}
+.workspace-shell .nav-menu[open] .nav-dropdown a:hover,.workspace-shell .nav-menu[open] .nav-dropdown a:focus-visible{background:#304936!important;color:#fff!important;outline:2px solid #c4a36f!important;outline-offset:-2px}
+.workspace-shell .nav-menu[open] .nav-dropdown a:active{background:#3a523e!important;color:#fff!important}
 </style></head><body class="{% if user %}workspace-shell{% else %}public-shell{% endif %}">
 <div id="vanman-loading" hidden role="status" aria-live="polite" aria-label="Vanman is loading">
   <div class="vm-loader-card">
