@@ -368,6 +368,34 @@ body .vm-home .vm-footer{color:#778079!important}
  .workspace-shell .wrap{padding:15px 11px}.workspace-shell .one-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace-shell .one-module-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:420px){.workspace-shell .one-kpis,.workspace-shell .one-module-grid{grid-template-columns:minmax(0,1fr)}.workspace-shell .brand small{display:none}}
+
+/* High-contrast navigation dropdowns on desktop and mobile. */
+.workspace-shell .nav-menu[open] .nav-dropdown{
+ background:#14221b!important;
+ color:#f4f6ef!important;
+ border:1px solid #526b55!important;
+ box-shadow:0 18px 46px #000b!important;
+}
+.workspace-shell .nav-menu[open] .nav-dropdown a{
+ color:#f0f4ec!important;
+ background:transparent!important;
+ text-decoration:none!important;
+}
+.workspace-shell .nav-menu[open] .nav-dropdown a:hover,
+.workspace-shell .nav-menu[open] .nav-dropdown a:focus-visible{
+ color:#fff!important;
+ background:#2a4031!important;
+ outline:1px solid #b48b50;
+ outline-offset:-1px;
+}
+.workspace-shell .nav-menu[open] .nav-dropdown a[aria-current="page"]{
+ color:#f3d39a!important;
+ background:#293b2c!important;
+}
+.workspace-shell .nav-menu[open] .nav-dropdown a:focus-visible{
+ outline:2px solid #d0ad73;
+ outline-offset:1px;
+}
 </style></head><body class="{% if user %}workspace-shell{% else %}public-shell{% endif %}">
 <div id="vanman-loading" hidden role="status" aria-live="polite" aria-label="Vanman is loading">
   <div class="vm-loader-card">
