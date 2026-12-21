@@ -390,7 +390,7 @@ body .vm-home .vm-footer{color:#778079!important}
 <a href="{{ url_for('vanman_suite.product',slug='supportbot') }}">Support &amp; Communications</a><a href="{{ url_for('vanman_ops_mvp.team_messages') }}">Team messages</a><a href="{{ url_for('vanman_ops_mvp.knowledge_base') }}">Knowledge base</a><a href="{{ url_for('vanman_features.team') }}">People &amp; Permissions</a>
 </div></details>
 <details class="nav-menu"><summary>Insights &amp; automation</summary><div class=nav-dropdown>
-<a href="{{ url_for('vanman_features.business_insights') }}">Analytics &amp; Growth</a><a href="{{ url_for('vanman_ai.assistant') }}">Vanman Intelligence</a><a href="{{ url_for('vanman_automation.index') }}">Automation Centre</a>
+<a href="{{ url_for('vanman_features.business_insights') }}">Analytics &amp; Growth</a><a href="{{ url_for('vanman_business_pulse.business_pulse') }}">Business Pulse</a><a href="{{ url_for('vanman_ai.assistant') }}">Vanman Intelligence</a><a href="{{ url_for('vanman_automation.index') }}">Automation Centre</a>
 </div></details>
 <details class="nav-menu"><summary>Workspace settings</summary><div class=nav-dropdown>
 <a href="/app/files">Files &amp; Documents</a><a href="{{ url_for('developer_apps') }}">Connect &amp; Developer</a><a href="{{ url_for('vanman_features.business_settings') }}">Business Settings</a><a href="{{ url_for('vanman_account.account_home') }}">Account &amp; Security</a><a href="{{ url_for('vanman_features.plan_center') }}">Plan &amp; Access</a>
@@ -2336,6 +2336,9 @@ register_vanman_ops_mvp(app, globals())
 
 from vanman_v2.automation_centre import register as register_vanman_automation
 register_vanman_automation(app, globals())
+
+from vanman_v2.business_pulse import register as register_vanman_business_pulse
+register_vanman_business_pulse(app, globals())
 
 from vanman_v2.public_quotes import register as register_public_quotes
 register_public_quotes(app, globals())
