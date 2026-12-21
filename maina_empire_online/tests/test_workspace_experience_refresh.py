@@ -42,3 +42,14 @@ def test_workspace_visual_refresh_is_responsive_and_accessible():
     assert "Vanman One workspace experience refresh" in APP_SOURCE
     assert '@media(max-width:640px)' in APP_SOURCE
     assert 'aria-label="Quick actions"' in APP_SOURCE
+
+
+def test_dashboard_has_a_contextual_setup_checklist():
+    for label in (
+        "Business setup checklist",
+        "Add your first customer",
+        "Record your first sale",
+        "Track your business expenses",
+        "setup_progress",
+    ):
+        assert label in APP_SOURCE
