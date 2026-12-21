@@ -15,7 +15,7 @@ class BusinessPulseTests(unittest.TestCase):
         self.assertEqual(len(items), 1)
         self.assertEqual(items[0]["priority"], "High")
         self.assertEqual(items[0]["title"], "Collect payment · VM-001")
-        self.assertEqual(items[0]["detail"], "KSh 1,000.00")
+        self.assertEqual(items[0]["detail"], "KSh 1,000.00 outstanding")
 
     def test_combines_sales_support_and_stock_actions(self):
         items = compose_priorities(
