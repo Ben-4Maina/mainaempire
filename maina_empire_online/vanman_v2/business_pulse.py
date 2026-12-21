@@ -137,7 +137,7 @@ def register(app, helpers):
         </section>
         <section class=panel><div class=heading><div><h2>Recommended next actions</h2>
         <p class=muted>Generated from records in {{ w.name }}. Nothing is changed automatically.</p></div>
-        <a class="button small secondary" href="{{ url_for('vanman_automation.automation_home') }}">Open Automation Centre</a></div>
+        <a class="button small secondary" href="{{ url_for('vanman_automation.index') }}">Open Automation Centre</a></div>
         <div class=pulse-list>{% for item in actions %}
           <article class=pulse-item><div><span class=pulse-tag>{{ item.priority }} · {{ item.kind }}</span>
           <h3>{{ item.title }}</h3><p>{{ item.detail }}</p></div>
