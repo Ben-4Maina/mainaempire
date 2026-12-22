@@ -1910,7 +1910,7 @@ def analytics():
  .an-bars{height:190px;display:flex;align-items:end;gap:12px;border-bottom:1px solid #e9eef5}.an-bar-col{height:100%;flex:1;display:flex;flex-direction:column;justify-content:end;align-items:center;gap:7px}.an-bar{width:55%;min-height:3px;background:linear-gradient(180deg,#5a98ff,#315be8);border-radius:6px 6px 0 0}.an-bar-col small{font-size:10px;color:#77849a}
  .an-product{padding:11px 0;border-bottom:1px solid #edf1f6}.an-product-head{display:flex;justify-content:space-between;gap:12px;font-size:12px}.an-track{height:8px;background:#edf1f7;border-radius:8px;margin-top:8px;overflow:hidden}.an-fill{height:100%;background:#4777e8;border-radius:8px}
  @media(max-width:720px){.an-grid{grid-template-columns:1fr}}
- </style><div class=heading><div><div class=eyebrow>VANMAN BUSINESS INTELLIGENCE</div><h1>Analytics &amp; performance</h1><p class=muted>Live workspace indicators calculated from your own records and confirmed payments.</p></div><span class=role>Workspace: {{ w.name }}</span></div>
+ </style><div class=heading><div><div class=eyebrow>VANMAN BUSINESS INTELLIGENCE</div><h1>Analytics &amp; performance</h1><p class=muted>Live workspace indicators calculated from your own records and confirmed payments.</p><p><a class=button href="/app/analytics/performance">Open Business Performance &amp; Forecast Centre →</a></p></div><span class=role>Workspace: {{ w.name }}</span></div>
  <div class=an-kpis>
  <article class=an-kpi><span>Verified revenue</span><strong>KSh {{ '{:,.2f}'.format(stats.revenue_kes) }}</strong></article>
  <article class=an-kpi><span>Paid orders</span><strong>{{ stats.paid_orders }} / {{ stats.orders }}</strong></article>
@@ -2360,6 +2360,9 @@ register_vanman_ai(app, globals())
 
 from vanman_v2.sales_copilot import register as register_sales_copilot
 register_sales_copilot(app, globals())
+
+from vanman_v2.performance_centre import register as register_business_performance
+register_business_performance(app, globals())
 
 @app.errorhandler(503)
 def unavailable(e):return page("Setup required","<section class=auth><h1>Vanman is being configured</h1><p class=muted>The secure Supabase connection is not ready. Please try again later.</p></section>"),503
