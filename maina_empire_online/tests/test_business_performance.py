@@ -35,6 +35,7 @@ class BusinessPerformanceTests(unittest.TestCase):
         forecast = build_scenario_forecast([], [], periods=3)
         self.assertEqual(forecast["months"][0]["expected"]["income"], 0)
         self.assertFalse(forecast["has_income_history"])
+        self.assertEqual(forecast["confidence_label"], "Insufficient history")
 
     def test_forecast_scenarios_are_ordered(self):
         forecast = build_scenario_forecast([100, 110, 120, 130, 140, 150],
@@ -42,6 +43,7 @@ class BusinessPerformanceTests(unittest.TestCase):
         first = forecast["months"][0]
         self.assertLess(first["cautious"]["income"], first["expected"]["income"])
         self.assertLess(first["expected"]["income"], first["upside"]["income"])
+        self.assertEqual(forecast["confidence_label"], "Moderate")
 
     def test_growth_override_is_bounded(self):
         forecast = build_scenario_forecast([100] * 6, [20] * 6, growth_override=100, periods=1)
