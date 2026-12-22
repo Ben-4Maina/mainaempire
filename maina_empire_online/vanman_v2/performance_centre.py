@@ -49,8 +49,9 @@ def register(app, helpers):
 
         today = date.today()
         series = build_period_series(records, today)
-        monthly_income = [x["income"] for x in series["monthly"]]
-        monthly_expenses = [x["expenses"] for x in series["monthly"]]
+        completed_months = series["monthly"][:-1]
+        monthly_income = [x["income"] for x in completed_months[-6:]]
+        monthly_expenses = [x["expenses"] for x in completed_months[-6:]]
         forecast = build_scenario_forecast(monthly_income, monthly_expenses, 12, growth_override)
 
         def total(points, key):
