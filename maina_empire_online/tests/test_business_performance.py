@@ -21,6 +21,16 @@ class BusinessPerformanceTests(unittest.TestCase):
         self.assertEqual(series["daily"][-1]["expenses"], 300)
         self.assertEqual(series["daily"][-1]["profit"], 700)
 
+    def test_expense_uses_entered_transaction_date(self):
+        rows = [{
+            "record_type": "expense", "created_at": datetime(2026, 12, 23, 10),
+            "amount_kes": 300, "status": "completed",
+            "metadata": {"expense_date": "2026-11-28"},
+        }]
+        series = build_period_series(rows, date(2026, 12, 23))
+        self.assertEqual(series["daily"][-1]["expenses"], 0)
+        self.assertEqual(series["monthly"][-2]["expenses"], 300)
+
     def test_forecast_does_not_invent_baseline(self):
         forecast = build_scenario_forecast([], [], periods=3)
         self.assertEqual(forecast["months"][0]["expected"]["income"], 0)
