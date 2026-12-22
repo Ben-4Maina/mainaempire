@@ -1,4 +1,5 @@
 """Vanman Business Performance Centre routes and workspace-scoped analytics."""
+import calendar
 from datetime import date
 from flask import abort, request
 from sqlalchemy import text
@@ -65,7 +66,41 @@ def register(app, helpers):
         current_month = monthly[-1] if monthly else {"income": 0, "expenses": 0, "profit": 0}
         previous_month = monthly[-2] if len(monthly) > 1 else {"income": 0, "expenses": 0, "profit": 0}
         current_year = yearly[-1] if yearly else {"income": 0, "expenses": 0, "profit": 0}
-        previous_year = yearly[-2] if len(yearly) > 1 else {"income": 0, "expenses": 0, "profit": 0}
+
+        def sum_rows(kind, start, end):
+            amount = 0.0
+            for row in records:
+                stamp = row.get("created_at")
+                day = stamp.date() if hasattr(stamp, "date") else stamp
+                status = str(row.get("status") or "").lower()
+                if day is None or not (start <= day <= end) or row.get("record_type") != kind:
+                    continue
+                if kind == "expense" and status != "completed":
+                    continue
+                if kind == "income" and status in {"pending", "pending_review", "cancelled", "void"}:
+                    continue
+                try:
+                    amount += max(0.0, float(row.get("amount_kes") or 0))
+                except (TypeError, ValueError):
+                    continue
+            return round(amount, 2)
+
+        previous_month_year = today.year - (today.month == 1)
+        previous_month_number = 12 if today.month == 1 else today.month - 1
+        previous_month_start = date(previous_month_year, previous_month_number, 1)
+        previous_month_end = date(previous_month_year, previous_month_number,
+                                  min(today.day, calendar.monthrange(previous_month_year, previous_month_number)[1]))
+        previous_month_income = sum_rows("income", previous_month_start, previous_month_end)
+        previous_month_expenses = sum_rows("expense", previous_month_start, previous_month_end)
+        previous_month = {"income": previous_month_income, "expenses": previous_month_expenses,
+                          "profit": round(previous_month_income - previous_month_expenses, 2)}
+
+        previous_year_end = date(today.year - 1, today.month,
+                                 min(today.day, calendar.monthrange(today.year - 1, today.month)[1]))
+        previous_year_income = sum_rows("income", date(today.year - 1, 1, 1), previous_year_end)
+        previous_year_expenses = sum_rows("expense", date(today.year - 1, 1, 1), previous_year_end)
+        previous_year = {"income": previous_year_income, "expenses": previous_year_expenses,
+                         "profit": round(previous_year_income - previous_year_expenses, 2)}
 
         receivables = 0.0
         for invoice in invoice_rows:
@@ -141,8 +176,8 @@ def register(app, helpers):
         </section>
         <section class=perf-kpis>
           <article class=perf-kpi><span>Today's income</span><strong>KSh {{ '{:,.2f}'.format(current_day.income) }}</strong><small>Recorded today</small></article>
-          <article class=perf-kpi><span>This month's income</span><strong>KSh {{ '{:,.2f}'.format(current_month.income) }}</strong><small>{% if month_growth is not none %}{{ month_growth }}% vs last month{% else %}Not enough previous-period data{% endif %}</small></article>
-          <article class=perf-kpi><span>This year's income</span><strong>KSh {{ '{:,.2f}'.format(current_year.income) }}</strong><small>{% if year_growth is not none %}{{ year_growth }}% vs last year{% else %}Not enough previous-year data{% endif %}</small></article>
+          <article class=perf-kpi><span>This month's income</span><strong>KSh {{ '{:,.2f}'.format(current_month.income) }}</strong><small>{% if month_growth is not none %}{{ month_growth }}% vs same dates last month{% else %}Not enough previous-period data{% endif %}</small></article>
+          <article class=perf-kpi><span>This year's income</span><strong>KSh {{ '{:,.2f}'.format(current_year.income) }}</strong><small>{% if year_growth is not none %}{{ year_growth }}% vs same dates last year{% else %}Not enough previous-year data{% endif %}</small></article>
           <article class=perf-kpi><span>Today's net result</span><strong>KSh {{ '{:,.2f}'.format(current_day.profit) }}</strong><small>Income less completed expenses</small></article>
           <article class=perf-kpi><span>Monthly net result</span><strong>KSh {{ '{:,.2f}'.format(current_month.profit) }}</strong><small>Cash-basis management view</small></article>
           <article class=perf-kpi><span>Outstanding invoices</span><strong>KSh {{ '{:,.2f}'.format(receivables) }}</strong><small>Unpaid / partially paid balance</small></article>
@@ -151,10 +186,10 @@ def register(app, helpers):
           <section class=perf-panel><h2>Daily performance</h2><p class=perf-sub>Last 30 days · KSh</p><div class=perf-bars>{% for p in daily %}<div class=perf-col><div class=perf-pair><div class="perf-bar perf-income" style="height:{{ p.income_bar }}%" title="Income KSh {{ '{:,.2f}'.format(p.income) }}"></div><div class="perf-bar perf-expense" style="height:{{ p.expense_bar }}%" title="Expenses KSh {{ '{:,.2f}'.format(p.expenses) }}"></div></div><small>{{ p.label }}</small></div>{% endfor %}</div><div class=perf-legend><span><i class="perf-dot perf-income"></i>Income</span><span><i class="perf-dot perf-expense"></i>Expenses</span></div></section>
           <section class=perf-panel><h2>Monthly performance</h2><p class=perf-sub>Last 12 months · KSh</p><div class=perf-bars>{% for p in monthly %}<div class=perf-col><div class=perf-pair><div class="perf-bar perf-income" style="height:{{ p.income_bar }}%" title="Income KSh {{ '{:,.2f}'.format(p.income) }}"></div><div class="perf-bar perf-expense" style="height:{{ p.expense_bar }}%" title="Expenses KSh {{ '{:,.2f}'.format(p.expenses) }}"></div></div><small>{{ p.label }}</small></div>{% endfor %}</div><div class=perf-legend><span><i class="perf-dot perf-income"></i>Income</span><span><i class="perf-dot perf-expense"></i>Expenses</span></div></section>
           <section class=perf-panel><h2>Yearly performance</h2><p class=perf-sub>Last 5 calendar years · KSh</p><div class=perf-bars>{% for p in yearly %}<div class=perf-col><div class=perf-pair><div class="perf-bar perf-income" style="height:{{ p.income_bar }}%" title="Income KSh {{ '{:,.2f}'.format(p.income) }}"></div><div class="perf-bar perf-expense" style="height:{{ p.expense_bar }}%" title="Expenses KSh {{ '{:,.2f}'.format(p.expenses) }}"></div></div><small>{{ p.label }}</small></div>{% endfor %}</div><div class=perf-legend><span><i class="perf-dot perf-income"></i>Income</span><span><i class="perf-dot perf-expense"></i>Expenses</span></div></section>
-          <section class=perf-panel><h2>Growth & trends</h2><p class=perf-sub>Period-over-period changes from saved records</p>
+          <section class=perf-panel><h2>Growth & trends</h2><p class=perf-sub>Month-to-date and year-to-date compared with matching periods</p>
             <div class=perf-insight><strong>Daily income change</strong><p>{% if day_growth is not none %}{{ day_growth }}% compared with the previous day{% else %}A previous day with income is needed to calculate growth.{% endif %}</p></div>
-            <div class=perf-insight><strong>Monthly income change</strong><p>{% if month_growth is not none %}{{ month_growth }}% compared with the previous month{% else %}A previous month with income is needed to calculate growth.{% endif %}</p></div>
-            <div class=perf-insight><strong>Yearly income change</strong><p>{% if year_growth is not none %}{{ year_growth }}% compared with the previous year{% else %}A previous year with income is needed to calculate growth.{% endif %}</p></div>
+            <div class=perf-insight><strong>Monthly income change</strong><p>{% if month_growth is not none %}{{ month_growth }}% compared with the same dates last month{% else %}A previous month with income is needed to calculate growth.{% endif %}</p></div>
+            <div class=perf-insight><strong>Yearly income change</strong><p>{% if year_growth is not none %}{{ year_growth }}% compared with the same dates last year{% else %}A previous year with income is needed to calculate growth.{% endif %}</p></div>
             <div class=perf-insight><strong>Monthly expense change</strong><p>{% if expense_growth is not none %}{{ expense_growth }}% compared with the previous month{% else %}A previous month with expenses is needed to calculate change.{% endif %}</p></div>
           </section>
         </div>
