@@ -1,7 +1,7 @@
 import unittest
 from decimal import Decimal
 
-from vanman_v2.finance_mvp import _money, _text, CATEGORIES, PAYMENT_METHODS, csv_safe_cell, finance_csv
+from vanman_v2.finance_mvp import _money, _text, _valid_iso_date, CATEGORIES, PAYMENT_METHODS, csv_safe_cell, finance_csv
 from vanman_v2.role_permissions import permission_for_route, role_has_permission
 
 
@@ -14,6 +14,12 @@ class VanmanFinanceMvpValidationTests(unittest.TestCase):
             with self.subTest(value=value):
                 with self.assertRaises(ValueError):
                     _money(value, "expense")
+
+    def test_iso_date_validation_accepts_real_dates_and_rejects_invalid_dates(self):
+        self.assertTrue(_valid_iso_date("2026-12-23"))
+        self.assertFalse(_valid_iso_date("2026-02-30"))
+        self.assertFalse(_valid_iso_date("23-12-2026"))
+        self.assertFalse(_valid_iso_date(""))
 
     def test_text_trims_and_enforces_length(self):
         self.assertEqual(_text("  Mwangi Hardware  ", "customer"), "Mwangi Hardware")

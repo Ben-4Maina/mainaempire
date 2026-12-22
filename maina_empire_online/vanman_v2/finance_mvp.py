@@ -7,6 +7,7 @@ import json
 import csv
 import io
 import re
+from datetime import date
 from decimal import Decimal, InvalidOperation
 from uuid import uuid4
 
@@ -54,6 +55,14 @@ def _money(value, label):
     if not amount.is_finite() or amount <= 0 or amount > Decimal("999999999999.99"):
         raise ValueError("The " + label + " amount must be greater than zero.")
     return amount
+
+
+def _valid_iso_date(value):
+    """Return true only for a real calendar date in ISO YYYY-MM-DD form."""
+    try:
+        return date.fromisoformat(str(value or "").strip()).isoformat() == str(value or "").strip()
+    except (TypeError, ValueError):
+        return False
 
 
 def _text(value, label, minimum=2, maximum=180):
@@ -328,7 +337,7 @@ def register(app, helpers):
                 note = str(request.form.get("note") or "").strip()[:500]
                 if category not in CATEGORIES or method not in PAYMENT_METHODS:
                     raise ValueError("Choose a valid expense category and payment method.")
-                if date and not re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}", date):
+                if date and not _valid_iso_date(date):
                     raise ValueError("Choose a valid receipt date.")
                 rid = str(uuid4())
                 metadata = json.dumps({
