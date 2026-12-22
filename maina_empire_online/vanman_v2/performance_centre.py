@@ -16,7 +16,7 @@ def register(app, helpers):
     @require_login
     def business_performance():
         from vanman_v2.role_permissions import role_has_permission
-        from vanman_v2.performance import build_period_series, build_scenario_forecast
+        from vanman_v2.performance import _row_date, build_period_series, build_scenario_forecast
 
         user = current_user()
         w = workspace(user)
@@ -32,7 +32,7 @@ def register(app, helpers):
 
         with user_db(user) as conn:
             records = [dict(row) for row in conn.execute(text("""
-                select record_type, created_at, amount_kes, status, metadata
+                select record_type, created_at at time zone 'Africa/Nairobi' as created_at, amount_kes, status, metadata
                   from public.v2_suite_records
                  where workspace_id=cast(:w as uuid)
                    and product_key='profitpilot'
@@ -40,6 +40,7 @@ def register(app, helpers):
                    and created_at >= now() - interval '5 years'
                  order by created_at asc
             """), {"w": w["id"]}).mappings()]
+            local_today = conn.execute(text("select (now() at time zone 'Africa/Nairobi')::date")).scalar_one()
             invoice_rows = [dict(row) for row in conn.execute(text("""
                 select amount_kes, metadata, status
                   from public.v2_suite_records
@@ -48,7 +49,7 @@ def register(app, helpers):
                    and lower(coalesce(status,'')) not in ('paid','cancelled','void')
             """), {"w": w["id"]}).mappings()]
 
-        today = date.today()
+        today = local_today
         series = build_period_series(records, today)
         completed_months = series["monthly"][:-1]
         monthly_income = [x["income"] for x in completed_months[-6:]]
@@ -70,8 +71,7 @@ def register(app, helpers):
         def sum_rows(kind, start, end):
             amount = 0.0
             for row in records:
-                stamp = row.get("created_at")
-                day = stamp.date() if hasattr(stamp, "date") else stamp
+                day = _row_date(row)
                 status = str(row.get("status") or "").lower()
                 if day is None or not (start <= day <= end) or row.get("record_type") != kind:
                     continue
