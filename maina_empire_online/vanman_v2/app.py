@@ -1141,31 +1141,10 @@ def dashboard():
 @app.route("/app/forecast",methods=["GET"])
 @require_login
 def revenue_forecast():
- u=current_user();w=workspace(u)
- try:
-  growth=float(request.args.get("growth","0"))
- except (TypeError,ValueError):
-  growth=0
- growth=max(-50,min(100,growth))
- with user_db(u) as c:
-  history=[dict(x) for x in c.execute(text("""select to_char(month_start,'Mon YYYY') label,
-    coalesce(sum(o.amount_kes),0)::numeric revenue
-    from generate_series(date_trunc('month',now())-interval '5 months',date_trunc('month',now()),interval '1 month') month_start
-    left join public.v2_service_orders o on o.workspace_id=cast(:w as uuid)
-      and date_trunc('month',o.created_at)=month_start
-      and o.status in ('paid','queued','processing','delivered')
-    group by month_start order by month_start"""),{"w":w["id"]}).mappings()]
- from vanman_v2.forecasting import build_revenue_forecast
- forecast=build_revenue_forecast([float(x["revenue"] or 0) for x in history],growth,6)
- peak=max([float(x["revenue"]) for x in history]+[float(x["revenue"]) for x in forecast] or [0]) or 1
- for x in history+forecast:x["bar"]=max(2,round(float(x["revenue"])/peak*100))
- average=sum(float(x["revenue"] or 0) for x in history)/len(history) if history else 0
- projected=sum(float(x["revenue"]) for x in forecast)
- return page("Revenue forecast","""<div class=heading><div><div class=eyebrow>FINANCE · PLANNING</div><h1>Revenue forecasting</h1><p class=muted>Six-month projection using verified historical paid orders and an editable growth assumption.</p></div><a class='button secondary' href="{{ url_for('dashboard') }}">Workspace</a></div>
- <section class=panel><form method=get action="{{ url_for('revenue_forecast') }}" class=split><label class=field>Monthly growth assumption (%)<input type=number name=growth min=-50 max=100 step=0.5 value="{{ growth }}"></label><div style='align-self:end;padding-bottom:15px'><button class=button>Recalculate forecast</button></div></form><p class=brief>Assumption range: -50% to +100% monthly. This is a scenario, not a guaranteed result.</p></section>
- <div class=metrics><article class=metric><span>Historical average monthly revenue</span><strong>KSh {{ '{:,.2f}'.format(average) }}</strong><small>Last six calendar months</small></article><article class=metric><span>Projected next six-month revenue</span><strong>KSh {{ '{:,.2f}'.format(projected) }}</strong><small>Based on the selected growth assumption</small></article><article class=metric><span>Growth assumption</span><strong>{{ growth }}%</strong><small>Compounded monthly</small></article></div>
- <section class=panel><h2>Historical vs projected revenue</h2><p class=brief>Historical bars include only confirmed paid, queued, processing or delivered orders. Forecast bars are estimates.</p><div style='display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px;align-items:end;height:230px;padding:16px 0;border-bottom:1px solid #263449'>{% for x in history %}<div style='height:100%;display:flex;flex-direction:column;justify-content:end;align-items:center;gap:7px;min-width:0'><div title="KSh {{ '{:,.2f}'.format(x.revenue) }}" style='height:{{ x.bar }}%;width:70%;background:#4b83f0;border-radius:6px 6px 2px 2px'></div><small style='font-size:10px;color:#a8b5c9'>{{ x.label }}</small></div>{% endfor %}{% for x in forecast %}<div style='height:100%;display:flex;flex-direction:column;justify-content:end;align-items:center;gap:7px;min-width:0'><div title="Estimated KSh {{ '{:,.2f}'.format(x.revenue) }}" style='height:{{ x.bar }}%;width:70%;background:#29a88a;border-radius:6px 6px 2px 2px'></div><small style='font-size:10px;color:#a8b5c9'>{{ x.label }}</small></div>{% endfor %}</div><p class=brief>Blue = historical verified revenue. Teal = forecast. If no paid history exists, the forecast starts at zero rather than inventing a baseline.</p></section>
- """,history=history,forecast=forecast,growth=growth,average=average,projected=projected)
+ # Keep the established navigation URL, but send customers to the new
+ # workspace-scoped business forecast rather than Vanman's platform order revenue.
+ params={"growth": request.args.get("growth")} if request.args.get("growth") is not None else {}
+ return redirect(url_for("business_performance", **params))
 
 
 @app.get("/app/products")
