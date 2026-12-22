@@ -120,7 +120,10 @@ def build_scenario_forecast(monthly_income, monthly_expenses, periods=12, growth
                 "profit": round(projected_income - projected_expenses, 2),
             }
         result.append(row)
+    observed_months = sum(1 for value in income if value > 0)
+    confidence = "Insufficient history" if observed_months < 3 else ("Low" if observed_months < 5 else "Moderate")
     return {"months": result, "income_baseline": round(income_base, 2),
             "expense_baseline": round(expense_base, 2), "base_growth_pct": base_growth,
             "expense_growth_pct": expense_growth, "has_income_history": bool(income),
-            "has_expense_history": bool(expenses)}
+            "has_expense_history": bool(expenses), "observed_income_months": observed_months,
+            "confidence_label": confidence}
