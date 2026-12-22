@@ -58,7 +58,8 @@ def build_period_series(rows, today=None):
         return points
 
     day_start = today - timedelta(days=29)
-    month_start = date(today.year - (today.month <= 12), (today.month % 12) + 1, 1)
+    month_index = today.year * 12 + today.month - 1 - 11
+    month_start = date(month_index // 12, month_index % 12 + 1, 1)
     year_start = date(today.year - 4, 1, 1)
     daily = aggregate(day_start, today, "day")
     monthly = aggregate(month_start, date(today.year, today.month, 1), "month")
