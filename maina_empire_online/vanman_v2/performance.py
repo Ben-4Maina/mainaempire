@@ -17,13 +17,24 @@ def _growth(current, previous):
     return None
 
 
+def _row_date(row):
+    metadata = row.get("metadata") or {}
+    raw = metadata.get("expense_date") or metadata.get("transaction_date") or metadata.get("income_date") or metadata.get("record_date")
+    if raw:
+        try:
+            return date.fromisoformat(str(raw)[:10])
+        except (TypeError, ValueError):
+            pass
+    stamp = row.get("created_at")
+    return stamp.date() if hasattr(stamp, "date") else stamp
+
+
 def build_period_series(rows, today=None):
     """Build daily (30d), monthly (12m), and yearly (5y) cash-basis series."""
     today = today or date.today()
     clean = []
     for row in rows or []:
-        stamp = row.get("created_at")
-        day = stamp.date() if hasattr(stamp, "date") else stamp
+        day = _row_date(row)
         if not isinstance(day, date):
             continue
         kind = str(row.get("record_type") or "")
