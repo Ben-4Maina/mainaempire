@@ -190,7 +190,7 @@ def register(app, helpers):
             <div class=perf-insight><strong>Daily income change</strong><p>{% if day_growth is not none %}{{ day_growth }}% compared with the previous day{% else %}A previous day with income is needed to calculate growth.{% endif %}</p></div>
             <div class=perf-insight><strong>Monthly income change</strong><p>{% if month_growth is not none %}{{ month_growth }}% compared with the same dates last month{% else %}A previous month with income is needed to calculate growth.{% endif %}</p></div>
             <div class=perf-insight><strong>Yearly income change</strong><p>{% if year_growth is not none %}{{ year_growth }}% compared with the same dates last year{% else %}A previous year with income is needed to calculate growth.{% endif %}</p></div>
-            <div class=perf-insight><strong>Monthly expense change</strong><p>{% if expense_growth is not none %}{{ expense_growth }}% compared with the previous month{% else %}A previous month with expenses is needed to calculate change.{% endif %}</p></div>
+            <div class=perf-insight><strong>Monthly expense change</strong><p>{% if expense_growth is not none %}{{ expense_growth }}% compared with the same dates last month{% else %}A previous month with expenses is needed to calculate change.{% endif %}</p></div>
           </section>
         </div>
         <section class=perf-panel style="margin-top:14px"><h2>12-month forecast</h2><p class=perf-sub>Three scenarios, built from the latest six months of actual income and completed expenses. Adjust the expected income growth assumption.</p>
