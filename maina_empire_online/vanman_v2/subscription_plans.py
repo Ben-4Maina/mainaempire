@@ -1,8 +1,9 @@
-"""Vanman Business OS subscription catalogue.
+"""Vanman Business OS workspace subscription catalogue.
 
-Pricing and capability packaging are presentation metadata. Existing Paystack
-product subscriptions remain the source of truth for product access until a
-separate plan-checkout and migration is deliberately implemented.
+This module defines the workspace-tier prices and feature packaging. Workspace
+plan checkout and recurring Paystack billing are implemented in features.py
+and verified through signed webhooks in app.py. Legacy individual-product
+subscriptions remain separate entitlements and do not unlock the full workspace.
 """
 
 PLAN_ORDER = ("starter", "growth", "scale", "enterprise")
