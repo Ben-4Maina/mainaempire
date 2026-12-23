@@ -104,6 +104,13 @@ class SubscriptionPlanCatalogueTests(unittest.TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertIn("/login", response.headers.get("Location", ""))
 
+    def test_legacy_subscription_copy_distinguishes_workspace_recurring_billing(self):
+        from pathlib import Path
+        source = Path(__file__).parents[1].joinpath("vanman_v2", "features.py").read_text(encoding="utf-8")
+        self.assertIn("Legacy individual-product subscriptions listed here do not automatically renew", source)
+        self.assertIn("Workspace-tier card subscriptions are managed separately", source)
+        self.assertIn("Workspace M-PESA payments are one-time and require manual renewal", source)
+
     def test_workspace_plan_center_requires_authentication(self):
         with v2_app.test_client() as client:
             response = client.get("/app/plan")
