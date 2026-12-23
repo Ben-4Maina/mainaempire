@@ -374,6 +374,56 @@ body .vm-home .vm-footer{color:#778079!important}
 .workspace-shell .nav-menu[open] .nav-dropdown a{color:#f0f4ec!important;background:transparent!important;text-decoration:none!important}
 .workspace-shell .nav-menu[open] .nav-dropdown a:hover,.workspace-shell .nav-menu[open] .nav-dropdown a:focus-visible{background:#304936!important;color:#fff!important;outline:2px solid #c4a36f!important;outline-offset:-2px}
 .workspace-shell .nav-menu[open] .nav-dropdown a:active{background:#3a523e!important;color:#fff!important}
+
+/* Desktop workspace navigation follows the Vanman One horizontal navigation spec. */
+@media(min-width:761px){
+  .workspace-shell .top{
+    position:sticky;top:0;z-index:60;min-height:0;
+    padding:12px max(20px,calc((100% - 1240px)/2));
+    display:flex;align-items:center;justify-content:space-between;
+    gap:12px;flex-wrap:wrap;background:rgba(10,19,34,.96);
+  }
+  .workspace-shell .nav{
+    position:static;inset:auto;flex:1 1 100%;
+    width:100%;max-width:100%;height:auto;max-height:none;min-height:0;
+    padding:0;display:flex;flex-direction:row;align-items:center;
+    justify-content:flex-start;gap:5px;overflow:visible;flex-wrap:wrap;
+    background:transparent;border:0;box-shadow:none;
+  }
+  .workspace-shell .nav>.nav-link{
+    width:auto;min-height:36px;padding:8px 10px;white-space:nowrap;
+    background:#172943;border:1px solid #30445f;color:#e4ecf8;
+    font-size:11px;
+  }
+  .workspace-shell .nav-menu{
+    position:relative;display:block;width:auto;min-width:0;
+    padding:0;border:0;background:transparent;
+  }
+  .workspace-shell .nav-menu summary{
+    display:flex;align-items:center;min-height:36px;padding:8px 10px;
+    cursor:pointer;border:1px solid #30445f;border-radius:9px;
+    background:#172943;color:#e4ecf8;font-size:11px;font-weight:650;
+    white-space:nowrap;
+  }
+  .workspace-shell .nav-dropdown{
+    position:absolute;top:40px;left:0;right:auto;z-index:80;
+    display:none;min-width:220px;max-height:70vh;overflow:auto;padding:8px;
+    background:#111d30!important;border:1px solid #30445f!important;
+    border-radius:10px;box-shadow:0 15px 40px #0009;
+  }
+  .workspace-shell .nav-menu[open] .nav-dropdown{display:block}
+  .workspace-shell .nav form{
+    margin:0 0 0 auto;padding:0;border:0;
+  }
+  .workspace-shell .nav form button{
+    width:auto;min-height:36px;padding:8px 11px;white-space:nowrap;
+  }
+  .workspace-shell .wrap{
+    width:auto;max-width:1240px;margin:30px auto 44px;
+    padding:0 26px;min-height:74vh;
+  }
+  .workspace-shell .footer{margin-left:0}
+}
 </style></head><body class="{% if user %}workspace-shell{% else %}public-shell{% endif %}">
 <div id="vanman-loading" hidden role="status" aria-live="polite" aria-label="Vanman is loading">
   <div class="vm-loader-card">
