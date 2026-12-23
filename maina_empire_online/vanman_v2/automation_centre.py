@@ -30,6 +30,19 @@ ACTIONS = {
 SCHEDULE_MINUTES = {"low_stock": 60, "invoice_overdue": 60, "daily_summary": 1440}
 MAX_RULES = 100
 
+# Persist only states allowed by v2_suite_records' database CHECK constraint.
+RULE_ACTIVE_STATUS = "open"
+RULE_PAUSED_STATUS = "cancelled"
+RUN_RECORD_STATUS = "completed"
+
+
+def _rule_status(enabled):
+    return RULE_ACTIVE_STATUS if enabled else RULE_PAUSED_STATUS
+
+
+def _run_outcome(created):
+    return "completed" if created else "no_actions"
+
 
 def utc_now():
     return datetime.now(timezone.utc)
@@ -197,7 +210,7 @@ def _insert_audit(conn, workspace_id, actor_id, action, entity_id, metadata):
 
 def execute_rule(conn, workspace_id, actor_id, rule):
     meta = _metadata(rule.get("metadata"))
-    if rule.get("status") != "active" or not meta.get("enabled", True):
+    if rule.get("status") != RULE_ACTIVE_STATUS or not meta.get("enabled", True):
         raise ValueError("This automation is paused.")
     trigger = meta.get("trigger")
     if trigger not in TRIGGERS:
@@ -247,7 +260,8 @@ def execute_rule(conn, workspace_id, actor_id, rule):
     run_id = str(uuid4())
     run_meta = {"rule_id": str(rule["id"]), "trigger": trigger,
                 "matched": len(events), "created": created, "duplicates": duplicates}
-    run_status = "completed" if created else "no_actions"
+    run_outcome = _run_outcome(created)
+    run_meta["outcome"] = run_outcome
     conn.execute(text("""
         insert into public.v2_suite_records
           (id,workspace_id,created_by,product_key,record_type,title,details,status,metadata)
@@ -257,11 +271,11 @@ def execute_rule(conn, workspace_id, actor_id, rule):
            "title": "Automation run: " + str(rule.get("title") or "Untitled")[:140],
            "details": str(created) + " action(s) created; " + str(duplicates) +
                       " duplicate(s) skipped; " + str(len(events)) + " event(s) matched.",
-           "status": run_status, "metadata": json.dumps(run_meta)})
+           "status": RUN_RECORD_STATUS, "metadata": json.dumps(run_meta)})
     _insert_audit(conn, workspace_id, actor_id, "automation.rule.executed",
                   run_id, run_meta)
     return {"run_id": run_id, "matched": len(events), "created": created,
-            "duplicates": duplicates, "status": run_status}
+            "duplicates": duplicates, "status": run_outcome}
 
 
 def run_scheduled_once(engine, max_rules=20):
@@ -274,7 +288,7 @@ def run_scheduled_once(engine, max_rules=20):
               from public.v2_suite_records
              where product_key='workflowgenius'
                and record_type='automation_rule'
-               and status='active'
+               and status='open'
                and metadata->>'trigger' in ('low_stock','invoice_overdue','daily_summary')
                and (metadata->>'next_run_at' is null
                     or (metadata->>'next_run_at')::timestamptz <= now())
@@ -350,7 +364,7 @@ def register(app, helpers):
                           cast(:metadata as jsonb))
                     """), {"id": rule_id, "w": w["id"], "actor": user["id"],
                            "title": values["title"], "details": values["details"],
-                           "status": "active" if enabled else "paused",
+                           "status": _rule_status(enabled),
                            "scheduled": values["trigger"] in SCHEDULE_MINUTES,
                            "metadata": json.dumps(metadata)})
                     _insert_audit(conn, w["id"], user["id"], "automation.rule.created",
@@ -369,7 +383,7 @@ def register(app, helpers):
                  order by created_at desc limit :limit
             """), {"w": w["id"], "limit": MAX_RULES}).mappings()]
             runs = [dict(row) for row in conn.execute(text("""
-                select id::text,title,details,status,created_at
+                select id::text,title,details,status,metadata,created_at
                   from public.v2_suite_records
                  where workspace_id=cast(:w as uuid)
                    and product_key='workflowgenius'
@@ -415,14 +429,14 @@ def register(app, helpers):
           </section>
           <section class=panel><h2>My automations</h2>
           {% for rule in rules %}<article class=automation-item><strong>{{ rule.title }}</strong>
-          <p class=muted>{{ triggers.get(rule.metadata.get('trigger',''), 'Unknown trigger') }} · {{ rule.status|title }}</p>
+          <p class=muted>{{ triggers.get(rule.metadata.get('trigger',''), 'Unknown trigger') }} · {{ 'Active' if rule.status == 'open' else 'Paused' }}</p>
           {% if rule.details %}<p>{{ rule.details }}</p>{% endif %}
           <form method=post action="{{ url_for('vanman_automation.run_rule',rule_id=rule.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button class="button small">Run now</button></form>
-          <form method=post action="{{ url_for('vanman_automation.toggle_rule',rule_id=rule.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button class="button secondary small">{{ 'Pause' if rule.status=='active' else 'Enable' }}</button></form>
+          <form method=post action="{{ url_for('vanman_automation.toggle_rule',rule_id=rule.id) }}"><input type=hidden name=csrf_token value="{{ csrf_token() }}"><button class="button secondary small">{{ 'Pause' if rule.status=='open' else 'Enable' }}</button></form>
           </article>{% else %}<p class=muted>No automations created yet.</p>{% endfor %}
           </section>
           <section class=panel><h2>Execution history</h2>
-          {% for run in runs %}<article class=automation-item><strong>{{ run.title }}</strong><p>{{ run.details }}</p><small>{{ run.status|title }} · {{ run.created_at }}</small></article>
+          {% for run in runs %}<article class=automation-item><strong>{{ run.title }}</strong><p>{{ run.details }}</p><small>{{ run.metadata.get('outcome', run.status)|replace('_',' ')|title }} · {{ run.created_at }}</small></article>
           {% else %}<p class=muted>No executions yet.</p>{% endfor %}
           </section>
           <section class=panel><h2>Tasks created by automation</h2>
@@ -474,10 +488,11 @@ def register(app, helpers):
             """), {"id": rule_id, "w": w["id"]}).mappings().first()
             if not rule:
                 abort(404)
-            next_status = "paused" if rule["status"] == "active" else "active"
+            next_status = RULE_PAUSED_STATUS if rule["status"] == RULE_ACTIVE_STATUS else RULE_ACTIVE_STATUS
+            next_label = "paused" if next_status == RULE_PAUSED_STATUS else "active"
             meta = _metadata(rule["metadata"])
-            meta["enabled"] = next_status == "active"
-            if next_status == "active" and meta.get("trigger") in SCHEDULE_MINUTES:
+            meta["enabled"] = next_status == RULE_ACTIVE_STATUS
+            if next_status == RULE_ACTIVE_STATUS and meta.get("trigger") in SCHEDULE_MINUTES:
                 meta["next_run_at"] = utc_now().isoformat()
             conn.execute(text("""
                 update public.v2_suite_records
@@ -485,9 +500,9 @@ def register(app, helpers):
                  where id=cast(:id as uuid) and workspace_id=cast(:w as uuid)
             """), {"status": next_status, "metadata": json.dumps(meta),
                    "id": rule_id, "w": w["id"]})
-            _insert_audit(conn, w["id"], user["id"], "automation.rule." + next_status,
+            _insert_audit(conn, w["id"], user["id"], "automation.rule." + next_label,
                           rule_id, {"status": next_status})
-        flash("Automation " + next_status + ".", "success")
+        flash("Automation " + next_label + ".", "success")
         return redirect(url_for("vanman_automation.index"))
 
     app.register_blueprint(bp)
