@@ -1,5 +1,7 @@
 from vanman_v2.automation_centre import (
     TRIGGERS, SCHEDULE_MINUTES, validate_rule, _metadata,
+    RULE_ACTIVE_STATUS, RULE_PAUSED_STATUS, RUN_RECORD_STATUS,
+    _rule_status, _run_outcome,
 )
 
 
@@ -41,3 +43,16 @@ def test_metadata_parser_is_fail_closed():
     assert _metadata('{"trigger":"manual"}') == {"trigger": "manual"}
     assert _metadata("not-json") == {}
     assert _metadata(["not", "an", "object"]) == {}
+
+
+
+def test_automation_rule_states_match_suite_record_database_constraint():
+    # v2_suite_records permits open/in_progress/completed/cancelled only.
+    assert _rule_status(True) == RULE_ACTIVE_STATUS == "open"
+    assert _rule_status(False) == RULE_PAUSED_STATUS == "cancelled"
+
+
+def test_no_action_run_keeps_valid_persisted_status_and_separate_outcome():
+    assert RUN_RECORD_STATUS == "completed"
+    assert _run_outcome(0) == "no_actions"
+    assert _run_outcome(1) == "completed"
