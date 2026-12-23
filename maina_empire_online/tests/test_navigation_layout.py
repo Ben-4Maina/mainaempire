@@ -11,14 +11,24 @@ class NavigationLayoutTests(unittest.TestCase):
         self.assertIn(".public-shell .nav{display:none!important}", self.source)
         self.assertIn("{% else %}{% endif %}</nav>", self.source)
 
-    def test_authenticated_navigation_is_fixed_to_left_sidebar(self):
-        self.assertIn(".workspace-shell .nav{position:fixed", self.source)
-        self.assertIn("left:0;top:76px;bottom:0;width:258px", self.source)
+    def test_authenticated_navigation_uses_horizontal_desktop_layout(self):
         self.assertIn('aria-label="Workspace navigation"', self.source)
+        sidebar_rule = self.source.index(".workspace-shell .nav{position:fixed")
+        desktop_rule = self.source.index(
+            "/* Desktop workspace navigation follows the Vanman One horizontal navigation spec. */",
+            sidebar_rule,
+        )
+        desktop_css = self.source[desktop_rule:self.source.index("</style>", desktop_rule)]
+        self.assertIn("@media(min-width:761px)", desktop_css)
+        self.assertIn("position:static", desktop_css)
+        self.assertIn("flex-direction:row", desktop_css)
+        self.assertIn(".workspace-shell .wrap{", desktop_css)
+        self.assertGreater(desktop_rule, sidebar_rule)
 
-    def test_mobile_navigation_remains_a_left_sidebar(self):
+    def test_mobile_navigation_remains_horizontal_and_scrollable(self):
         self.assertIn("@media(max-width:900px){", self.source)
-        self.assertIn(".workspace-shell .nav{top:68px;width:220px", self.source)
+        self.assertIn(".workspace-shell .nav{position:relative;inset:auto;width:100%", self.source)
+        self.assertIn("overflow-x:auto", self.source)
 
     def test_public_homepage_has_the_vanman_one_reference_layout(self):
         for marker in (
