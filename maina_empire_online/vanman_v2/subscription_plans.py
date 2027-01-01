@@ -47,28 +47,28 @@ PRODUCTS = {
 
 PLANS = {
     "starter": {
-        "key": "starter", "name": "Starter", "price_kes": 1000,
+        "key": "starter", "name": "Starter", "price_usd": 8, "price_kes": 1000,
         "billing": "per workspace / month", "position": "Essential business operations",
         "description": "A practical starting point for a small business bringing its core records into one workspace.",
         "shared": ["One Vanman workspace", "Workspace-scoped customer data", "Owner and member access", "Core activity and audit records", "Secure sign-in and payment history"],
         "highlights": ["Core capabilities across all five products", "Central customer and operational records", "Simple workflow and approval tracking"],
     },
     "growth": {
-        "key": "growth", "name": "Growth", "price_kes": 2500,
+        "key": "growth", "name": "Growth", "price_usd": 25, "price_kes": 2500,
         "billing": "per workspace / month", "position": "For growing teams",
         "description": "More collaboration, stronger operating controls and deeper day-to-day workflows.",
         "shared": ["Everything in Starter", "Team invitations and workspace switching", "Private workspace file storage", "Expanded team collaboration", "Richer operational history"],
         "highlights": ["More collaboration in every product", "Appointments and team-owned follow-ups", "Support and knowledge review workflows"],
     },
     "scale": {
-        "key": "scale", "name": "Scale", "price_kes": 5000,
+        "key": "scale", "name": "Scale", "price_usd": 50, "price_kes": 5000,
         "billing": "per workspace / month", "position": "Advanced business operations",
         "description": "For businesses coordinating multiple teams, deeper reporting and connected systems.",
         "shared": ["Everything in Growth", "Analytics workspace (Analytics entitlement required)", "Developer API and key management (Connect entitlement required)", "Integration management (connected provider required)", "Advanced workspace governance"],
         "highlights": ["Advanced reporting and API capabilities", "Integration-ready operations", "Cross-team visibility and governance"],
     },
     "enterprise": {
-        "key": "enterprise", "name": "Enterprise", "price_kes": None,
+        "key": "enterprise", "name": "Enterprise", "price_usd": None, "price_kes": None,
         "billing": "custom agreement", "position": "Configured around your organisation",
         "description": "A tailored deployment and operating model for larger organisations and complex requirements.",
         "shared": ["Everything in Scale", "Custom onboarding and rollout planning", "Custom workflow and reporting design", "Agreed support and service objectives", "Architecture and integration review"],

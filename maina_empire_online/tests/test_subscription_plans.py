@@ -13,7 +13,7 @@ class SubscriptionPlanCatalogueTests(unittest.TestCase):
 
     def test_four_subscription_levels_keep_approved_prices(self):
         self.assertEqual(PLAN_ORDER, ("starter", "growth", "scale", "enterprise"))
-        self.assertEqual([PLANS[key]["price_kes"] for key in PLAN_ORDER], [1000, 2500, 5000, None])
+        self.assertEqual([PLANS[key]["price_usd"] for key in PLAN_ORDER], [8, 25, 50, None])
 
     def test_only_five_approved_products_are_included(self):
         self.assertEqual(
@@ -60,8 +60,8 @@ class SubscriptionPlanCatalogueTests(unittest.TestCase):
             self.assertTrue(PLANS[key]["highlights"])
 
     def test_workspace_recurring_billing_prices_match_approved_option_a(self):
-        self.assertEqual([PLANS[k]["price_kes"] for k in ("starter", "growth", "scale")],
-                         [1000, 2500, 5000])
+        self.assertEqual([PLANS[k]["price_usd"] for k in ("starter", "growth", "scale")],
+                         [8, 25, 50])
         self.assertTrue(all(PLANS[k]["billing"] == "per workspace / month"
                             for k in ("starter", "growth", "scale")))
 
@@ -129,7 +129,7 @@ class SubscriptionPlanCatalogueTests(unittest.TestCase):
             self.assertNotIn(former_product, page)
         for tier in ("Starter", "Growth", "Scale", "Enterprise"):
             self.assertIn(tier, page)
-        for price in ("KSh 1,000", "KSh 2,500", "KSh 5,000"):
+        for price in ("$8", "$25", "$50"):
             self.assertIn(price, page)
         self.assertIn("Paystack", page)
         self.assertIn("PAYSTACK PAYMENT REQUIRED BEFORE PAID DASHBOARD ACCESS", page)
