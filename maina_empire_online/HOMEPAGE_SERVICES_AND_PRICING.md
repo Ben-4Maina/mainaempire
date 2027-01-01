@@ -2,7 +2,7 @@
 
 ## Changes
 - Replaces the broad, unpriced homepage catalogue with the five approved Vanman services and their defined deliverables/prices.
-- Publishes the proposed Vanman Business OS subscription tiers: Starter KSh 1,000/month, Growth KSh 2,500/month, Professional KSh 5,000/month and Enterprise custom.
+- Publishes the proposed Vanman Business OS subscription tiers: Starter $8/month, Growth $25/month, Scale $50/month and Enterprise custom.
 - Displays service payment terms: 50% deposit, 50% before final delivery, one reasonable revision, standard 2–3 working-day delivery target after payment and receipt of required information, and separate quotations for automation implementation/extra work.
 - Removes customer email verification as an account activation requirement. Registration creates an active account that can sign in using its password.
 - Removes verification and resend-verification endpoints and their dedicated page.
