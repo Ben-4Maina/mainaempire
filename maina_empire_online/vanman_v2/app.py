@@ -885,7 +885,7 @@ def home():
     <p class=one-lead>Invoices, payments, expenses, stock, customers and projects share one workspace and one set of numbers. No more stitching five subscriptions together.</p>
     <div class=one-actions><a class=one-button href="{{ url_for('signup') }}">Create your workspace</a><a class="one-button ghost" href="#platform">See what’s inside</a></div>
     <div class=one-proof><span>One business workspace</span><span>Role-based access</span><span>Paystack-verified payments</span></div>
-    <p class=one-note>Plans from KSh 1,000 a month. PAYSTACK PAYMENT REQUIRED BEFORE PAID DASHBOARD ACCESS. Pending or failed payments do not unlock paid features.</p>
+    <p class=one-note>Plans from $8 a month. PAYSTACK PAYMENT REQUIRED BEFORE PAID DASHBOARD ACCESS. Pending or failed payments do not unlock paid features.</p>
    </div>
    <div class=one-demo id=example-invoice aria-label="Illustrative example invoice">
     <div class=one-demo-top><div><b>Example invoice INV-1042</b><small>Mwangi Hardware · sample due date 20 Dec</small></div><span class=one-sample>EXAMPLE</span></div>
@@ -927,11 +927,11 @@ def home():
   <section class=one-section id=how-it-works><div class=one-head><div class=one-eyebrow>Simple onboarding</div><h2>Set up your business workspace in four steps.</h2><p>Create your account, choose the right plan and start using the tools available to your workspace.</p></div>
    <div class=one-steps><article class=one-step><b>1</b><h3>Register</h3><p>Create an account for your business and set up your workspace.</p></article><article class=one-step><b>2</b><h3>Choose a plan</h3><p>Select Starter, Growth or Scale based on the needs of your business.</p></article><article class=one-step><b>3</b><h3>Pay securely</h3><p>Complete checkout with Paystack. Access is enabled after verified payment confirmation.</p></article><article class=one-step><b>4</b><h3>Invite your team</h3><p>Add employees, assign roles and start managing business operations.</p></article></div>
   </section>
-  <section class=one-section id=plans><div class=one-head><div class=one-eyebrow>Plans &amp; pricing</div><h2>One price per month. No per-tool fees.</h2><p>All prices are in Kenyan shillings and billed monthly.</p></div>
+  <section class=one-section id=plans><div class=one-head><div class=one-eyebrow>Plans &amp; pricing</div><h2>One price per month. No per-tool fees.</h2><p>All subscription prices are shown in USD and billed monthly.</p></div>
    <div class=one-plans>
-    <article class=one-plan><h3>Starter</h3><div class=one-price>KSh 1,000<small> / month</small></div><p>For sole traders and new shops that need invoicing and a clear view of money in and out.</p><a class="one-button ghost" href="{{ url_for('vanman_features.public_plan_comparison') }}">Choose Starter</a></article>
-    <article class="one-plan featured"><h3>Growth</h3><div class=one-price>KSh 2,500<small> / month</small></div><p>For businesses with staff, regular customers and stock to track.</p><a class=one-button href="{{ url_for('vanman_features.public_plan_comparison') }}">Choose Growth</a></article>
-    <article class=one-plan><h3>Scale</h3><div class=one-price>KSh 5,000<small> / month</small></div><p>For busy teams running projects, field jobs and several moving parts at once.</p><a class="one-button ghost" href="{{ url_for('vanman_features.public_plan_comparison') }}">Choose Scale</a></article>
+    <article class=one-plan><h3>Starter</h3><div class=one-price>$8<small> / month</small></div><p>For sole traders and new shops that need invoicing and a clear view of money in and out.</p><a class="one-button ghost" href="{{ url_for('vanman_features.public_plan_comparison') }}">Choose Starter</a></article>
+    <article class="one-plan featured"><h3>Growth</h3><div class=one-price>$25<small> / month</small></div><p>For businesses with staff, regular customers and stock to track.</p><a class=one-button href="{{ url_for('vanman_features.public_plan_comparison') }}">Choose Growth</a></article>
+    <article class=one-plan><h3>Scale</h3><div class=one-price>$50<small> / month</small></div><p>For busy teams running projects, field jobs and several moving parts at once.</p><a class="one-button ghost" href="{{ url_for('vanman_features.public_plan_comparison') }}">Choose Scale</a></article>
     <article class=one-plan><h3>Enterprise</h3><div class=one-price>Custom</div><p>For larger operations that need tailored setup, integrations and support.</p><a class="one-button ghost" href="mailto:vanmanltd052@gmail.com?subject=Vanman%20Enterprise">Talk to us</a></article>
    </div>
    <p class=one-note>Plan features are controlled by existing subscription entitlements and workspace permissions. Payment history and existing access grants are not changed by this public page.</p>
